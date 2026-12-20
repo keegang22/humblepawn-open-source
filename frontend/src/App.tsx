@@ -1,0 +1,180 @@
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Navbar } from "./components/Navbar";
+import type { AuthUser } from "./types/api";
+import { AnalysisWorkspace } from "./analysis/AnalysisWorkspace";
+import { Navigation } from "./workspace/Navigation";
+import { WorkspaceDialogs } from "./workspace/WorkspaceDialogs";
+import { useAccount } from "./workspace/useAccount";
+import { useGameAnalysis } from "./workspace/useGameAnalysis";
+import { useIdentity, type Identity } from "./workspace/useIdentity";
+import { useLibrary } from "./workspace/useLibrary";
+import { useWorkspace } from "./workspace/useWorkspace";
+
+const LeakDashboard = lazy(() => import("./components/LeakDashboard").then((module) => ({ default: module.LeakDashboard })));
+const DrillQueue = lazy(() => import("./components/DrillQueue").then((module) => ({ default: module.DrillQueue })));
+const SparringBoard = lazy(() => import("./components/SparringBoard").then((module) => ({ default: module.SparringBoard })));
+
+function Opening({ problem, retry }: { problem?: string | null; retry?: () => void }) {
+  return (
+    <div className="flex min-h-48 flex-1 flex-col items-center justify-center gap-3 p-6" role="status">
+      <span className="text-sm text-[var(--text-secondary)]">{problem ?? "Loading your workspace…"}</span>
+      {problem && retry && <button type="button" className="font-semibold underline" onClick={retry}>Try again</button>}
+    </div>
+  );
+}
+
+export default function App() {
+  const identity = useIdentity();
+  if (identity.authUser === undefined) return <Opening problem={identity.error} retry={identity.retry} />;
+  return <Workspace key={identity.generation} identity={identity} authUser={identity.authUser} />;
+}
+
+function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthUser | null }) {
+  const controls = useWorkspace();
+  const account = useAccount(authUser, controls);
+  const library = useLibrary(account, controls.setStatusToast);
+  const game = useGameAnalysis(library, controls, account);
+  const { handleLogout, notice } = identity;
+  const { activeTab, setActiveTab, isFullscreen, showSettings, handleOpenAuth, setSupportOpen,
+    showWebkitBanner, setShowWebkitBanner, statusToast, setStatusToast } = controls;
+  const { wallet, serverWalletKeys, pricingCatalog, updateWallet, handleSaveServerKey, handleDeleteServerKey,
+    settings, byokHeaders, refreshSettings, recordUsageSpend } = account;
+  const { refreshLocalGames } = library;
+  const { handleImportAndAnalyzePgn } = game;
+  const [played, setPlayed] = useState(false);
+  const [viewedStats, setViewedStats] = useState(false);
+
+  useEffect(() => {
+    if (activeTab === "play_ai") setPlayed(true);
+    if (activeTab === "stats") setViewedStats(true);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (notice) setStatusToast(notice);
+  }, [notice, setStatusToast]);
+
+  useEffect(() => {
+    void import("./db/cloudSync").then((cloud) => cloud.completeCloudOAuthCallbackIfPresent())
+      .then((provider) => {
+        if (provider) setStatusToast(`${provider === "dropbox" ? "Dropbox" : "Google Drive"} connected for browser backup.`);
+      })
+      .catch(() => setStatusToast("Could not finish cloud backup authorization."));
+  }, [setStatusToast]);
+
+  return (
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)]">
+      {!isFullscreen && (
+        <Navbar
+          authUser={authUser}
+          onOpenAuth={handleOpenAuth}
+          onSelectStats={() => setActiveTab("stats")}
+          onOpenSettings={() => showSettings()}
+          onOpenSupport={() => setSupportOpen(true)}
+          onLogout={() => void handleLogout()}
+          wallet={wallet}
+          serverWalletKeys={serverWalletKeys}
+          onUpdateWallet={updateWallet}
+          onSaveServerKey={handleSaveServerKey}
+          onDeleteServerKey={handleDeleteServerKey}
+          pricingCatalog={pricingCatalog}
+        />
+      )}
+
+      {!isFullscreen && showWebkitBanner && (
+        <div
+          role="region"
+          aria-label="Safari storage notice"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/50 bg-amber-50 px-4 py-1.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <span>
+            Safari may clear browser storage after 7 days without site visits.{" "}
+            <strong>Add to Home Screen / Dock</strong> or enable Cloud/File Backup in Settings to keep your games.
+          </span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => showSettings()}
+              className="font-semibold underline hover:opacity-80"
+            >
+              Open Backup Settings
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowWebkitBanner(false)}
+              aria-label="Dismiss Safari storage notice"
+              className="font-medium opacity-75 hover:opacity-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {statusToast && (
+        <div
+          role="status"
+          className="pointer-events-none fixed bottom-4 left-1/2 z-50 w-max max-w-[94vw] text-center -translate-x-1/2 rounded-full border border-emerald-400 bg-emerald-100 px-4 py-2 text-xs font-semibold text-emerald-900 shadow-xl backdrop-blur-xs dark:border-emerald-500/40 dark:bg-[var(--bg-elevated)] dark:text-emerald-300"
+        >
+          {statusToast}
+        </div>
+      )}
+
+      {(identity.error || account.accountError) && (
+        <div role="alert" className="bg-amber-100 px-4 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-200">
+          {identity.error ?? account.accountError}{" "}
+          <button type="button" className="underline" onClick={() => identity.error ? identity.retry() : void refreshSettings()}>Retry</button>
+        </div>
+      )}
+      <main className="flex min-h-0 flex-1 overflow-hidden">
+        {!isFullscreen && <Navigation controls={controls} account={account} library={library} game={game} />}
+        <div className={activeTab === "analysis" ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
+          <AnalysisWorkspace key={game.activeGame?.game_id ?? "empty"} controls={controls} account={account} game={game} />
+        </div>
+        <Suspense fallback={<Opening />}>
+          {(viewedStats || activeTab === "stats") && (
+          <LeakDashboard
+            visible={activeTab === "stats"}
+            key={authUser?.user_id ?? "guest"}
+            settings={settings}
+            wallet={wallet}
+            serverWalletKeys={authUser ? serverWalletKeys : null}
+            byokHeaders={byokHeaders}
+            onOpenSettings={() => showSettings(true)}
+            onSpendUsage={recordUsageSpend}
+            onBatchComplete={() => {
+              void refreshSettings();
+              void refreshLocalGames();
+            }}
+            onGoToPuzzles={() => setActiveTab("puzzles")}
+            onOpenGame={id => void game.openGame(id)}
+            onBackToAnalysis={() => setActiveTab("analysis")}
+          />
+          )}
+          {activeTab === "puzzles" && (
+          <DrillQueue
+            key={authUser?.user_id ?? "guest"}
+            onExplainComplete={() => {
+              void refreshSettings();
+            }}
+            onBackToAnalysis={() => setActiveTab("analysis")}
+            byokHeaders={byokHeaders}
+            onSpendUsage={recordUsageSpend}
+          />
+          )}
+          {(played || activeTab === "play_ai") && (
+            <div className={activeTab === "play_ai" ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
+              <SparringBoard
+                visible={activeTab === "play_ai"}
+                defaultElo={settings?.user_elo ?? 1500}
+                onAnalyzeFinishedGame={(pgn, userColor) =>
+                  handleImportAndAnalyzePgn(pgn, userColor, true, false)
+                }
+              />
+            </div>
+          )}
+        </Suspense>
+      </main>
+      <WorkspaceDialogs identity={identity} account={account} controls={controls} game={game} />
+    </div>
+  );
+}

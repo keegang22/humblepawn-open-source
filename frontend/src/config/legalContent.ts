@@ -1,0 +1,231 @@
+import {
+  APP_NAME,
+  CONTACT_EMAIL,
+  NON_AFFILIATION_NOTICE,
+  PROVIDER_LINKS,
+  SOURCE_CODE_URL,
+} from "./brand";
+
+export interface StorageInventoryRow {
+  storage: string;
+  keyName: string;
+  purpose: string;
+  retention: string;
+}
+
+export interface LicenseLink {
+  label: string;
+  url: string;
+}
+
+export interface LicenseEntry {
+  component: string;
+  license: string;
+  notes: string;
+  copyright?: string;
+  url?: string;
+  links?: LicenseLink[];
+}
+
+export const STORAGE_INVENTORY: StorageInventoryRow[] = [
+  {
+    storage: "HTTP Cookie (Strictly Necessary)",
+    keyName: "chess4_session",
+    purpose:
+      "HttpOnly, SameSite=Lax signed JWT session cookie that keeps your signed-in account authenticated across reloads.",
+    retention: "Persists up to 30 days or until you click Log Out or delete your account.",
+  },
+  {
+    storage: "Browser sessionStorage",
+    keyName: "chess4_byok_wallet_v1",
+    purpose:
+      "Stores your guest Google Gemini API / OpenAI API key, active provider/model choice, optional budget cap, and session spend counter.",
+    retention: "Cleared automatically when you close the browser tab, log out, or click Clear.",
+  },
+  {
+    storage: "Browser localStorage",
+    keyName: "chess4_theme",
+    purpose:
+      "Stores your chosen Dark or Light UI theme preference. Never written until you explicitly click Save Settings.",
+    retention: "Persists until cleared in browser settings.",
+  },
+  {
+    storage: "Browser localStorage",
+    keyName: "humblepawn_engine_prefs_v1",
+    purpose:
+      "Stores only your selected Stockfish/Maia-3 engine tier and large-download opt-in choice. Contains zero personal or tracking identifiers.",
+    retention: "Persists until changed in Settings or cleared in browser settings.",
+  },
+  {
+    storage: "Browser Cache API",
+    keyName: "humblepawn-engines-v*",
+    purpose:
+      "Stores optional SHA-256-verified chess engine binaries (Stockfish 19, Maia-3, and ONNX Runtime Web) fetched from the CDN so they run locally with zero personal or tracking identifiers.",
+    retention:
+      "Persists until a new manifest version removes old archives or you click Settings → Clear Cache.",
+  },
+  {
+    storage: "Local SQLite Database",
+    keyName:
+      "users, sessions, recovery_codes, user_api_keys, games, game_analysis, critical_moments, drill_queue, user_settings, api_spend_log",
+    purpose:
+      "Stores signed-in account profiles (Argon2 password hashes), MultiFernet-encrypted BYOK keys (signed-in accounts only), imported games (excluding ephemeral pasted PGNs), Stockfish evaluations, coaching cards, Puzzles queue, linked usernames, and token spend logs.",
+    retention:
+      "Stored locally on your machine; guest API keys are NEVER written here. Deleting your account permanently wipes all associated rows.",
+  },
+  {
+    storage: "Server In-Memory Session",
+    keyName: "ephemeral_games",
+    purpose:
+      "Temporarily holds games submitted via Paste a PGN (is_ephemeral = true) so you can analyze them immediately without polluting history, Stats, or Puzzles.",
+    retention: "Discarded on server restart or account deletion; never written to SQLite.",
+  },
+];
+
+export const PRIVACY_POLICY_CONTENT = {
+  title: "Privacy Policy",
+  lastUpdated: "December 18, 2026",
+  summary: `${APP_NAME} uses zero third-party analytics, zero advertising trackers, and zero tracking cookies. Because only strictly necessary browser storage and an HttpOnly authentication cookie are used for user-requested features, no invasive tracking cookie banner is required.`,
+  sections: [
+    {
+      heading: "1. Bring Your Own Key (BYOK) Handling",
+      body: `In Guest mode, API keys entered into the ${APP_NAME} Wallet stay strictly in your browser tab's sessionStorage, clear when the tab closes, and travel per coaching request via HTTPS headers (X-BYOK-API-Key)—never written to SQLite. In Signed-In mode, keys you save are encrypted at rest with server-side MultiFernet authenticated encryption (AES-128-CBC + HMAC-SHA256), decrypted only in memory when calling Google Gemini API or OpenAI API, and never returned in API responses or written to server logs.`,
+    },
+    {
+      heading: "2. Account Data & Permanent Deletion",
+      body: "Creating an account requires only a username and password. Passwords are hashed using Argon2. You may update your profile, verify an optional email, rotate your password, or permanently delete your account and all linked games, encrypted keys, settings, and Puzzles at any time from Settings → Account & Security.",
+    },
+    {
+      heading: "3. Local Engine & Chess Platform Imports",
+      body: "Stockfish 19 and Maia run locally without sending board positions to paid cloud chess engine APIs. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit' so zero auth cookies or personal data are sent, cached locally in your browser, and can be deleted anytime via Settings → Clear Cache. When you explicitly refresh or import games from Chess.com or Lichess, only public game archives for the username you entered are fetched.",
+    },
+    {
+      heading: "4. Ephemeral Paste PGN Policy",
+      body: "Games submitted through Paste a PGN are marked is_ephemeral = true, analyzed in memory, and never saved to your permanent game history, Stats, or Puzzles.",
+    },
+    {
+      heading: "5. Contact",
+      body: `Questions or privacy requests can be sent to ${CONTACT_EMAIL}.`,
+    },
+  ],
+};
+
+export const TERMS_OF_SERVICE_CONTENT = {
+  title: "Terms of Service",
+  lastUpdated: "December 18, 2026",
+  sections: [
+    {
+      heading: "1. Eligibility & Age Requirement",
+      body: `You must be at least 13 years old (or at least 16 years old if located in the European Union / EEA) to use ${APP_NAME}.`,
+    },
+    {
+      heading: "2. Fair Play & Anti-Cheating Rule",
+      body: `${APP_NAME} is strictly an educational post-game study and training tool. You agree NEVER to use ${APP_NAME}, Stockfish 19, Maia, or AI coaching explanations during live or ongoing rated/tournament games on Chess.com, Lichess, or any over-the-board or online competition.`,
+    },
+    {
+      heading: "3. BYOK Billing Responsibility",
+      body: `${APP_NAME} does not provide ChatGPT or Gemini subscriptions and cannot inspect your external Google AI Studio or OpenAI account balances. You are solely responsible for all API charges incurred on your own API keys. We strongly recommend setting hard spend limits and disabling auto-reload at Google AI Studio (${PROVIDER_LINKS.geminiSpend}) and OpenAI Organization Limits (${PROVIDER_LINKS.openaiLimits}).`,
+    },
+    {
+      heading: "4. Voluntary Support Tips",
+      body: "Any financial support sent via Ko-fi is a voluntary, non-refundable tip to help cover project costs and is not a tax-deductible charitable donation.",
+    },
+    {
+      heading: "5. AS-IS Disclaimer & Non-Affiliation",
+      body: `${APP_NAME} is provided "AS IS" without warranty of any kind. AI-generated coaching text is verified deterministically against board legality, but strategic judgments are advisory only. ${NON_AFFILIATION_NOTICE}`,
+    },
+  ],
+};
+
+export const LICENSES_CONTENT = {
+  title: "Open-Source Licenses & Attribution",
+  sourceCodeUrl: SOURCE_CODE_URL,
+  intro: `${APP_NAME} is built on open-source chess engines, neural models, and libraries. Browser-cached engine components execute inside separate Web Workers over arm's-length postMessage interfaces (UCI text commands for Stockfish; structured position/Elo messages for Maia-3). Technical attribution notices below are provided for transparency and open-source compliance (not legal advice).`,
+  coreAttribution: [
+    {
+      component: "Stockfish 19 & nmrugg/stockfish.js (v19.0.2)",
+      license: "GPL-3.0",
+      copyright:
+        "Copyright (C) the Stockfish developers (see AUTHORS); stockfish.js Copyright (C) Nathan Rugg and contributors.",
+      notes:
+        "Deterministic chess engine and WebAssembly builds (v19.0.2). Executed in an isolated Blob Web Worker via UCI postMessage strings. SHA-256 digests are recorded in manifest.json at upload time.",
+      url: "https://github.com/nmrugg/stockfish.js",
+      links: [
+        { label: "stockfish.js (v19.0.2)", url: "https://github.com/nmrugg/stockfish.js/releases" },
+        { label: "official-stockfish/Stockfish", url: "https://github.com/official-stockfish/Stockfish" },
+        { label: "GPL-3.0 Text", url: "https://www.gnu.org/licenses/gpl-3.0.html" },
+      ],
+    },
+    {
+      component: "Maia-3 (CSSLab/maia3 v0.1.0 & UofTCSSLab/Maia3-*)",
+      license: "AGPL-3.0",
+      copyright:
+        "Copyright (C) University of Toronto Computational Social Science Lab (CSSLab) and Maia-3 contributors.",
+      notes:
+        "Human-calibrated neural move prediction models executed in a separate ONNX Web Worker via structured position/Elo messages. Corresponding Source for converted .onnx weights lives in scripts/engines/export_maia3_onnx.py; unexported checkpoint SHA-256 digests are populated by export_maia3_onnx.py / manifest.json.",
+      url: "https://github.com/CSSLab/maia3",
+      links: [
+        { label: "CSSLab/maia3", url: "https://github.com/CSSLab/maia3" },
+        { label: "HF Maia3-5M", url: "https://huggingface.co/UofTCSSLab/Maia3-5M" },
+        { label: "HF Maia3-23M", url: "https://huggingface.co/UofTCSSLab/Maia3-23M" },
+        { label: "HF Maia3-79M", url: "https://huggingface.co/UofTCSSLab/Maia3-79M" },
+        { label: "AGPL-3.0 Text", url: "https://www.gnu.org/licenses/agpl-3.0.html" },
+      ],
+    },
+    {
+      component: "ONNX Runtime Web (microsoft/onnxruntime v1.31.1)",
+      license: "MIT",
+      copyright: "Copyright (c) Microsoft Corporation.",
+      notes:
+        "Browser WebGPU/WebAssembly inference runtime loaded lazily inside the Maia-3 Web Worker. Binary hashes are populated in manifest.json at upload time.",
+      url: "https://github.com/microsoft/onnxruntime",
+      links: [
+        { label: "microsoft/onnxruntime", url: "https://github.com/microsoft/onnxruntime" },
+        { label: "MIT License", url: "https://github.com/microsoft/onnxruntime/blob/main/LICENSE" },
+      ],
+    },
+    {
+      component: "python-chess",
+      license: "GPL-3.0-or-later",
+      notes: "Move generation, PGN parsing, SAN verification, and UCI integration.",
+      url: "https://python-chess.readthedocs.io/",
+    },
+    {
+      component: "Chessground",
+      license: "GPL-3.0-or-later",
+      notes: "Interactive chessboard UI component.",
+      url: "https://github.com/lichess-org/chessground",
+    },
+    {
+      component: "chess.js",
+      license: "BSD-2-Clause",
+      notes: "Client-side move legality and FEN validation.",
+      url: "https://github.com/jhlywa/chess.js",
+    },
+    {
+      component: "cburnett Chess Piece SVGs",
+      license: "GPL-2.0+",
+      notes: "Classic Colin M.L. Burnett tournament SVG piece artwork.",
+      url: "https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces",
+    },
+    {
+      component: "lichess-org/chess-openings",
+      license: "CC0-1.0",
+      notes: "ECO opening classification dataset.",
+      url: "https://github.com/lichess-org/chess-openings",
+    },
+  ] satisfies LicenseEntry[],
+  dependencyManifest: [
+    { component: "React & React DOM", license: "MIT", notes: "Frontend UI runtime" },
+    { component: "Tailwind CSS & Vite", license: "MIT", notes: "Styling and build tooling" },
+    { component: "lucide-react", license: "ISC", notes: "UI iconography" },
+    { component: "FastAPI & Starlette", license: "MIT / BSD-3-Clause", notes: "Backend REST & SSE server" },
+    { component: "Pydantic", license: "MIT", notes: "Schema validation" },
+    { component: "httpx", license: "BSD-3-Clause", notes: "HTTP client for Chess.com & Lichess APIs" },
+    { component: "google-genai & openai", license: "Apache-2.0", notes: "Official Gemini and OpenAI API SDKs" },
+    { component: "tiktoken", license: "MIT", notes: "Local OpenAI token counter" },
+    { component: "cryptography", license: "Apache-2.0 / BSD-3-Clause", notes: "MultiFernet authenticated encryption primitives" },
+    { component: "pwdlib & argon2-cffi", license: "MIT", notes: "Argon2 password hashing" },
+    { component: "PyJWT", license: "MIT", notes: "Signed HttpOnly session tokens" },
+  ] satisfies LicenseEntry[],
+};

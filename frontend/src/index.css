@@ -1,0 +1,233 @@
+@import "tailwindcss";
+@import "chessground/assets/chessground.base.css";
+@import "./styles/pieces.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-app: #f3f5f8;
+  --bg-panel: #ffffff;
+  --bg-elevated: #f8fafc;
+  --bg-hover: #edf2f7;
+  --border-subtle: #d6dde8;
+  --border-strong: #b8c4d6;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --board-light: #e7edf4;
+  --board-dark: #6b88a8;
+  --board-coord-light: #476282;
+  --board-coord-dark: #eef3f8;
+  --board-last-move: rgba(250, 204, 21, 0.36);
+  --board-selected: rgba(56, 189, 248, 0.42);
+  color-scheme: light;
+}
+
+.dark {
+  --bg-app: #0b0e14;
+  --bg-panel: #121721;
+  --bg-elevated: #18202e;
+  --bg-hover: #212c3f;
+  --border-subtle: #243044;
+  --border-strong: #35455f;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b9bb4;
+  --board-light: #d5dfea;
+  --board-dark: #547191;
+  --board-coord-light: #3e5875;
+  --board-coord-dark: #e6edf5;
+  --board-last-move: rgba(250, 204, 21, 0.34);
+  --board-selected: rgba(56, 189, 248, 0.42);
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button:enabled,
+select:enabled,
+input[type="checkbox"]:enabled,
+input[type="range"]:enabled {
+  cursor: pointer;
+}
+
+:where(button, a, select, input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--text-secondary);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom Chessground tournament slate theme (no bundled non-commercial assets) */
+.coach-board .cg-wrap {
+  width: 100%;
+  height: 100%;
+}
+
+.coach-board cg-board {
+  /* In each 25%x25% tile centered at (12.5%, 12.5%), 0%-25% is top-right (b8 = dark),
+     25%-50% is bottom-right (b7 = light), 50%-75% is bottom-left (a7 = dark),
+     75%-100% is top-left (a8 = light). Same parity for White & Black orientations. */
+  background: repeating-conic-gradient(
+      var(--board-dark) 0% 25%,
+      var(--board-light) 0% 50%
+    )
+    0 0 / 25% 25%;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.coach-board cg-board square.last-move {
+  background-color: var(--board-last-move);
+}
+
+.coach-board cg-board square.selected {
+  background-color: var(--board-selected);
+}
+
+.coach-board cg-board square.move-dest {
+  background: radial-gradient(
+    rgba(16, 185, 129, 0.55) 18%,
+    rgba(16, 185, 129, 0) 20%
+  );
+}
+
+.coach-board cg-board square.move-dest.oc {
+  background: radial-gradient(
+    transparent 0%,
+    transparent 76%,
+    rgba(16, 185, 129, 0.65) 78%
+  );
+}
+
+.coach-board cg-board square.check {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(239, 68, 68, 0.95) 0%,
+    rgba(220, 38, 38, 0.72) 28%,
+    rgba(185, 28, 28, 0.25) 68%,
+    rgba(185, 28, 28, 0) 100%
+  );
+}
+
+.coach-board .cg-wrap .cg-shapes {
+  opacity: 0.82;
+}
+
+.coach-board .cg-wrap coords {
+  font-size: 11px;
+  font-weight: 700;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  text-shadow: none;
+  opacity: 1;
+  pointer-events: none;
+}
+
+.coach-board .cg-wrap coords.ranks {
+  left: 3px;
+  top: 0;
+  width: 14px;
+  height: 100%;
+}
+
+.coach-board .cg-wrap coords.ranks coord {
+  transform: translateY(4%);
+  padding-left: 1px;
+  background-position: left top;
+  line-height: 1.1;
+}
+
+.coach-board .cg-wrap coords.files {
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  width: 100%;
+  height: 14px;
+  text-align: right;
+  text-transform: lowercase;
+}
+
+.coach-board .cg-wrap coords.files coord {
+  padding-right: 3px;
+  background-position: right 1px top;
+  line-height: 1;
+}
+
+/* Keep a small, opaque backing behind the glyph even on selected squares. */
+.coach-board .cg-wrap coords coord {
+  background-image: linear-gradient(var(--coord-back), var(--coord-back));
+  background-repeat: no-repeat;
+  background-size: 11px 12px;
+}
+
+/* White orientation: a1 (odd rank 1 & odd file a) is DARK; h1 / a8 (even) is LIGHT */
+.coach-board .cg-wrap coords.ranks:not(.black) coord:nth-child(odd),
+.coach-board .cg-wrap coords.files:not(.black) coord:nth-child(odd) {
+  color: var(--board-coord-dark);
+  --coord-back: var(--board-coord-light);
+}
+
+.coach-board .cg-wrap coords.ranks:not(.black) coord:nth-child(even),
+.coach-board .cg-wrap coords.files:not(.black) coord:nth-child(even) {
+  color: var(--board-coord-light);
+  --coord-back: var(--board-coord-dark);
+}
+
+/* Black orientation: h1 (odd rank 1) is LIGHT & a8 (odd file a) is LIGHT; h8 / a1 is DARK */
+.coach-board .cg-wrap coords.ranks.black coord:nth-child(odd),
+.coach-board .cg-wrap coords.files.black coord:nth-child(odd) {
+  color: var(--board-coord-light);
+  --coord-back: var(--board-coord-dark);
+}
+
+.coach-board .cg-wrap coords.ranks.black coord:nth-child(even),
+.coach-board .cg-wrap coords.files.black coord:nth-child(even) {
+  color: var(--board-coord-dark);
+  --coord-back: var(--board-coord-light);
+}
+
+/* Crisp custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-muted);
+}
