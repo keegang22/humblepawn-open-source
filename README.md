@@ -6,7 +6,7 @@ This repository covers the Chessground-based browser release served as `index-Dn
 
 The combined browser client in `frontend/` is distributed under [GPL version 3](GPL-3.0.txt), with the separate Maia worker terms below. Copyright 2026 HumblePawn contributors. Provided without warranty. Third-party components retain their own notices and licenses. This grant covers this published client, not the service, its trademarks or future versions. The source link was updated on 2026-12-20 to point here. The old release used a different link. Branding assets served separately by the website are omitted.
 
-Use Node 22, enter `frontend`, run `npm ci` and then `npm run build`. The client expects the HumblePawn HTTP API at the same origin. The lockfile pins [Chessground 9.2.1](https://www.npmjs.com/package/chessground/v/9.2.1), including its TypeScript source. See [dependency notices](NOTICES.md).
+Use Node 22, enter `frontend`, run `npm ci` and then `npm run build`. The client expects the HumblePawn HTTP API at the same origin. The lockfile pins [Chessground 9.2.1](https://www.npmjs.com/package/chessground/v/9.2.1), including its TypeScript source. See [dependency notices](NOTICES.md) and the [ONNX Runtime license](ONNX-Runtime-LICENSE.txt).
 
 ## Engine releases
 
