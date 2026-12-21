@@ -1,6 +1,6 @@
 # HumblePawn corresponding source
 
-This repository contains the corresponding source for the browser client served as `index-CcVYtCoc.js` from HumblePawn private application commit `4466ab01f49520a539ac3bd7a449dce572740ff3`, plus the independently published engine source and build tools. It contains no server implementation, account data, or model binaries. The social share image is served by the website and intentionally omitted here.
+This repository contains the corresponding source for the browser client served as `index-BHMDoQ88.js` from HumblePawn private application commit `0a4be481dda78be3cedfc610a050ba1a022847fe`, plus the independently published engine source and build tools. It contains no server implementation, account data, or model binaries. The social share image is served by the website and intentionally omitted here.
 
 ## Browser release
 
