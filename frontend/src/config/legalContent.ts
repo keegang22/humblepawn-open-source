@@ -85,7 +85,7 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
 
 export const PRIVACY_POLICY_CONTENT = {
   title: "Privacy Policy",
-  lastUpdated: "December 21, 2026",
+  lastUpdated: "December 20, 2026",
   summary: `${APP_NAME}'s app code does not include advertising or analytics trackers. It uses browser storage for guest keys, preferences, and user-requested engine caching, plus an HttpOnly authentication cookie for signed-in sessions. This policy describes those uses; consent rules for cookies and similar storage depend on applicable law and the specific technology.`,
   sections: [
     {
