@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { LegalModal } from "../components/LegalModal";
 import type { Account } from "./useAccount";
 import type { GameAnalysis } from "./useGameAnalysis";
 import type { Identity } from "./useIdentity";
@@ -6,7 +7,6 @@ import type { WorkspaceControls } from "./useWorkspace";
 
 const SettingsModal = lazy(() => import("../components/SettingsModal").then((module) => ({ default: module.SettingsModal })));
 const AuthModal = lazy(() => import("../components/AuthModal").then((module) => ({ default: module.AuthModal })));
-const LegalModal = lazy(() => import("../components/LegalModal").then((module) => ({ default: module.LegalModal })));
 const SupportModal = lazy(() => import("../components/SupportModal").then((module) => ({ default: module.SupportModal })));
 const PastePgnModal = lazy(() => import("../components/PastePgnModal").then((module) => ({ default: module.PastePgnModal })));
 
