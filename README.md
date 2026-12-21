@@ -1,6 +1,6 @@
 # HumblePawn corresponding source
 
-This repository contains the corresponding source for the browser client served as `index-CD-eN7ue.js` from HumblePawn private application commit `d12313e7a944975037fb4b8d4b7690b13ffa04e1`, plus the independently published engine source and build tools. It contains no server implementation, account data, or model binaries. The social share image is served by the website and intentionally omitted here.
+This repository contains the corresponding source for the browser client served as `index-D9hbM9UW.js` from HumblePawn private application commit `e8628f9d4bec3b45418dff06f199018e001eb59c`, plus the independently published engine source and build tools. It contains no server implementation, account data, or model binaries. The social share image is served by the website and intentionally omitted here.
 
 ## Browser release
 

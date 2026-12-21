@@ -106,7 +106,7 @@ export const PRIVACY_POLICY_CONTENT = {
     },
     {
       heading: "5. Contact",
-      body: `Data controller: Keegan Jeffrey Graham, sole proprietor, Oklahoma, United States. Questions or privacy requests can be sent to ${CONTACT_EMAIL}.`,
+      body: `Data controller: Keegan Jeffrey Graham, sole proprietor, Oklahoma, United States. Email ${CONTACT_EMAIL} to ask for access to or correction or deletion of your personal data, or to appeal a denied privacy request.`,
     },
   ],
 };
