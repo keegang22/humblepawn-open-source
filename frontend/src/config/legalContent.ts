@@ -72,7 +72,7 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
     purpose:
       "Stores signed-in account profiles (Argon2 password hashes), MultiFernet-encrypted BYOK keys (signed-in accounts only), imported games (excluding ephemeral pasted PGNs), Stockfish evaluations, coaching cards, Puzzles queue, linked usernames, and token spend logs.",
     retention:
-      "Stored in the database configured for the HumblePawn service deployment; guest API keys are NEVER written here. Account deletion removes linked records from the active database. Retention of deleted data in backups follows the deployment's backup policy.",
+      "Stored in HumblePawn's Neon-hosted PostgreSQL service; guest API keys are NEVER written here. Account deletion removes linked records from the active database. Deleted data may remain in database backups or provider operational records for periods set by the applicable service configuration and provider terms; the exact configured deletion window has not been verified for this deployment.",
   },
   {
     storage: "Server In-Memory Session",
@@ -94,19 +94,23 @@ export const PRIVACY_POLICY_CONTENT = {
     },
     {
       heading: "2. Account Data & Deletion",
-      body: "Creating an account requires only a username and password. Passwords are hashed using Argon2. You may update your profile, verify an optional email, rotate your password, or delete your account and its linked games, encrypted keys, settings, and Puzzles from Settings → Account & Security. Deletion removes linked records from the active database; retention of deleted data in backups follows the deployment's backup policy.",
+      body: "Creating an account requires only a username and password. Passwords are hashed using Argon2. You may update your profile, verify an optional email, rotate your password, export your chess history, or delete your account and its linked games, encrypted keys, settings, and Puzzles from Settings → Account & Security. Deletion removes linked records from the active database; backup and provider-log deletion periods depend on the configured provider policies and have not been confirmed for this deployment. Where GDPR applies, HumblePawn relies on the contract with you to provide account and requested app features, legitimate interests in operating and securing the service, and consent where applicable law requires consent for optional storage or processing. You can withdraw consent where that is the basis, though a related optional feature may stop working.",
     },
     {
-      heading: "3. Local Engine & Chess Platform Imports",
-      body: "Stockfish 19 and Maia run locally without sending board positions to paid cloud chess engine APIs. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit', which excludes browser credentials and HumblePawn authentication cookies. The CDN still receives standard connection and request metadata needed to deliver those files. Engine files are cached locally in your browser and can be deleted via Settings → Clear Cache. When you explicitly refresh or import games from Chess.com or Lichess, public game archives for the username you entered are fetched.",
+      heading: "3. Hosting, CDN & Local Chess Engines",
+      body: "HumblePawn uses Render to host its application service, Neon to host its PostgreSQL database, and Cloudflare for DNS, network proxy/CDN, and engine asset delivery. Requests to these services can expose connection and operational metadata such as IP address, requested URL, timestamps, and security or error information; account, game, and analysis records are stored in the Neon database used by the deployment. The app's Render region, Neon project region, provider log settings, and backup deletion windows depend on account configuration and have not been verified here. Providers may process data in the United States and other countries under their service terms and applicable data-transfer terms. Stockfish 19 and Maia run locally without sending board positions to paid cloud chess engine APIs. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit', which excludes browser credentials and HumblePawn authentication cookies, although Cloudflare still receives standard delivery metadata. Engine files are cached locally in your browser and can be deleted via Settings → Clear Cache. When you explicitly refresh or import games from Chess.com or Lichess, public game archives for the username you entered are fetched.",
     },
     {
       heading: "4. Ephemeral Paste PGN Policy",
       body: "Games submitted through Paste a PGN are marked is_ephemeral = true, analyzed in memory, and never saved to your permanent game history, Stats, or Puzzles.",
     },
     {
-      heading: "5. Contact",
-      body: `Data controller: Keegan Jeffrey Graham, sole proprietor, Oklahoma, United States. Email ${CONTACT_EMAIL} to ask for access to or correction or deletion of your personal data, or to appeal a denied privacy request.`,
+      heading: "5. Privacy Requests & Rights",
+      body: `Email ${CONTACT_EMAIL} to request access to, correction of, or deletion of your personal data, or to appeal a denied request. Where applicable law provides them, you may also request a copy or portability of your data, request restriction of or object to processing, and withdraw consent where processing relies on consent. You may complain to your data protection supervisory authority. We will verify requests reasonably and respond within applicable legal deadlines.`,
+    },
+    {
+      heading: "6. Controller & Contact",
+      body: `Data controller: Keegan Jeffrey Graham, sole proprietor, Oklahoma, United States. Email ${CONTACT_EMAIL} for privacy questions or requests.`,
     },
   ],
 };

@@ -75,7 +75,11 @@ export class ApiError extends Error {
 }
 
 async function parseErrorDetail(response: Response): Promise<string> {
-  const fallback = `Request failed (${response.status})`;
+  // Gateway/server errors often arrive as HTML error pages (e.g. Cloudflare 502),
+  // so give 5xx responses a friendly, actionable message instead of raw markup.
+  const fallback = response.status >= 500
+    ? `The server is temporarily unavailable (${response.status}). Please try again in a moment.`
+    : `Request failed (${response.status})`;
   try {
     const text = await response.text();
     if (!text) return fallback;
@@ -98,7 +102,8 @@ async function parseErrorDetail(response: Response): Promise<string> {
         return parsed.message;
       }
     } catch {
-      return text;
+      // Non-JSON body (e.g. a Cloudflare/gateway HTML error page): never surface raw markup.
+      return fallback;
     }
     return fallback;
   } catch {
