@@ -148,11 +148,11 @@ export const PRIVACY_POLICY_CONTENT = {
 
 export const TERMS_OF_SERVICE_CONTENT = {
   title: "Terms of Service",
-  lastUpdated: "December 18, 2026",
+  lastUpdated: "December 20, 2026",
   sections: [
     {
       heading: "1. Eligibility & Age Requirement",
-      body: `You must be at least 13 years old (or at least 16 years old if located in the European Union / EEA) to use ${APP_NAME}.`,
+      body: `You must be at least 13 years old to use ${APP_NAME}. The service is temporarily unavailable to people located in the European Union or European Economic Area. Do not register for or access the service while located in the EU/EEA.`,
     },
     {
       heading: "2. Fair Play & Anti-Cheating Rule",

@@ -1,6 +1,6 @@
 # HumblePawn corresponding source
 
-This repository contains the corresponding source for the browser client served as `index-C0ADj8qo.js` (SHA-256 `26da19b03b2adba97d0ab8eb5f9f6471e6bfd5ba8540b631a00edd7d9748f7a3`) from HumblePawn private application commit `93ef308479819dcf734b9398d1311c3c04444ef3`, plus the independently published engine source and build tools. It contains no server implementation, account data, or model binaries. The social share image is served by the website and intentionally omitted here.
+This repository contains the corresponding source for the browser client served as `index-O00u23X2.js` (SHA-256 `a1486ee036a94f896ebc739bef3027f4af880928c13068949c334f00250b7be3`) from HumblePawn private application commit `ac8dc0b447a0107f2ea5eefca9e8254278f65a35`, plus the independently published engine source and build tools. It contains no server implementation, account data, or model binaries. The social share image is served by the website and intentionally omitted here.
 
 ## Browser release
 

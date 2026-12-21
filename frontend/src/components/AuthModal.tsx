@@ -171,7 +171,7 @@ function AuthDialog({ initialMode = "login", onAuthenticated, onClose, onOpenLeg
               </label>}
               {mode === "register" && (
                 <div className="rounded-lg border border-[var(--border-subtle)] p-3 text-xs">
-                  <label><input required type="checkbox" name="accepted_tos" /> I am at least 13 years old (or at least 16 if I am in the EU/EEA) and accept the Terms of Service and acknowledge the Privacy Policy.</label>
+                  <label><input required type="checkbox" name="accepted_tos" /> I am at least 13 years old, am not located in the EU/EEA, and accept the Terms of Service and acknowledge the Privacy Policy.</label>
                   <div className="mt-2 flex gap-3 underline">
                     <button type="button" onClick={() => onOpenLegalModal("terms")}>Terms of Service</button>
                     <button type="button" onClick={() => onOpenLegalModal("privacy")}>Privacy Policy</button>
