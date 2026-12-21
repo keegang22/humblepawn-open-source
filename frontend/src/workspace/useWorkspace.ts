@@ -6,7 +6,7 @@ import type { AppTab } from "../components/Navbar";
 import type { ThemePreference } from "../components/SettingsModal";
 import { isNonStandaloneWebKit } from "../db/storageHealth";
 import {
-  ANALYSIS_NAV_LABEL,
+  HOME_TITLE,
   APP_NAME,
   PLAY_AI_NAV_LABEL,
   PUZZLES_NAV_LABEL,
@@ -17,7 +17,7 @@ import { preference, savePreference, useToggle } from "./preferences";
 function tabTitleFor(tab: AppTab): string {
   switch (tab) {
     case "analysis":
-      return `${ANALYSIS_NAV_LABEL} — ${APP_NAME}`;
+      return HOME_TITLE;
     case "play_ai":
       return `${PLAY_AI_NAV_LABEL} — ${APP_NAME}`;
     case "puzzles":
@@ -31,7 +31,9 @@ export function useWorkspace() {
   const [theme, setTheme] = useState<ThemePreference>(() =>
     preference("theme") === "light" ? "light" : "dark",
   );
-  const [activeTab, setActiveTab] = useState<AppTab>("analysis");
+  const [activeTab, setActiveTab] = useState<AppTab>(() =>
+    window.location.hash === "#puzzles" ? "puzzles" : "analysis",
+  );
   const [desktop, setDesktop] = useState(() => window.innerWidth >= 1024);
   const [wideDrawer, setWideDrawer] = useToggle("sidebar");
   const [mobileDrawer, setMobileDrawer] = useState(false);
@@ -44,7 +46,12 @@ export function useWorkspace() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusLinkedAccounts, setFocusLinkedAccounts] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
-  const [pastePgnOpen, setPastePgnOpen] = useState(false);
+  const [pastePgnOpen, setPastePgnOpen] = useState(() => window.location.hash === "#paste-pgn");
+  useEffect(() => {
+    if (["#paste-pgn", "#puzzles"].includes(window.location.hash)) {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    }
+  }, []);
   const [legalOpen, setLegalOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalModalTab>("privacy");
   const [statusToast, setStatusToast] = useState<string | null>(null);

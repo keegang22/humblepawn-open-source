@@ -1,10 +1,14 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions, defineConfig } from 'vite'
+import { pageInputs, searchPages } from './searchPages.ts'
 
 export default defineConfig({
-  build: { license: { fileName: "NOTICES.md" } },
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), searchPages()],
+  build: {
+    rollupOptions: { input: pageInputs },
+    sourcemap: false, license: { fileName: "NOTICES.md" },
+  },
   resolve: {
     conditions: ['onnxruntime-web-use-extern-wasm', ...defaultClientConditions],
   },

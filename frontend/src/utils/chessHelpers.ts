@@ -1,7 +1,7 @@
 /** Pure chess.js timeline replay, FEN-validated semantic arrow builders, formatting helpers, and Active Recall grading. */
 import { Chess } from "chess.js";
-import type { Key } from "chessground/types";
-import type { DrawShape } from "chessground/draw";
+import type { Square as Key } from "chess.js";
+import type { DrawShape } from "../utils/boardInput";
 import type {
   ArrowColor,
   BoardArrow,
@@ -43,7 +43,7 @@ export function parseUci(
 }
 
 /**
- * Compute legal destination map from a chess.js instance for Chessground.
+ * Compute legal destination map from a chess.js instance for the board.
  */
 export function computeLegalDests(chess: Chess): Map<Key, Key[]> {
   const dests = new Map<Key, Key[]>();
@@ -148,7 +148,7 @@ export function getStartingPosition(): ReplayedPosition {
 
 /**
  * Verify a candidate arrow is legal/occupied on the currently displayed FEN
- * before rendering it on Chessground so stale arrows never point from empty squares.
+ * before rendering it on the board so stale arrows never point from empty squares.
  */
 function isArrowValidOnFen(fen: string, fromSq: string, toSq: string): boolean {
   if (!/^[a-h][1-8]$/.test(fromSq) || !/^[a-h][1-8]$/.test(toSq)) return false;
@@ -189,7 +189,7 @@ export interface ArrowVisibilityOptions {
 }
 
 /**
- * Derive semantic Chessground arrows (red = threat, blue = plan, green = best move)
+ * Derive semantic board arrows (red = threat, blue = plan, green = best move)
  * strictly matching the currently rendered FEN.
  */
 export function buildSemanticArrows(

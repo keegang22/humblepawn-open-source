@@ -1,9 +1,9 @@
 /** Pure sparring display helpers: Elo clamping, move-source badges, move pairing, and take-back/optimistic board resolution. */
 import { Chess } from "chess.js";
-import type { Key } from "chessground/types";
+import type { Square as Key } from "chess.js";
 import type { SavedMatch, Side, SparringMoveSource, Spot64Hint } from "../types/api";
 import { computeLegalDests, parseUci } from "../utils/chessHelpers";
-import type { DrawShape } from "chessground/draw";
+import type { DrawShape } from "../utils/boardInput";
 import { BookOpen, Bot, Cpu } from "lucide-react";
 
 export interface PendingBlunder {

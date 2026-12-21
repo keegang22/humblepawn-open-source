@@ -1,4 +1,4 @@
-/** Active Play AI match view combining Chessground, take-back pause card, browser Maia-3 preview, and move history. */
+/** Active Play AI match view combining the board, take-back pause card, browser Maia-3 preview, and move history. */
 import { useEffect, useRef } from "react";
 import { ArrowLeft, ArrowLeftRight, Loader2, Microscope, Undo2 } from "lucide-react";
 import { ChessBoardView } from "../components/ChessBoardView";

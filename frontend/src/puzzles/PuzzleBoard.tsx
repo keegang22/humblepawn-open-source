@@ -1,8 +1,8 @@
 /** Interactive FSRS puzzle board handling single-shot move grading, optimistic preview, assisted reveals, and stale 404/409 locks. */
 import { useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
-import type { Key } from "chessground/types";
-import type { DrawShape } from "chessground/draw";
+import type { Square as Key } from "chess.js";
+import type { DrawShape } from "../utils/boardInput";
 import { ArrowRight, CheckCircle2, Eye, Loader2, RotateCcw, XCircle } from "lucide-react";
 import { ApiError, submitDrillAttempt } from "../api/client";
 import { ChessBoardView } from "../components/ChessBoardView";

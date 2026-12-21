@@ -1,7 +1,7 @@
 /** Coordinates authoritative chess.js timeline replay, persisted board orientation, Active Recall locking, and legal move routing. */
 import { useCallback, useMemo, useState } from "react";
 import { Chess } from "chess.js";
-import type { Key } from "chessground/types";
+import type { Square as Key } from "chess.js";
 import type { BoardStateRef, CriticalMomentRecord, Side } from "../types/api";
 import {
   buildTimeline,

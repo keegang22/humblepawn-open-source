@@ -1,7 +1,7 @@
 /** Coordinates Play AI match turns, optimistic previews, take-back pauses, turn undo, 409 revision locks, and post-game import. */
 import { useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
-import type { Key } from "chessground/types";
+import type { Square as Key } from "chess.js";
 import { ApiError, submitSparringMove, undoSparringTurn } from "../api/client";
 import type { SavedMatch, Side } from "../types/api";
 import { displayedPosition, type MovePreview, type PendingBlunder } from "./position";

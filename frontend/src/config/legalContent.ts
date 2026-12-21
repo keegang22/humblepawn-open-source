@@ -5,6 +5,7 @@ import {
   PROVIDER_LINKS,
   SOURCE_CODE_URL,
 } from "./brand";
+import { ENGINE_CDN_BASE_URL } from "./engines";
 
 export interface StorageInventoryRow {
   storage: string;
@@ -32,7 +33,7 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
     storage: "HTTP Cookie (Strictly Necessary)",
     keyName: "chess4_session",
     purpose:
-      "HttpOnly, SameSite=Lax signed JWT session cookie that keeps your signed-in account authenticated across reloads.",
+      "HttpOnly, SameSite=Lax opaque session cookie that keeps your signed-in account authenticated across reloads.",
     retention: "Persists up to 30 days or until you click Log Out or delete your account.",
   },
   {
@@ -140,6 +141,8 @@ export const TERMS_OF_SERVICE_CONTENT = {
 export const LICENSES_CONTENT = {
   title: "Open-Source Licenses & Attribution",
   sourceCodeUrl: SOURCE_CODE_URL,
+  // Hosted engine attribution notice shipped beside manifest.json on the engine CDN.
+  engineNoticesUrl: `${ENGINE_CDN_BASE_URL}/engines/THIRD_PARTY_LICENSES.md`,
   intro: `${APP_NAME} is built on open-source chess engines, neural models, and libraries. Browser-cached engine components execute inside separate Web Workers over arm's-length postMessage interfaces (UCI text commands for Stockfish; structured position/Elo messages for Maia-3). Technical attribution notices below are provided for transparency and open-source compliance (not legal advice).`,
   coreAttribution: [
     {
@@ -151,18 +154,30 @@ export const LICENSES_CONTENT = {
         "Deterministic chess engine and WebAssembly builds (v19.0.2). Executed in an isolated Blob Web Worker via UCI postMessage strings. SHA-256 digests are recorded in manifest.json at upload time.",
       url: "https://github.com/nmrugg/stockfish.js",
       links: [
-        { label: "stockfish.js (v19.0.2)", url: "https://github.com/nmrugg/stockfish.js/releases" },
+        { label: "stockfish.js (v19.0.2)", url: "https://github.com/nmrugg/stockfish.js/tree/v19.0.2" },
         { label: "official-stockfish/Stockfish", url: "https://github.com/official-stockfish/Stockfish" },
         { label: "GPL-3.0 Text", url: "https://www.gnu.org/licenses/gpl-3.0.html" },
       ],
     },
     {
+      component: "Chessground (lichess-org/chessground v9.2.1)",
+      license: "GPL-3.0-or-later",
+      copyright: "Copyright and contributor notices are retained in the upstream source and package.",
+      notes:
+        "Interactive chessboard library bundled into the browser client. The combined browser client source is provided in the HumblePawn source repository.",
+      url: "https://github.com/lichess-org/chessground",
+      links: [
+        { label: "Chessground v9.2.1", url: "https://github.com/lichess-org/chessground/tree/v9.2.1" },
+        { label: "GPL-3.0-or-later text", url: "https://www.gnu.org/licenses/gpl-3.0.html" },
+      ],
+    },
+    {
       component: "Maia-3 (CSSLab/maia3 v0.1.0 & UofTCSSLab/Maia3-*)",
-      license: "AGPL-3.0",
+      license: "AGPL-3.0 (code)",
       copyright:
         "Copyright (C) University of Toronto Computational Social Science Lab (CSSLab) and Maia-3 contributors.",
       notes:
-        "Human-calibrated neural move prediction models executed in a separate ONNX Web Worker via structured position/Elo messages. Corresponding Source for converted .onnx weights lives in scripts/engines/export_maia3_onnx.py; unexported checkpoint SHA-256 digests are populated by export_maia3_onnx.py / manifest.json.",
+        "The browser worker and conversion scripts are available through the source link. Checkpoint terms are governed by their publishers.",
       url: "https://github.com/CSSLab/maia3",
       links: [
         { label: "CSSLab/maia3", url: "https://github.com/CSSLab/maia3" },
@@ -191,22 +206,10 @@ export const LICENSES_CONTENT = {
       url: "https://python-chess.readthedocs.io/",
     },
     {
-      component: "Chessground",
-      license: "GPL-3.0-or-later",
-      notes: "Interactive chessboard UI component.",
-      url: "https://github.com/lichess-org/chessground",
-    },
-    {
       component: "chess.js",
       license: "BSD-2-Clause",
       notes: "Client-side move legality and FEN validation.",
       url: "https://github.com/jhlywa/chess.js",
-    },
-    {
-      component: "cburnett Chess Piece SVGs",
-      license: "GPL-2.0+",
-      notes: "Classic Colin M.L. Burnett tournament SVG piece artwork.",
-      url: "https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces",
     },
     {
       component: "lichess-org/chess-openings",
@@ -226,6 +229,6 @@ export const LICENSES_CONTENT = {
     { component: "tiktoken", license: "MIT", notes: "Local OpenAI token counter" },
     { component: "cryptography", license: "Apache-2.0 / BSD-3-Clause", notes: "MultiFernet authenticated encryption primitives" },
     { component: "pwdlib & argon2-cffi", license: "MIT", notes: "Argon2 password hashing" },
-    { component: "PyJWT", license: "MIT", notes: "Signed HttpOnly session tokens" },
+    { component: "PyJWT", license: "MIT", notes: "Token utilities" },
   ] satisfies LicenseEntry[],
 };

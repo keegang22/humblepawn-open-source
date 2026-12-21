@@ -175,14 +175,25 @@ export function LegalModal({
           {activeTab === "licenses" && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-                <p className="max-w-md">{LICENSES_CONTENT.intro}</p>
+                <p className="max-w-md">{LICENSES_CONTENT.intro}{" "}
+                  <a className="underline" href="/NOTICES.md">Dependency notices</a>{" ? "}
+                  <a className="underline" href="/ONNX-Runtime-LICENSE.txt">ONNX Runtime license</a>{" ? "}
+                  <a
+                    className="underline"
+                    href={LICENSES_CONTENT.engineNoticesUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Full engine attribution notice
+                  </a>
+                </p>
                 <a
                   href={LICENSES_CONTENT.sourceCodeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 rounded-md bg-blue-700 px-3 py-1.5 font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
-                  Source Code
+                  Component source
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>

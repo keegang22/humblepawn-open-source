@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Navbar } from "./components/Navbar";
+import { GUIDE_PATH, HOME_DESCRIPTION, HOME_HEADING, PGN_PATH, PUZZLES_PATH } from "./config/brand";
 import type { AuthUser } from "./types/api";
 import { AnalysisWorkspace } from "./analysis/AnalysisWorkspace";
 import { Navigation } from "./workspace/Navigation";
@@ -25,7 +26,16 @@ function Opening({ problem, retry }: { problem?: string | null; retry?: () => vo
 
 export default function App() {
   const identity = useIdentity();
-  if (identity.authUser === undefined) return <Opening problem={identity.error} retry={identity.retry} />;
+  if (identity.authUser === undefined) return (
+    <main className="mx-auto max-w-xl px-6 py-[8vh] text-[var(--text-primary)]">
+      <h1 className="text-2xl font-bold">{HOME_HEADING}</h1>
+      <p className="my-4">{HOME_DESCRIPTION}</p>
+      <a className="underline" href={GUIDE_PATH}>How to analyze your first game</a>
+      <a className="mt-2 block underline" href={PGN_PATH}>Stockfish PGN analysis</a>
+      <a className="mt-2 block underline" href={PUZZLES_PATH}>Chess puzzles from your games</a>
+      <Opening problem={identity.error} retry={identity.retry} />
+    </main>
+  );
   return <Workspace key={identity.generation} identity={identity} authUser={identity.authUser} />;
 }
 
@@ -54,6 +64,8 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
   }, [notice, setStatusToast]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("code") || !params.has("state")) return;
     void import("./db/cloudSync").then((cloud) => cloud.completeCloudOAuthCallbackIfPresent())
       .then((provider) => {
         if (provider) setStatusToast(`${provider === "dropbox" ? "Dropbox" : "Google Drive"} connected for browser backup.`);

@@ -141,7 +141,7 @@ export function AnalysisWorkspace({ game, controls, account }: {
             ) : null}
           </div>
 
-          {/* Eval Bar + Chessground Board */}
+          {/* Eval Bar + Board */}
           <div className="flex items-stretch justify-center gap-2.5">
             <EvalBar
               winPctWhite={evalBarWinPctWhite}

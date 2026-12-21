@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/src/guides.css">
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/favicon.svg" alt="" width="32" height="32">{{brand}}</a>
+      <label><input type="checkbox"> Dark mode</label>
+    </header>
+    <main>
+      <h1>Stockfish chess analysis for PGN, Chess.com and Lichess</h1>
+      <p>Use {{brand}} to analyze a finished game with Stockfish 19. Paste the moves for a one-time analysis, or import a public game by username to include it in your history. Neither route requires an AI provider key.</p>
+      <a class="action" href="/#paste-pgn">Paste a PGN →</a>
+      <h2>Analyze a PGN without saving it</h2>
+      <p>PGN is a text record of a chess game. Copy the moves from your game export, including any headers. A position alone in FEN format doesn’t contain the moves needed for whole-game analysis.</p>
+      <ol>
+        <li>Open <strong>Paste a PGN</strong> and paste one completed game into <strong>PGN Text</strong>.</li>
+        <li>Select the side you played if the game record doesn’t identify you.</li>
+        <li>Choose <strong>Load &amp; Analyze</strong> to run Stockfish, or <strong>Load Only</strong> to step through the game first.</li>
+      </ol>
+      <p>Keep your original PGN if you want to return to it. The pasted game is temporary and stays out of your history, Stats and Puzzles.</p>
+      <h2>Import games from Chess.com or Lichess</h2>
+      <p>In the <a href="/">analysis workspace</a>, open the games menu and choose <strong>Chess.com</strong> or <strong>Lichess</strong>. Enter your username on that platform, select <strong>Fetch</strong>, then choose <strong>Import &amp; Analyze</strong> on the game you want. Only public games can be fetched.</p>
+      <p>For repeat imports, save your usernames under <strong>Settings → Linked Chess Accounts</strong>. Use this route if you want to track your results or <a href="{{puzzles}}">practice positions from saved games</a>.</p>
+      <h2>Read the results</h2>
+      <p>Accuracy summarizes moves across a game. The evaluation graph shows when the position changed. A high accuracy score can still include a costly mistake, so use the move list to examine the largest swing against your side.</p>
+      <p>Return to the position just before the swing. Compare the move you played with the engine continuation. If you want a verbal explanation of the difference, see <a href="{{guide}}">how to use the AI chess coach</a>.</p>
+    </main>
+    <footer>Use {{brand}} for post-game study. Never use engine or coaching assistance during a live game.</footer>
+  </body>
+</html>

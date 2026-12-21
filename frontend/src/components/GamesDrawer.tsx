@@ -865,7 +865,7 @@ export function GamesDrawer({
               rel="noopener noreferrer"
               className="underline hover:text-slate-900 dark:hover:text-slate-100"
             >
-              Source Code
+              Open-source components
             </a>}
           </div>
           <p className="truncate leading-snug" title={NON_AFFILIATION_NOTICE}>

@@ -1,7 +1,7 @@
 /** Game opening header, per-side accuracy cards, critical-move filter, and auto-scrolling move-pair table. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Clock, Filter, Play, Sparkles, Trophy } from "lucide-react";
-import { ANALYZE_ACTION_LABEL } from "../config/brand";
+import { ANALYZE_ACTION_LABEL, GUIDE_PATH, HOME_DESCRIPTION, HOME_HEADING, PGN_PATH, PUZZLES_PATH } from "../config/brand";
 import type { GameDetailResponse, MoveLabel, PlySummary, Side } from "../types/api";
 import {
   MOVE_LABEL_META,
@@ -229,9 +229,8 @@ export function MoveListPanel({
       >
         <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center">
           <Sparkles className="h-8 w-8 text-sky-700 dark:text-sky-400/70" />
-          <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
-            No Game Selected
-          </h3>
+          <h1 className="mt-3 text-base font-semibold">{HOME_HEADING}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{HOME_DESCRIPTION}</p>
           <div className="mt-2 flex flex-col items-center gap-1.5 text-xs">
             {onOpenLinkedAccounts && (
               <button
@@ -251,6 +250,11 @@ export function MoveListPanel({
                 Paste a PGN
               </button>
             )}
+            <a className="mt-2 underline underline-offset-4" href={GUIDE_PATH}>
+              How to analyze your first game
+            </a>
+            <a className="underline underline-offset-4" href={PGN_PATH}>Stockfish PGN analysis</a>
+            <a className="underline underline-offset-4" href={PUZZLES_PATH}>Chess puzzles from your games</a>
           </div>
         </div>
       </section>

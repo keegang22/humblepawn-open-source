@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Key } from "chessground/types";
+import type { Square as Key } from "chess.js";
 import { parseBoardInput, type SubmitMove } from "../utils/boardInput";
 
 export function PromotionDialog({ from, to, cancel, submit }: {

@@ -1,0 +1,17 @@
+{
+  "name": "HumblePawn — Local-First Chess Coach",
+  "short_name": "HumblePawn",
+  "description": "Local-first Stockfish 19 and Maia-3 chess analysis, drills, and private coaching.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

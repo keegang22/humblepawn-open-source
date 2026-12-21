@@ -1,9 +1,10 @@
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const DEFAULT_MAX_ASSET_BYTES = 2_000_000;
-export const FORBIDDEN_EXTENSIONS = [".wasm", ".onnx", ".nnue"];
+export const FORBIDDEN_EXTENSIONS = [".wasm", ".onnx", ".nnue", ".map", ".py", ".pyc", ".ts", ".tsx", ".pem", ".key", ".sql", ".db", ".sqlite", ".sqlite3"];
+const privateContent = /sourceMappingURL=data:|github\.com\/[^/\s]+\/chess-coach\b|-----BEGIN [A-Z ]*PRIVATE KEY-----|postgres(?:ql)?:\/\/[^/\s]+@|(?:gh[pousr]_|github_pat_|sk-proj-|sk_live_|npg_|AIza)[\w-]{20,}/i;
 
 /**
  * Recursively scan a build output directory and fail if any file uses a forbidden
@@ -23,6 +24,10 @@ export async function verifyNoHeavyAssets(
     const entries = await readdir(currentDir, { withFileTypes: true });
     for (const entry of entries) {
       const fullPath = path.join(currentDir, entry.name);
+      if (entry.isSymbolicLink() || entry.name.startsWith(".") || /(?:backup|recovery)[-_ ]?codes?|\.(?:db|sqlite3?)-(?:wal|journal|shm)$/i.test(entry.name)) {
+        violations.push({ type: "private_path", detail: "Hidden, linked or private file in build output." });
+        continue;
+      }
       if (entry.isDirectory()) {
         await walk(fullPath);
         continue;
@@ -34,6 +39,9 @@ export async function verifyNoHeavyAssets(
       const info = await stat(fullPath);
       const relPath = path.relative(resolvedRoot, fullPath).replace(/\\/g, "/");
       const ext = path.extname(entry.name).toLowerCase();
+      if (info.size <= maxBytes && privateContent.test(await readFile(fullPath, "utf8"))) {
+        violations.push({ type: "private_content", detail: "Possible credential, private repository link or inline source map in build output." });
+      }
 
       if (!largestFile || info.size > largestFile.bytes) {
         largestFile = { path: relPath, bytes: info.size };
@@ -44,7 +52,7 @@ export async function verifyNoHeavyAssets(
           type: "forbidden_extension",
           path: relPath,
           bytes: info.size,
-          detail: `Forbidden engine binary extension '${ext}' found in dist (${relPath}). Offload to R2.`,
+          detail: `Forbidden file type '${ext}' found in dist (${relPath}).`,
         });
       }
 

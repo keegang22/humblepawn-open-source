@@ -1,5 +1,4 @@
 /** Storage persistence, quota inspection, and Cache Storage helper for downloadable browser engine weights. */
-import { db } from './schema';
 
 const PERSIST_REQUESTED_META_KEY = 'persistentStorageRequested';
 const WEIGHTS_CACHE_NAME = 'chess4-engine-weights-v1';
@@ -36,6 +35,7 @@ export function isNonStandaloneWebKit(): boolean {
  */
 export async function requestPersistentStorageOnFirstImport(): Promise<boolean> {
   try {
+    const { db } = await import('./schema');
     const existing = await db.syncMeta.get(PERSIST_REQUESTED_META_KEY);
     if (existing?.value === 'true') {
       return Boolean(await navigator.storage?.persisted?.());

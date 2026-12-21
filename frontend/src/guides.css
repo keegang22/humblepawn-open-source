@@ -1,0 +1,32 @@
+html {
+  --bg:#f5f7fa; --text:#202f46; --heading:#101b30; --link:#075985;
+  --line:#cbd5e1; --action:#075985; --label:white;
+  background:var(--bg);
+  color:var(--text);
+  font: 1.0625rem/1.65 system-ui, sans-serif;
+}
+html:has(input:checked) {
+  color-scheme:dark;
+  --bg:#0b0e14; --text:#cbd5e1; --heading:#f1f5f9; --link:#7dd3fc;
+  --line:#35455f; --action:#7dd3fc; --label:#0b0e14;
+}
+body { max-width:42rem; padding:0 6vw 3rem; margin:auto }
+header, header a, label { display:flex; align-items:center; gap:.45rem }
+header { justify-content:space-between; border-bottom:1px solid var(--line); padding:1rem 0 }
+header a { color:var(--heading); text-decoration:none }
+label { font-size:.88rem; cursor:pointer; min-height:44px }
+input { width:1rem; height:1rem; margin:0; accent-color:var(--link) }
+a { color:var(--link); text-underline-offset:.2em; font-weight:650 }
+a:hover { text-decoration-thickness:.15em }
+.action { display:inline-block; padding:.65rem 1rem; color:var(--label); background:var(--action); border-radius:.5rem; text-decoration:none }
+.action:hover { text-decoration:underline }
+h1,h2 { color:var(--heading); line-height:1.15; margin:1.45em 0 .5em; letter-spacing:-.035em; text-wrap:balance }
+h1 { font-size:clamp(2rem,6vw,3rem) }
+h2 { font-size:clamp(1.35rem,4vw,1.65rem) }
+li { padding:.3em }
+footer { border-top:1px solid var(--line); margin-top:2.5rem; padding-top:1.5rem; font-size:.9rem }
+@media (max-width:400px) {
+  header { gap:.2rem }
+  header a { gap:.1rem; font-size:.95rem }
+  label { font-size:.8rem }
+}

@@ -14,7 +14,6 @@
     "@tailwindcss/vite": "^4.3.5",
     "altcha": "^3.2",
     "chess.js": "^1.4.0",
-    "chessground": "^9.2.1",
     "dexie": "^4.4.7",
     "dexie-export-import": "^4.4.2",
     "dexie-react-hooks": "^4.4.0",

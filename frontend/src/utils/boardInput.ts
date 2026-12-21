@@ -1,11 +1,16 @@
-import { Chess, type Square } from "chess.js";
-import type { Key } from "chessground/types";
+import { Chess, type Square as Key } from "chess.js";
+
+export interface DrawShape {
+  orig: Key;
+  dest: Key;
+  brush: "green" | "blue" | "red" | "yellow";
+}
 
 export type Promotion = "q" | "r" | "b" | "n";
 export type SubmitMove = (from: Key, to: Key, promotion?: Promotion) => void;
 
 export function requiresPromotion(fen: string, from: Key, to: Key) {
-  return (to[1] === "8" || to[1] === "1") && new Chess(fen).get(from as Square)?.type === "p";
+  return (to[1] === "8" || to[1] === "1") && new Chess(fen).get(from)?.type === "p";
 }
 
 /** Accept SAN and complete coordinate moves. Never guess an omitted promotion. */

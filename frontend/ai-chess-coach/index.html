@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/src/guides.css">
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/favicon.svg" alt="" width="32" height="32">{{brand}}</a>
+      <label><input type="checkbox"> Dark mode</label>
+    </header>
+    <main>
+      <h1>How to analyze a game with an AI chess coach</h1>
+      <p>Start with a finished game. {{brand}} uses Maia or Stockfish to find turning points. Optional AI coaching explains the moves in words, and the board lets you test what would have happened if you played differently.</p>
+      <a class="action" href="/#paste-pgn">Analyze your PGN →</a>
+      <h2>Find the decision that changed the game</h2>
+      <p><a href="{{pgn}}">Import a Chess.com or Lichess game or paste a PGN</a>. After analysis, follow the evaluation graph to a swing against your side. A drop in White’s winning chances favors Black. A rise favors White.</p>
+      <p>Step back one move. Before reading the suggested continuation, identify what your opponent was threatening and choose your reply. Turn on <strong>Active Recall</strong> to hide evaluations and coaching at unreviewed critical moments.</p>
+      <h2>Get a move explained</h2>
+      <p>At a critical moment, select <strong>Explain Move</strong>. Compare the explanation with the engine line. Follow the moves on the board until you see the consequence of the decision. If the explanation and position seem inconsistent, check the legal moves on the board. AI explanations can be wrong.</p>
+      <h2>Test your alternative</h2>
+      <p>Play your candidate move on the analysis board. Use <strong>What If</strong> to investigate the reply, then compare it with the continuation in your game. Pay attention to the first move where your plan stops working.</p>
+      <h2>What does AI coaching cost?</h2>
+      <p>Stockfish analysis works without an AI key. For optional AI explanations, open <strong>Connect AI Key</strong> and use your own Gemini API or OpenAI API key. Your provider may charge for these requests. Only enable coaching if you’re comfortable sharing the relevant game context with that provider.</p>
+      <h2>Practice the decision again</h2>
+      <p>To revisit critical positions over time, analyze saved games and open <a href="{{puzzles}}">personalized chess puzzles</a>. Games pasted as PGN stay out of your puzzle queue and Stats.</p>
+    </main>
+    <footer>Use {{brand}} for post-game study. Never use engine or coaching assistance during a live game.</footer>
+  </body>
+</html>

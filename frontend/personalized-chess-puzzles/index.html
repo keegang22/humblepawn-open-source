@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/src/guides.css">
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/favicon.svg" alt="" width="32" height="32">{{brand}}</a>
+      <label><input type="checkbox"> Dark mode</label>
+    </header>
+    <main>
+      <h1>Personalized chess puzzles from your games</h1>
+      <p>{{brand}} turns critical positions from saved games into puzzles. You play the move on the board, compare it with the engine’s choice and return to the position when it’s due for review.</p>
+      <a class="action" href="/#puzzles">Open your puzzles →</a>
+      <h2>Build your puzzle queue</h2>
+      <p><a href="{{pgn}}">Import a public game from Chess.com or Lichess</a> and run analysis. Choose your own account so the positions reflect your decisions. You can also import games through Stats. Puzzles depend on the critical positions found during analysis, so each game can contribute a different number.</p>
+      <h2>Compare your move with the engine</h2>
+      <p>Look for your opponent’s threats before moving. Play your choice, then use <strong>Compare moves</strong> to see the suggested move alongside yours. <strong>View my move</strong> returns to your attempt. When available, the result shows how many percentage points of winning chance the move cost.</p>
+      <p>To study the reasoning behind the move, see <a href="{{guide}}">AI coaching and move explanations</a>.</p>
+      <h2>When will a puzzle come back?</h2>
+      <p>The spaced repetition scheduler uses your attempts to decide when to show each position again. A successful unaided attempt earns <strong>Good</strong>. If you use <strong>Show Solution</strong> before moving, the scheduler records <strong>Again</strong> even if you then play the best move.</p>
+      <p>Use <strong>Skip for now</strong> to move on without submitting an answer when other puzzles are available.</p>
+      <h2>Why does my queue say “No puzzles due”?</h2>
+      <p>Check for a next review time. If there is one, your existing puzzles are scheduled for later. Otherwise check that you analyzed a saved game under the right account. Pasted PGNs are temporary and never populate Puzzles or Stats.</p>
+    </main>
+    <footer>Use {{brand}} for post-game study. Never use engine or coaching assistance during a live game.</footer>
+  </body>
+</html>

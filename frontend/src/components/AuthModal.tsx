@@ -1,4 +1,4 @@
-﻿/** Sign-in, registration, recovery-code reset, and one-time recovery display modal backed by ALTCHA PBKDF2 PoW. */
+/** Sign-in, registration, recovery-code reset, and one-time recovery display modal backed by ALTCHA PBKDF2 PoW. */
 import { useEffect, useState, type FormEvent } from "react";
 import { Loader2, X } from "lucide-react";
 import "altcha/external";

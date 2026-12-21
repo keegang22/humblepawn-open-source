@@ -2,6 +2,12 @@
 
 export const APP_NAME = "HumblePawn";
 export const SITE_URL = "https://www.humblepawn.org";
+export const HOME_TITLE = `${APP_NAME} – AI Chess Coach & Stockfish Game Analysis`;
+export const HOME_HEADING = `${APP_NAME} AI Chess Coach`;
+export const HOME_DESCRIPTION = "Analyze a Chess.com or Lichess game, or paste a PGN. Find turning points with Stockfish and explore why a better move works with optional AI coaching.";
+export const GUIDE_PATH = "/ai-chess-coach/";
+export const PGN_PATH = "/stockfish-pgn-analysis/";
+export const PUZZLES_PATH = "/personalized-chess-puzzles/";
 export const ANALYSIS_NAV_LABEL = "Analysis";
 export const ANALYZE_ACTION_LABEL = "Analyze";
 export const PUZZLES_NAV_LABEL = "Puzzles";

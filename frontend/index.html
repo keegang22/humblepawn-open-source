@@ -4,10 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>Analysis — HumblePawn</title>
   </head>
   <body class="antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <main style="max-width:38rem;margin:auto;padding:8vh 1.5rem;color:var(--text-primary)">
+        <h1 class="text-2xl font-bold">{{heading}}</h1>
+        <p class="my-4">{{description}}</p>
+        <a class="underline" href="{{guide}}">How to analyze your first game</a>
+        <a class="mt-2 block underline" href="{{pgn}}">Stockfish PGN analysis</a>
+        <a class="mt-2 block underline" href="{{puzzles}}">Chess puzzles from your games</a>
+        <noscript>Enable JavaScript to open the interactive board.</noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
