@@ -85,20 +85,20 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
 
 export const PRIVACY_POLICY_CONTENT = {
   title: "Privacy Policy",
-  lastUpdated: "December 18, 2026",
-  summary: `${APP_NAME} uses zero third-party analytics, zero advertising trackers, and zero tracking cookies. Because only strictly necessary browser storage and an HttpOnly authentication cookie are used for user-requested features, no invasive tracking cookie banner is required.`,
+  lastUpdated: "December 21, 2026",
+  summary: `${APP_NAME}'s app code does not include advertising or analytics trackers. It uses browser storage for account sessions and user-requested features, plus an HttpOnly authentication cookie. This policy describes those uses; consent rules for cookies and similar storage depend on applicable law and the specific technology.`,
   sections: [
     {
       heading: "1. Bring Your Own Key (BYOK) Handling",
       body: `In Guest mode, API keys entered into the ${APP_NAME} Wallet stay strictly in your browser tab's sessionStorage, clear when the tab closes, and travel per coaching request via HTTPS headers (X-BYOK-API-Key)—never written to SQLite. In Signed-In mode, keys you save are encrypted at rest with server-side MultiFernet authenticated encryption (AES-128-CBC + HMAC-SHA256), decrypted only in memory when calling Google Gemini API or OpenAI API, and never returned in API responses or written to server logs.`,
     },
     {
-      heading: "2. Account Data & Permanent Deletion",
+      heading: "2. Account Data & Deletion",
       body: "Creating an account requires only a username and password. Passwords are hashed using Argon2. You may update your profile, verify an optional email, rotate your password, or delete your account and its linked games, encrypted keys, settings, and Puzzles from Settings → Account & Security. Deletion removes linked records from the active database; retention of deleted data in backups follows the deployment's backup policy.",
     },
     {
       heading: "3. Local Engine & Chess Platform Imports",
-      body: "Stockfish 19 and Maia run locally without sending board positions to paid cloud chess engine APIs. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit' so zero auth cookies or personal data are sent, cached locally in your browser, and can be deleted anytime via Settings → Clear Cache. When you explicitly refresh or import games from Chess.com or Lichess, only public game archives for the username you entered are fetched.",
+      body: "Stockfish 19 and Maia run locally without sending board positions to paid cloud chess engine APIs. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit', which excludes browser credentials and HumblePawn authentication cookies. The CDN still receives standard connection and request metadata needed to deliver those files. Engine files are cached locally in your browser and can be deleted via Settings → Clear Cache. When you explicitly refresh or import games from Chess.com or Lichess, public game archives for the username you entered are fetched.",
     },
     {
       heading: "4. Ephemeral Paste PGN Policy",
