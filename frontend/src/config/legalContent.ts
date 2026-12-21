@@ -86,11 +86,11 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
 export const PRIVACY_POLICY_CONTENT = {
   title: "Privacy Policy",
   lastUpdated: "December 21, 2026",
-  summary: `${APP_NAME}'s app code does not include advertising or analytics trackers. It uses browser storage for account sessions and user-requested features, plus an HttpOnly authentication cookie. This policy describes those uses; consent rules for cookies and similar storage depend on applicable law and the specific technology.`,
+  summary: `${APP_NAME}'s app code does not include advertising or analytics trackers. It uses browser storage for guest keys, preferences, and user-requested engine caching, plus an HttpOnly authentication cookie for signed-in sessions. This policy describes those uses; consent rules for cookies and similar storage depend on applicable law and the specific technology.`,
   sections: [
     {
       heading: "1. Bring Your Own Key (BYOK) Handling",
-      body: `In Guest mode, API keys entered into the ${APP_NAME} Wallet stay strictly in your browser tab's sessionStorage, clear when the tab closes, and travel per coaching request via HTTPS headers (X-BYOK-API-Key)—never written to SQLite. In Signed-In mode, keys you save are encrypted at rest with server-side MultiFernet authenticated encryption (AES-128-CBC + HMAC-SHA256), decrypted only in memory when calling Google Gemini API or OpenAI API, and never returned in API responses or written to server logs.`,
+      body: `In Guest mode, API keys entered into the ${APP_NAME} Wallet are held in tab-scoped sessionStorage and sent to the HumblePawn service over HTTPS with coaching requests; they are not persisted to the account database. In Signed-In mode, keys you save are encrypted at rest with server-side MultiFernet authenticated encryption (AES-128-CBC + HMAC-SHA256), decrypted only in memory, and never returned in API responses or written to server logs. When you request AI coaching, the selected provider (Google Gemini or OpenAI) receives the chess-position analysis data and prompt context needed for that request, including relevant moves and evaluations and any question or chat context you supplied. The selected provider also receives the API key used to authenticate the request. Provider processing and retention are governed by that provider's terms and privacy policy.`,
     },
     {
       heading: "2. Account Data & Deletion",
