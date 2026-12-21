@@ -66,13 +66,13 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
       "Persists until a new manifest version removes old archives or you click Settings → Clear Cache.",
   },
   {
-    storage: "Local SQLite Database",
+    storage: "Service Database (Deployment Configured)",
     keyName:
       "users, sessions, recovery_codes, user_api_keys, games, game_analysis, critical_moments, drill_queue, user_settings, api_spend_log",
     purpose:
       "Stores signed-in account profiles (Argon2 password hashes), MultiFernet-encrypted BYOK keys (signed-in accounts only), imported games (excluding ephemeral pasted PGNs), Stockfish evaluations, coaching cards, Puzzles queue, linked usernames, and token spend logs.",
     retention:
-      "Stored locally on your machine; guest API keys are NEVER written here. Deleting your account permanently wipes all associated rows.",
+      "Stored in the database configured for the HumblePawn service deployment; guest API keys are NEVER written here. Account deletion removes linked records from the active database. Retention of deleted data in backups follows the deployment's backup policy.",
   },
   {
     storage: "Server In-Memory Session",
@@ -94,7 +94,7 @@ export const PRIVACY_POLICY_CONTENT = {
     },
     {
       heading: "2. Account Data & Permanent Deletion",
-      body: "Creating an account requires only a username and password. Passwords are hashed using Argon2. You may update your profile, verify an optional email, rotate your password, or permanently delete your account and all linked games, encrypted keys, settings, and Puzzles at any time from Settings → Account & Security.",
+      body: "Creating an account requires only a username and password. Passwords are hashed using Argon2. You may update your profile, verify an optional email, rotate your password, or delete your account and its linked games, encrypted keys, settings, and Puzzles from Settings → Account & Security. Deletion removes linked records from the active database; retention of deleted data in backups follows the deployment's backup policy.",
     },
     {
       heading: "3. Local Engine & Chess Platform Imports",
