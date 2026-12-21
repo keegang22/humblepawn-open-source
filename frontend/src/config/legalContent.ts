@@ -44,6 +44,13 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
     retention: "Cleared automatically when you close the browser tab, log out, or click Clear.",
   },
   {
+    storage: "Browser sessionStorage",
+    keyName: "chess4_cloud_pkce_state",
+    purpose:
+      "Temporarily stores the OAuth PKCE verifier, selected provider, client ID, redirect URI, and one-time state while you connect your own Google Drive or Dropbox account.",
+    retention: "Removed after a successful OAuth callback or when the browser tab session ends.",
+  },
+  {
     storage: "Browser localStorage",
     keyName: "chess4_theme",
     purpose:
@@ -58,6 +65,22 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
     retention: "Persists until changed in Settings or cleared in browser settings.",
   },
   {
+    storage: "Browser IndexedDB",
+    keyName: "LocalChessCoachDB",
+    purpose:
+      "Stores browser-local chess games and analyses, coaching cache, Puzzles, statistics snapshots, backup metadata, and user-configured Dropbox/Google Drive OAuth tokens and client IDs. OAuth tokens are stored in this browser only; HumblePawn's server does not receive them.",
+    retention:
+      "Persists in this browser until you remove the relevant local data or clear HumblePawn site data. Disconnecting a cloud provider removes its stored access token and expiry from this browser.",
+  },
+  {
+    storage: "Browser IndexedDB",
+    keyName: "chess4-history",
+    purpose:
+      "Stores snapshots of signed-in chess history and imported backup copies on this device. The app also creates a local history snapshot before account deletion.",
+    retention:
+      "Persists until HumblePawn site data is cleared in this browser; server account deletion does not erase this local archive.",
+  },
+  {
     storage: "Browser Cache API",
     keyName: "humblepawn-engines-v*",
     purpose:
@@ -66,13 +89,21 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
       "Persists until a new manifest version removes old archives or you click Settings → Clear Cache.",
   },
   {
+    storage: "HTTP Cookie (Guest Scope)",
+    keyName: "chess4_guest",
+    purpose:
+      "HttpOnly, SameSite=Lax random browser identifier used to keep guest-saved data isolated from other visitors. The server stores only a hash of this identifier.",
+    retention:
+      "A browser-session cookie; cleared when a guest logs out. Guest-scoped records are deleted from the active database during guest logout and may remain recoverable in Neon's 6-hour history window.",
+  },
+  {
     storage: "Service Database (Deployment Configured)",
     keyName:
       "users, sessions, recovery_codes, user_api_keys, games, game_analysis, critical_moments, drill_queue, user_settings, api_spend_log",
     purpose:
       "Stores signed-in account profiles (Argon2 password hashes), MultiFernet-encrypted BYOK keys (signed-in accounts only), imported games (excluding ephemeral pasted PGNs), Stockfish evaluations, coaching cards, Puzzles queue, linked usernames, and token spend logs.",
     retention:
-      "Stored in HumblePawn's Neon-hosted PostgreSQL service; guest API keys are NEVER written here. Account deletion removes linked records from the active database. Deleted data may remain in database backups or provider operational records for periods set by the applicable service configuration and provider terms; the exact configured deletion window has not been verified for this deployment.",
+      "Stored in HumblePawn's Neon-hosted PostgreSQL service while the account is active; guest API keys are NEVER written here. Account deletion removes linked records from the active database. Neon currently provides a 6-hour point-in-time history window; no scheduled snapshots are configured. Provider operational logs may remain under each provider's log-retention settings, which have not been verified.",
   },
   {
     storage: "Server In-Memory Session",
@@ -86,7 +117,7 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
 export const PRIVACY_POLICY_CONTENT = {
   title: "Privacy Policy",
   lastUpdated: "December 20, 2026",
-  summary: `${APP_NAME}'s app code does not include advertising or analytics trackers. It uses browser storage for guest keys, preferences, and user-requested engine caching, plus an HttpOnly authentication cookie for signed-in sessions. This policy describes those uses; consent rules for cookies and similar storage depend on applicable law and the specific technology.`,
+  summary: `${APP_NAME}'s app code does not include advertising or analytics trackers. It uses browser storage for guest keys, preferences, local game data, user-requested engine caching and optional cloud-backup credentials, plus cookies for guest data isolation and signed-in sessions. This policy describes those uses; consent rules for cookies and similar storage depend on applicable law and the specific technology.`,
   sections: [
     {
       heading: "1. Bring Your Own Key (BYOK) Handling",
@@ -94,11 +125,11 @@ export const PRIVACY_POLICY_CONTENT = {
     },
     {
       heading: "2. Account Data & Deletion",
-      body: "Creating an account requires only a username and password. Passwords are hashed using Argon2. You may update your profile, verify an optional email, rotate your password, export your chess history, or delete your account and its linked games, encrypted keys, settings, and Puzzles from Settings → Account & Security. Deletion removes linked records from the active database; backup and provider-log deletion periods depend on the configured provider policies and have not been confirmed for this deployment. Where GDPR applies, HumblePawn relies on the contract with you to provide account and requested app features, legitimate interests in operating and securing the service, and consent where applicable law requires consent for optional storage or processing. You can withdraw consent where that is the basis, though a related optional feature may stop working.",
+      body: "Creating an account requires only a username and password. Depending on how you use the service, HumblePawn processes your username and password hash, optional avatar, chess games and player names, analysis and coaching results, settings, and API usage and cost records. Passwords are hashed using Argon2. You may update your profile, rotate your password, export your chess history, or delete your account and its linked games, encrypted keys, settings, and Puzzles from Settings → Account & Security. Deletion removes linked records from the active database. Neon currently provides a 6-hour point-in-time history window, and no scheduled snapshots are configured; records deleted from the active database may remain recoverable through that history for up to 6 hours. Provider operational logs may remain under each provider's log-retention settings, which HumblePawn has not verified. Account deletion does not erase copies in browser storage, downloaded backup files, or Google Drive/Dropbox backups; remove those separately from the relevant browser or cloud account. Where GDPR applies, account and user-requested feature processing is used to provide the service contract; service security and abuse prevention rely on legitimate interests. The registration checkbox records acceptance of the Terms and acknowledgment of this notice; it is not blanket consent for optional processing.",
     },
     {
       heading: "3. Hosting, CDN & Local Chess Engines",
-      body: "HumblePawn uses Render to host its application service in Virginia, United States, and Neon to host its PostgreSQL database in AWS US East 1 (Northern Virginia). Cloudflare provides DNS, network proxy/CDN, and engine asset delivery. Requests to these services can expose connection and operational metadata such as IP address, requested URL, timestamps, and security or error information; account, game, and analysis records are stored in the Neon database used by the deployment. The Render and Neon regions listed here are the regions configured for HumblePawn's primary application and database. Provider log settings and backup deletion windows have not been verified. Providers may process data in the United States and other countries under their service terms and applicable data-transfer terms. Stockfish 19 and Maia run locally without sending board positions to paid cloud chess engine APIs. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit', which excludes browser credentials and HumblePawn authentication cookies, although Cloudflare still receives standard delivery metadata. Engine files are cached locally in your browser and can be deleted via Settings → Clear Cache. When you explicitly refresh or import games from Chess.com or Lichess, public game archives for the username you entered are fetched.",
+      body: "HumblePawn uses Render to host its application service in Virginia, United States, and Neon to host its PostgreSQL database in AWS US East 1 (Northern Virginia). The Neon project is on its Free plan with a 6-hour point-in-time history window and no scheduled snapshots. Cloudflare provides DNS, network proxy/CDN, and engine asset delivery; the humblepawn.org zone is on Cloudflare's Free plan. Requests to these services can expose connection and operational metadata such as IP address, requested URL, timestamps, and security or error information; account, game, and analysis records are stored in the Neon database used by the deployment. Provider log-retention settings have not been verified. Providers may process data in the United States and other countries under their service terms and applicable data-transfer terms. Stockfish 19 and Maia run locally without sending board positions to paid cloud chess engine APIs. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit', which excludes browser credentials and HumblePawn authentication cookies, although Cloudflare still receives standard delivery metadata. Engine files are cached locally in your browser and can be deleted via Settings → Clear Cache. If you choose to connect Google Drive or Dropbox, HumblePawn sends your selected backup data to that provider for storage; backups may be plain JSON or encrypted with a passphrase you choose. OAuth credentials remain in your browser and are sent directly to the selected provider. Their processing and retention are governed by their terms. When you explicitly refresh or import games from Chess.com or Lichess, public game archives for the username you entered are fetched.",
     },
     {
       heading: "4. Ephemeral Paste PGN Policy",
