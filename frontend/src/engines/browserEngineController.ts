@@ -140,24 +140,22 @@ export function buildHistoryFensFromMoves(
   movesUci: string[],
   fallbackFen: string,
   maxHistory = 8,
+  startFen?: string,
 ): string[] {
-  if (movesUci.length === 0) return [fallbackFen];
+  // Empty history signals failure to the worker without throwing during React rendering.
+  if (!Number.isSafeInteger(maxHistory) || maxHistory < 1) return [];
   try {
-    const board = new Chess();
-    const fens: string[] = [board.fen()];
+    const board = new Chess(startFen ?? (movesUci.length ? undefined : fallbackFen));
+    const fens = [board.fen()];
     for (const uci of movesUci) {
-      if (uci.length < 4) return [fallbackFen];
-      const moved = board.move({
-        from: uci.slice(0, 2),
-        to: uci.slice(2, 4),
-        promotion: uci.length >= 5 ? uci[4].toLowerCase() : undefined,
-      });
-      if (!moved) return [fallbackFen];
+      if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return [];
+      const moved = board.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+      if (moved.lan !== uci) return [];
       fens.push(board.fen());
     }
-    return fens.slice(-Math.max(1, maxHistory));
+    return fens.slice(-Math.min(maxHistory, 8));
   } catch {
-    return [fallbackFen];
+    return [];
   }
 }
 
@@ -419,6 +417,7 @@ export interface Maia3ClientLike {
     multipv?: number;
     temperature?: number;
     topP?: number;
+    queryMoves?: string[];
   }): Promise<Maia3PredictionResult>;
   dispose(): void;
 }

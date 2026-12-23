@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { fetchCoaches, fetchCurrentMatch } from "../api/client";
 import { LiveMatch } from "../sparring/LiveMatch";
 import { MatchSetup } from "../sparring/MatchSetup";
-import type { CoachRegistryEntry, SavedMatch, Side } from "../types/api";
+import type { CoachRegistryEntry, MatchRevision, SavedMatch, Side } from "../types/api";
 
 interface SparringBoardProps {
   defaultElo: number;
   visible: boolean;
-  onAnalyzeFinishedGame: (pgn: string, userColor: Side) => Promise<void>;
+  onAnalyzeFinishedGame: (pgn: string, userColor: Side, match: MatchRevision) => Promise<void>;
 }
 
 export function SparringBoard({ defaultElo, visible, onAnalyzeFinishedGame }: SparringBoardProps) {

@@ -195,18 +195,6 @@ export const LICENSES_CONTENT = {
       ],
     },
     {
-      component: "Chessground (lichess-org/chessground v9.2.1)",
-      license: "GPL-3.0-or-later",
-      copyright: "Copyright and contributor notices are retained in the upstream source and package.",
-      notes:
-        "Interactive chessboard library bundled into the browser client. The combined browser client source is provided in the HumblePawn source repository.",
-      url: "https://github.com/lichess-org/chessground",
-      links: [
-        { label: "Chessground v9.2.1", url: "https://github.com/lichess-org/chessground/tree/v9.2.1" },
-        { label: "GPL-3.0-or-later text", url: "https://www.gnu.org/licenses/gpl-3.0.html" },
-      ],
-    },
-    {
       component: "Maia-3 (CSSLab/maia3 v0.1.0 & UofTCSSLab/Maia3-*)",
       license: "AGPL-3.0 (code)",
       copyright:
@@ -255,7 +243,8 @@ export const LICENSES_CONTENT = {
   ] satisfies LicenseEntry[],
   dependencyManifest: [
     { component: "React & React DOM", license: "MIT", notes: "Frontend UI runtime" },
-    { component: "Tailwind CSS & Vite", license: "MIT", notes: "Styling and build tooling" },
+    { component: "Tailwind CSS 4.3.5", license: "MIT", notes: "Browser styles. Copyright (c) Tailwind Labs, Inc." },
+    { component: "Vite", license: "MIT", notes: "Build tooling" },
     { component: "lucide-react", license: "ISC", notes: "UI iconography" },
     { component: "FastAPI & Starlette", license: "MIT / BSD-3-Clause", notes: "Backend REST & SSE server" },
     { component: "Pydantic", license: "MIT", notes: "Schema validation" },

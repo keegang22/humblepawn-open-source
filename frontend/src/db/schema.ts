@@ -63,12 +63,32 @@ export interface SyncMetaRecord {
   updatedAt: string;
 }
 
+import type { Maia3TierId } from '../engines/manifest';
+
 export interface EncryptedVaultRecord {
   id: string;
   provider: 'gemini' | 'openai' | 'cloud';
   saltB64: string;
   ivB64: string;
   ciphertextB64: string;
+  updatedAt: string;
+}
+
+/** Per-device cached client-side Maia-3 calibration for non-ephemeral analyzed games. */
+export interface MaiaCalibrationRecord {
+  cacheKey: string;
+  gameId: string;
+  ply: number;
+  userElo: number;
+  tierId: Maia3TierId;
+  provider: 'webgpu' | 'wasm';
+  maiaBestMoveUci: string | null;
+  maiaBestMoveSan: string | null;
+  practicalTrapScore: number | null;
+  humanBestMoveUci: string | null;
+  humanBestMoveSan: string | null;
+  humanBestMoveProb: number | null;
+  bestMoveHumanProb: number | null;
   updatedAt: string;
 }
 
@@ -80,6 +100,7 @@ export class ChessCoachDB extends Dexie {
   leakSnapshots!: EntityTable<LeakSnapshot, 'id'>;
   syncMeta!: EntityTable<SyncMetaRecord, 'key'>;
   keyVault!: EntityTable<EncryptedVaultRecord, 'id'>;
+  maiaCalibrations!: EntityTable<MaiaCalibrationRecord, 'cacheKey'>;
 
   constructor() {
     super('LocalChessCoachDB');
@@ -91,6 +112,16 @@ export class ChessCoachDB extends Dexie {
       leakSnapshots: '++id, computedAt',
       syncMeta: 'key',
       keyVault: 'id',
+    });
+    this.version(2).stores({
+      games: 'gameUid, source, playedAt, userColor, eco, [source+externalId]',
+      analyses: 'gameUid, analyzedAt, engineVersion, gameAccuracy',
+      coachCache: 'cacheKey, fenHash, createdAt',
+      drillCards: 'cardId, gameUid, dueAt, state, primaryMotif',
+      leakSnapshots: '++id, computedAt',
+      syncMeta: 'key',
+      keyVault: 'id',
+      maiaCalibrations: 'cacheKey, gameId, tierId, userElo, updatedAt',
     });
   }
 }

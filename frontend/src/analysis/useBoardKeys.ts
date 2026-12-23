@@ -5,7 +5,7 @@ import type { WorkspaceControls } from "../workspace/useWorkspace";
 
 export function useBoardKeys(review: Review, controls: WorkspaceControls) {
   const {
-    activeWhatIfKey, clampedPly, goToPly, handleCloseWhatIf, maxPly, setOrientation,
+    activeWhatIfKey, boardPly, goToBoardPly, handleCloseWhatIf, boardMaxPly, setOrientation,
     variationPlayback, setVariationPlayback,
   } = review;
   const { activeTab, dialogOpen, isFullscreen, setIsFullscreen } = controls;
@@ -44,38 +44,16 @@ export function useBoardKeys(review: Review, controls: WorkspaceControls) {
       }
       if (e.key === "ArrowLeft") {
         e.preventDefault();
-        if (variationPlayback) {
-          setVariationPlayback((prev) =>
-            prev
-              ? { ...prev, stepIndex: Math.max(-1, prev.stepIndex - 1) }
-              : null,
-          );
-        } else {
-          goToPly(clampedPly - 1);
-        }
+        goToBoardPly(boardPly - 1);
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
-        if (variationPlayback) {
-          setVariationPlayback((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  stepIndex: Math.min(
-                    prev.movesSan.length - 1,
-                    prev.stepIndex + 1,
-                  ),
-                }
-              : null,
-          );
-        } else {
-          goToPly(clampedPly + 1);
-        }
+        goToBoardPly(boardPly + 1);
       } else if (e.key === "Home") {
         e.preventDefault();
-        goToPly(0);
+        goToBoardPly(0);
       } else if (e.key === "End") {
         e.preventDefault();
-        goToPly(maxPly);
+        goToBoardPly(boardMaxPly);
       } else if (e.key === "f" || e.key === "F") {
         if (!e.ctrlKey && !e.metaKey && !e.altKey) {
           e.preventDefault();
@@ -89,11 +67,11 @@ export function useBoardKeys(review: Review, controls: WorkspaceControls) {
     activeTab,
     activeWhatIfKey,
     dialogOpen,
-    clampedPly,
-    goToPly,
+    boardPly,
+    goToBoardPly,
     handleCloseWhatIf,
     isFullscreen,
-    maxPly,
+    boardMaxPly,
     setIsFullscreen,
     setOrientation,
     setVariationPlayback,

@@ -21,45 +21,6 @@ export interface StockfishAnalysisResult {
   lines: StockfishAnalysisLine[];
 }
 
-function buildStockfishBootstrapScript(
-  jsBlobUrl: string,
-  wasmBlobUrl: string,
-  wasmFileName: string,
-): string {
-  const safeJsUrl = JSON.stringify(jsBlobUrl);
-  const safeWasmUrl = JSON.stringify(wasmBlobUrl);
-  const safeWasmName = JSON.stringify(wasmFileName.toLowerCase());
-  return `
-const __SF_JS_URL = ${safeJsUrl};
-const __SF_WASM_URL = ${safeWasmUrl};
-const __SF_WASM_NAME = ${safeWasmName};
-const __origFetch = self.fetch ? self.fetch.bind(self) : null;
-if (__origFetch) {
-  self.fetch = function(input, init) {
-    const rawUrl = typeof input === "string" ? input : (input && input.url) || "";
-    const lower = String(rawUrl).toLowerCase();
-    if (lower.endsWith(".wasm") || lower.includes(__SF_WASM_NAME)) {
-      return __origFetch(__SF_WASM_URL, init);
-    }
-    return __origFetch(input, init);
-  };
-}
-const __prevLocateFile = typeof self.locateFile === "function" ? self.locateFile : null;
-self.locateFile = function(path, prefix) {
-  const lower = String(path || "").toLowerCase();
-  if (lower.endsWith(".wasm") || lower.includes(__SF_WASM_NAME)) {
-    return __SF_WASM_URL;
-  }
-  return __prevLocateFile ? __prevLocateFile(path, prefix) : (prefix || "") + path;
-};
-if (typeof self.Module === "undefined") {
-  self.Module = {};
-}
-self.Module.locateFile = self.locateFile;
-self.importScripts(__SF_JS_URL);
-`;
-}
-
 function parseInfoLine(line: string): StockfishAnalysisLine | null {
   if (!line.startsWith("info ")) return null;
   const pvIdx = line.indexOf(" pv ");
@@ -169,15 +130,12 @@ export class BrowserStockfishClient {
     const wasmBlobUrl = URL.createObjectURL(
       new Blob([wasmEntry.buffer], { type: "application/wasm" }),
     );
-    const bootstrapCode = buildStockfishBootstrapScript(
-      jsBlobUrl,
-      wasmBlobUrl,
-      wasmEntry.asset.fileName,
-    );
     const workerBlobUrl = URL.createObjectURL(
-      new Blob([bootstrapCode], { type: "text/javascript" }),
+      new Blob([`self.importScripts(${JSON.stringify(jsBlobUrl)});`], { type: "text/javascript" }),
     );
-
+    // Stockfish.js 19 reads the WASM URL from the first field of its worker URL fragment.
+    // A Blob worker has no sibling .wasm file for the loader to infer.
+    const workerUrl = `${workerBlobUrl}#${encodeURIComponent(wasmBlobUrl)}`;
     this.blobUrls = [jsBlobUrl, wasmBlobUrl, workerBlobUrl];
 
     const onAbort = () => {
@@ -186,7 +144,7 @@ export class BrowserStockfishClient {
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
     try {
-      const worker = new Worker(workerBlobUrl, { name: tierId });
+      const worker = new Worker(workerUrl, { name: tierId });
       worker.onmessage = (event: MessageEvent<unknown>) => {
         const text = typeof event.data === "string" ? event.data : String(event.data ?? "");
         for (const listener of this.lineListeners) {
@@ -338,6 +296,92 @@ export class BrowserStockfishClient {
       bestMove,
       lines: Array.from(byMultiPv.values()).sort((a, b) => a.multipv - b.multipv),
     };
+  }
+
+  /**
+   * Pick a strength-limited reply move for Play AI, matching backend StockfishPool Elo mapping.
+   * Always resets strength limits before returning so future analysis runs at full strength.
+   */
+  async playLimitedMove(
+    fen: string,
+    targetElo: number,
+    options?: {
+      movetimeMs?: number;
+      depth?: number;
+      signal?: AbortSignal;
+    },
+  ): Promise<string | null> {
+    if (!this.worker || !this.activeTierId) {
+      throw new Error("Stockfish worker must be loaded before selecting a move.");
+    }
+    if (options?.signal?.aborted) {
+      throw makeAbortError("Stockfish move canceled.");
+    }
+
+    // Stockfish's documented UCI_Elo range is 1320-3190; below 1320 we
+    // fall back to Skill Level 0-20.
+    const clampedElo = Math.max(400, Math.min(3190, Math.round(targetElo)));
+    const movetimeMs = Math.max(50, Math.round(options?.movetimeMs ?? 250));
+    const depth = Math.max(1, Math.round(options?.depth ?? 10));
+
+    try {
+      this.sendCommand("setoption name MultiPV value 1");
+      if (clampedElo >= 1320) {
+        this.sendCommand("setoption name UCI_LimitStrength value true");
+        this.sendCommand(`setoption name UCI_Elo value ${clampedElo}`);
+      } else {
+        const skill = Math.max(0, Math.min(20, Math.round((clampedElo - 400) / 100)));
+        this.sendCommand("setoption name UCI_LimitStrength value false");
+        this.sendCommand(`setoption name Skill Level value ${skill}`);
+      }
+      this.sendCommand(`position fen ${fen}`);
+
+      return await new Promise<string | null>((resolve, reject) => {
+        let settled = false;
+        const cleanup = () => {
+          clearTimeout(timer);
+          unsub();
+          this.cancelPending.delete(cancel);
+          options?.signal?.removeEventListener("abort", handleAbort);
+        };
+        const cancel = (err: Error) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(err);
+        };
+        const handleAbort = () => {
+          this.stop();
+          cancel(makeAbortError("Stockfish move canceled."));
+        };
+        const timer = setTimeout(() => {
+          this.stop();
+          cancel(new Error("Stockfish move timed out."));
+        }, 15_000);
+        const unsub = this.onLine((raw) => {
+          const line = raw.trim();
+          if (line.startsWith("bestmove ")) {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            const mv = line.split(/\s+/)[1] ?? null;
+            resolve(mv === "(none)" || mv === "0000" ? null : mv);
+          }
+        });
+        this.cancelPending.add(cancel);
+        options?.signal?.addEventListener("abort", handleAbort, { once: true });
+        this.sendCommand(`go movetime ${movetimeMs} depth ${depth}`);
+      });
+    } finally {
+      if (this.worker) {
+        try {
+          this.sendCommand("setoption name UCI_LimitStrength value false");
+          this.sendCommand("setoption name Skill Level value 20");
+        } catch {
+          // Ignore reset errors if worker closed concurrently.
+        }
+      }
+    }
   }
 
   stop(): void {

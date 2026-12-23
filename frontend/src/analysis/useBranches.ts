@@ -1,5 +1,5 @@
 /** Ephemeral variation playback, exploration snapshots, single-move coaching requests, and keyed What-If threads. */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState, type RefObject } from "react";
 import { explainMove, submitWhatIf } from "../api/client";
 import type { WhatIfThreadState } from "../components/WhatIfChat";
 import type {
@@ -9,7 +9,6 @@ import type {
   WhatIfResponse,
 } from "../types/api";
 import {
-  buildPositionFromFen,
   buildVariationPositions,
   type ReplayedPosition,
   type VariationPlaybackState,
@@ -17,14 +16,29 @@ import {
 import type { Account } from "../workspace/useAccount";
 import type { GameAnalysis } from "../workspace/useGameAnalysis";
 import type { WorkspaceControls } from "../workspace/useWorkspace";
+import type { MaiaCalibrationProviders } from "./useMaiaCalibration";
 
-export function useBranches(game: GameAnalysis, account: Account, controls: WorkspaceControls) {
+interface ExplorationStep {
+  position: ReplayedPosition;
+  san: string | null;
+  whatIfKey: string | null;
+}
+
+interface Exploration {
+  steps: ExplorationStep[];
+  index: number;
+}
+
+export function useBranches(
+  game: GameAnalysis,
+  account: Account,
+  controls: WorkspaceControls,
+  maiaProvidersRef?: RefObject<MaiaCalibrationProviders | null>,
+) {
   const { activeGame, setActiveGame } = game;
   const { byokHeaders, recordUsageSpend, refreshSettings } = account;
   const { setStatusToast } = controls;
-  const [explorePosition, setExplorePosition] =
-    useState<ReplayedPosition | null>(null);
-  const [exploreLastSan, setExploreLastSan] = useState<string | null>(null);
+  const [exploration, setExploration] = useState<Exploration | null>(null);
   // Clickable variation playback state (never mutates mainline currentPly)
   const [variationPlayback, setVariationPlayback] =
     useState<VariationPlaybackState | null>(null);
@@ -37,39 +51,61 @@ export function useBranches(game: GameAnalysis, account: Account, controls: Work
   const [whatIfThreads, setWhatIfThreads] = useState<
     Record<string, WhatIfThreadState>
   >({});
-  const [activeWhatIfKey, setActiveWhatIfKey] = useState<string | null>(null);
   const [whatIfViewState, setWhatIfViewState] =
     useState<BoardStateRef>("after");
   const [whatIfSubmittingKey, setWhatIfSubmittingKey] = useState<string | null>(
     null,
   );
+  const activeWhatIfKey = exploration?.steps[exploration.index].whatIfKey ?? null;
   const activeWhatIfThread = activeWhatIfKey
     ? whatIfThreads[activeWhatIfKey] ?? null
     : null;
 
-  const whatIfBasePosition = useMemo<ReplayedPosition | null>(() => {
-    if (!activeWhatIfThread) return null;
-    return buildPositionFromFen(
-      activeWhatIfThread.fenBefore,
-      activeWhatIfThread.basePly,
-    );
-  }, [activeWhatIfThread]);
+  const explorationPly = (exploration?.index ?? 0) -
+    Number(Boolean(activeWhatIfThread && whatIfViewState === "before"));
+  const exploreStep = exploration?.steps[explorationPly];
+
+  const goToExplorationPly = useCallback((ply: number) => {
+    setExploration((prev) => prev && {
+      ...prev,
+      index: Math.max(0, Math.min(prev.steps.length - 1, ply)),
+    });
+    setWhatIfViewState("after");
+  }, []);
+
+  const clearExploration = useCallback(() => setExploration(null), []);
 
   const openWhatIfForMove = useCallback(
     (
-      fenBefore: string,
-      basePly: number,
+      basePosition: ReplayedPosition,
       candidateUci: string,
       candidateSan: string,
       afterSnapshot: ReplayedPosition,
     ) => {
+      const { fen: fenBefore, ply: basePly } = basePosition;
       const gameKey = activeGame?.game_id ?? "no-game";
       const threadKey = `${gameKey}::${fenBefore}::${candidateUci}`;
       setVariationPlayback(null);
-      setExplorePosition(afterSnapshot);
-      setExploreLastSan(candidateSan);
-      if (!activeGame) return;
       setWhatIfViewState("after");
+      setExploration((prev) => {
+        const index = explorationPly + 1;
+        const continuesLine = prev?.steps[explorationPly]?.position.fen === fenBefore;
+        if (continuesLine && prev.steps[index]?.position.fen === afterSnapshot.fen) {
+          return { ...prev, index };
+        }
+        const steps = continuesLine
+          ? prev.steps.slice(0, index)
+          : [{ position: basePosition, san: null, whatIfKey: null }];
+        return {
+          index: steps.length,
+          steps: [...steps, {
+            position: afterSnapshot,
+            san: candidateSan,
+            whatIfKey: activeGame ? threadKey : null,
+          }],
+        };
+      });
+      if (!activeGame) return;
       setWhatIfThreads((prev) => {
         if (prev[threadKey]) return prev;
         return {
@@ -90,9 +126,8 @@ export function useBranches(game: GameAnalysis, account: Account, controls: Work
           },
         };
       });
-      setActiveWhatIfKey(threadKey);
     },
-    [activeGame],
+    [activeGame, explorationPly],
   );
 
   const handleExplainMove = useCallback(
@@ -102,10 +137,16 @@ export function useBranches(game: GameAnalysis, account: Account, controls: Work
       setIsExplaining(true);
       setExplainError(null);
       try {
+        const maiaCalibration = maiaProvidersRef?.current
+          ? await maiaProvidersRef.current.getExplainPayload(ply).catch(() => null)
+          : null;
         const res = await explainMove(
           targetGameId,
           ply,
-          { force_refresh: forceRefresh },
+          {
+            force_refresh: forceRefresh,
+            ...(maiaCalibration ? { maia_calibration: maiaCalibration } : {}),
+          },
           byokHeaders,
         );
         recordUsageSpend(res.usage);
@@ -138,7 +179,7 @@ export function useBranches(game: GameAnalysis, account: Account, controls: Work
         setIsExplaining(false);
       }
     },
-    [activeGame, byokHeaders, recordUsageSpend, refreshSettings, setActiveGame],
+    [activeGame, byokHeaders, maiaProvidersRef, recordUsageSpend, refreshSettings, setActiveGame],
   );
 
   const handleSelectCoachingVariation = useCallback(
@@ -169,9 +210,7 @@ export function useBranches(game: GameAnalysis, account: Account, controls: Work
         0,
         Math.min(validMovesSan.length - 1, stepIndex),
       );
-      setActiveWhatIfKey(null);
-      setExplorePosition(null);
-      setExploreLastSan(null);
+      clearExploration();
       setVariationPlayback({
         source: "coaching",
         sourceKey: `coaching-${moment.game_id}-${moment.ply}`,
@@ -185,7 +224,7 @@ export function useBranches(game: GameAnalysis, account: Account, controls: Work
         positions,
       });
     },
-    [setStatusToast],
+    [clearExploration, setStatusToast],
   );
 
   const handleSelectWhatIfVariation = useCallback(
@@ -254,10 +293,8 @@ export function useBranches(game: GameAnalysis, account: Account, controls: Work
 
   const handleCloseWhatIf = useCallback(() => {
     setVariationPlayback((prev) => (prev?.source === "what_if" ? null : prev));
-    setActiveWhatIfKey(null);
-    setExplorePosition(null);
-    setExploreLastSan(null);
-  }, []);
+    clearExploration();
+  }, [clearExploration]);
 
   const handleSubmitWhatIf = useCallback(async () => {
     if (!activeGame || !activeWhatIfThread) return;
@@ -279,6 +316,11 @@ export function useBranches(game: GameAnalysis, account: Account, controls: Work
     });
 
     try {
+      const maiaCalibration = maiaProvidersRef?.current
+        ? await maiaProvidersRef.current
+            .getWhatIfPayload(activeWhatIfThread.fenBefore)
+            .catch(() => null)
+        : null;
       const res = await submitWhatIf(
         gameId,
         {
@@ -286,6 +328,7 @@ export function useBranches(game: GameAnalysis, account: Account, controls: Work
           candidate_move_uci: activeWhatIfThread.candidateMoveUci,
           user_question: question,
           chat_history: historySnapshot,
+          ...(maiaCalibration ? { maia_calibration: maiaCalibration } : {}),
         },
         byokHeaders,
       );
@@ -338,15 +381,19 @@ export function useBranches(game: GameAnalysis, account: Account, controls: Work
     activeGame,
     activeWhatIfThread,
     byokHeaders,
+    maiaProvidersRef,
     recordUsageSpend,
     refreshSettings,
   ]);
 
   return {
-    activeWhatIfKey, activeWhatIfThread, setActiveWhatIfKey, whatIfBasePosition, whatIfViewState,
+    activeWhatIfKey, activeWhatIfThread, whatIfViewState,
     setWhatIfViewState, whatIfSubmittingKey, handleSubmitWhatIf, openWhatIfForMove, handleWhatIfDraftChange,
     handleCloseWhatIf, handleSelectWhatIfVariation, handleSelectCoachingVariation, handleReturnFromVariation,
-    explorePosition, setExplorePosition, exploreLastSan, setExploreLastSan, variationPlayback, setVariationPlayback,
+    explorePosition: exploreStep?.position ?? null,
+    exploreLastSan: exploreStep?.san ?? null,
+    explorationPly, explorationMaxPly: exploration ? exploration.steps.length - 1 : 0,
+    goToExplorationPly, clearExploration, variationPlayback, setVariationPlayback,
     isExplaining, explainError, setExplainError, handleExplainMove,
   };
 }

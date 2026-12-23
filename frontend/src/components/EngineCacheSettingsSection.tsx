@@ -10,11 +10,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import {
-  loadEnginePreferences,
-  saveEnginePreferences,
-  type EnginePreferences,
-} from "../config/engines";
+import type { EnginePreferences } from "../config/engines";
 import {
   clearAllCachedEngines,
   currentEngineManifest,
@@ -37,9 +33,11 @@ import {
   type Maia3TierChoice,
   type StockfishTierChoice,
 } from "../engines/manifest";
+import { useEnginePreferences } from "../engines/useBrowserEngines";
 
 export function EngineCacheSettingsSection() {
-  const [prefs, setPrefs] = useState<EnginePreferences>(() => loadEnginePreferences());
+  const { prefs, crossOriginIsolated: isCrossOriginIsolated, updatePrefs: updateEnginePrefs } =
+    useEnginePreferences();
   const [manifest, setManifest] = useState<EngineManifest | null>(currentEngineManifest);
   const [manifestError, setManifestError] = useState<string | null>(null);
   const [status, setStatus] = useState<CachedEngineStatusReport | null>(null);
@@ -49,9 +47,6 @@ export function EngineCacheSettingsSection() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
-
-  const isCrossOriginIsolated =
-    typeof window !== "undefined" && window.crossOriginIsolated === true;
 
   const refreshCacheState = useCallback(async (forceRefresh = false) => {
     setRefreshing(true);
@@ -96,11 +91,7 @@ export function EngineCacheSettingsSection() {
   }, [refreshCacheState]);
 
   const updatePrefs = (patch: Partial<EnginePreferences>) => {
-    setPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      saveEnginePreferences(next);
-      return next;
-    });
+    updateEnginePrefs(patch);
     setActionError(null);
     setActionMessage(null);
   };

@@ -31,6 +31,8 @@ export class LazyMaia3Client {
   private worker: Worker | null = null;
   private loadedTierId: Maia3TierId | null = null;
   private executionProvider: "webgpu" | "wasm" | null = null;
+  private loadingTierId: Maia3TierId | null = null;
+  private loadingPromise: Promise<{ tierId: Maia3TierId; provider: "webgpu" | "wasm" }> | null = null;
   private nextRequestId = 1;
   private pending = new Map<number, PendingRequest>();
 
@@ -89,6 +91,27 @@ export class LazyMaia3Client {
     });
   }
 
+  private raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (!signal) return promise;
+    if (signal.aborted) {
+      return Promise.reject(new DOMException("Maia-3 load canceled.", "AbortError"));
+    }
+    return new Promise<T>((resolve, reject) => {
+      const onAbort = () => reject(new DOMException("Maia-3 load canceled.", "AbortError"));
+      signal.addEventListener("abort", onAbort, { once: true });
+      promise.then(
+        (value) => {
+          signal.removeEventListener("abort", onAbort);
+          resolve(value);
+        },
+        (err) => {
+          signal.removeEventListener("abort", onAbort);
+          reject(err);
+        },
+      );
+    });
+  }
+
   async load(options: {
     tierChoice: Maia3TierChoice;
     allowHeavyDownload: boolean;
@@ -99,56 +122,67 @@ export class LazyMaia3Client {
     if (this.worker && this.loadedTierId === requestedTier && this.executionProvider) {
       return { tierId: requestedTier, provider: this.executionProvider };
     }
-    if (this.loadedTierId && this.loadedTierId !== requestedTier) {
+    if (options.signal?.aborted) {
+      throw new DOMException("Maia-3 load canceled.", "AbortError");
+    }
+    if (this.loadingPromise && this.loadingTierId === requestedTier) {
+      return this.raceWithAbort(this.loadingPromise, options.signal);
+    }
+    if (
+      (this.loadedTierId && this.loadedTierId !== requestedTier) ||
+      (this.loadingTierId && this.loadingTierId !== requestedTier)
+    ) {
       this.dispose();
     }
-    if (options.signal?.aborted) {
-      throw new DOMException("Maia-3 load canceled.", "AbortError");
-    }
 
-    const { manifest, tier } = await ensureEngineCached(requestedTier, options.onProgress, {
-      allowHeavyDownload: options.allowHeavyDownload,
-      signal: options.signal,
-    });
-    if (options.signal?.aborted) {
-      throw new DOMException("Maia-3 load canceled.", "AbortError");
-    }
-    const modelEntry = await getCachedAssetBuffer(tier.id, "model_onnx", { manifest });
-    if (options.signal?.aborted) {
-      throw new DOMException("Maia-3 load canceled.", "AbortError");
-    }
-    if (!modelEntry) {
-      throw new Error(
-        `Cached ONNX file for ${tier.label} is missing. Open Settings → Engine Quality & Offline Cache and re-download.`,
-      );
-    }
+    const loadTask = (async (): Promise<{ tierId: Maia3TierId; provider: "webgpu" | "wasm" }> => {
+      const { manifest, tier } = await ensureEngineCached(requestedTier, options.onProgress, {
+        allowHeavyDownload: options.allowHeavyDownload,
+      });
+      const modelEntry = await getCachedAssetBuffer(tier.id, "model_onnx", { manifest });
+      if (!modelEntry) {
+        throw new Error(
+          `Cached ONNX file for ${tier.label} is missing. Open Settings → Engine Quality & Offline Cache and re-download.`,
+        );
+      }
 
-    const ortBaseUrl = manifest.ort.baseUrl || ORT_WASM_BASE_URL;
-    const modelBuffer = modelEntry.buffer.slice(0);
-    const onAbort = () => {
-      this.dispose();
-    };
-    options.signal?.addEventListener("abort", onAbort, { once: true });
-    let reply: Maia3WorkerResponse;
-    try {
-      reply = await this.callWorker(
-        {
-          type: "init",
-          tierId: requestedTier,
-          ortWasmBaseUrl: ortBaseUrl,
-          modelBytes: modelBuffer,
-        },
-        [modelBuffer],
-      );
-    } finally {
-      options.signal?.removeEventListener("abort", onAbort);
-    }
-    if (reply.type !== "init_ok") {
-      throw new Error("Unexpected response while initializing Maia-3 worker.");
-    }
-    this.loadedTierId = requestedTier;
-    this.executionProvider = reply.provider;
-    return { tierId: requestedTier, provider: reply.provider };
+      const ortBaseUrl = manifest.ort.baseUrl || ORT_WASM_BASE_URL;
+      const modelBuffer = modelEntry.buffer.slice(0);
+      let reply: Maia3WorkerResponse;
+      try {
+        reply = await this.callWorker(
+          {
+            type: "init",
+            tierId: requestedTier,
+            ortWasmBaseUrl: ortBaseUrl,
+            modelBytes: modelBuffer,
+          },
+          [modelBuffer],
+        );
+      } catch (err) {
+        // Terminate worker so a failed ORT initWasm() cannot poison subsequent retries.
+        this.dispose();
+        throw err;
+      }
+      if (reply.type !== "init_ok") {
+        this.dispose();
+        throw new Error("Unexpected response while initializing Maia-3 worker.");
+      }
+      this.loadedTierId = requestedTier;
+      this.executionProvider = reply.provider;
+      return { tierId: requestedTier, provider: reply.provider };
+    })();
+
+    this.loadingTierId = requestedTier;
+    this.loadingPromise = loadTask;
+    loadTask.finally(() => {
+      if (this.loadingPromise === loadTask) {
+        this.loadingPromise = null;
+        this.loadingTierId = null;
+      }
+    }).catch(() => undefined);
+
+    return this.raceWithAbort(loadTask, options.signal);
   }
 
   async predict(input: {
@@ -159,6 +193,7 @@ export class LazyMaia3Client {
     multipv?: number;
     temperature?: number;
     topP?: number;
+    queryMoves?: string[];
   }): Promise<Maia3PredictionResult> {
     if (!this.worker || !this.loadedTierId) {
       throw new Error("Maia-3 model must be loaded before calling predict().");
@@ -172,6 +207,7 @@ export class LazyMaia3Client {
       multipv: input.multipv,
       temperature: input.temperature,
       topP: input.topP,
+      queryMoves: input.queryMoves,
     });
     if (reply.type !== "predict_ok") {
       throw new Error("Unexpected response from Maia-3 prediction worker.");
@@ -180,6 +216,8 @@ export class LazyMaia3Client {
   }
 
   dispose(): void {
+    this.loadingPromise = null;
+    this.loadingTierId = null;
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;

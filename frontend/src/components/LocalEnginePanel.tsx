@@ -26,6 +26,9 @@ interface LocalEnginePanelProps {
   maiaState: Maia3SessionState;
   maiaTierId: Maia3TierId;
   maiaWarning: HeavyTierWarning | null;
+  maiaCalibrationStatus?: "idle" | "loading" | "calibrating" | "ready" | "error";
+  maiaCalibrationProgress?: { completed: number; total: number } | null;
+  maiaCalibrationError?: string | null;
   onAllowHeavyDownloads: () => void;
   onOpenSettings: () => void;
 }
@@ -44,6 +47,9 @@ export function LocalEnginePanel({
   maiaState,
   maiaTierId,
   maiaWarning,
+  maiaCalibrationStatus = "idle",
+  maiaCalibrationProgress = null,
+  maiaCalibrationError = null,
   onAllowHeavyDownloads,
   onOpenSettings,
 }: LocalEnginePanelProps) {
@@ -213,7 +219,7 @@ export function LocalEnginePanel({
                 <Bot className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
               )}
               <span>
-                {maiaLabel} · Elo {userElo}
+                {maiaLabel} · calibrated to your Elo {userElo}
               </span>
               {maiaState.provider && (
                 <span className="rounded bg-emerald-100 px-1 py-0.25 text-[9px] font-semibold uppercase text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-300">
@@ -233,6 +239,20 @@ export function LocalEnginePanel({
           {maiaState.error && (
             <p className="rounded border border-rose-400 bg-rose-100 px-2 py-1 text-[11px] text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300">
               {maiaState.error}
+            </p>
+          )}
+          {maiaCalibrationStatus === "calibrating" && maiaCalibrationProgress && (
+            <div className="flex items-center gap-1.5 text-[10px] tabular-nums text-emerald-800 dark:text-emerald-300">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              <span>
+                Calibrating key moments on this device: {maiaCalibrationProgress.completed} /{" "}
+                {maiaCalibrationProgress.total}
+              </span>
+            </div>
+          )}
+          {maiaCalibrationError && maiaCalibrationError !== maiaState.error && (
+            <p className="rounded border border-rose-400 bg-rose-100 px-2 py-1 text-[11px] text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300">
+              {maiaCalibrationError}
             </p>
           )}
 

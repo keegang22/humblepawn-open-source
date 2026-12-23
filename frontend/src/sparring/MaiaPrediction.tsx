@@ -1,5 +1,5 @@
 /** Opt-in on-device Maia-3 move prediction card scoped to live Play AI positions (disabled while paused or finished). */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   buildHistoryFensFromMoves,
   formatPvToSan,
@@ -19,7 +19,6 @@ interface PredictionProps {
 }
 
 export function MaiaPrediction({ visible, game, coach, botElo, defaultElo }: PredictionProps) {
-  const [localMaiaEnabled, setLocalMaiaEnabled] = useState(false);
   const snapshot = game.position;
   const enabled = visible && !game.blocked && !game.pendingBlunder && !snapshot.game_over;
 
@@ -28,6 +27,7 @@ export function MaiaPrediction({ visible, game, coach, botElo, defaultElo }: Pre
     quota: engineQuota,
     updatePrefs: updateEnginePrefs,
   } = useEnginePreferences();
+  const localMaiaEnabled = enginePrefs.maiaEnabled;
 
   const maiaHistoryFens = useMemo(
     () => buildHistoryFensFromMoves(snapshot.moves_uci, snapshot.fen, 8),
@@ -71,7 +71,7 @@ export function MaiaPrediction({ visible, game, coach, botElo, defaultElo }: Pre
           aria-pressed={localMaiaEnabled}
           aria-label="Predict human moves with browser Maia-3"
           data-testid="toggle-play-ai-maia3"
-          onClick={() => setLocalMaiaEnabled((v) => !v)}
+          onClick={() => updateEnginePrefs({ maiaEnabled: !localMaiaEnabled })}
           className={`inline-flex min-h-7 shrink-0 items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase transition ${
             localMaiaEnabled
               ? "border-emerald-400 bg-emerald-100 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/20 dark:text-emerald-300"

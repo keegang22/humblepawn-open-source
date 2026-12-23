@@ -390,6 +390,7 @@ export interface RemoteGamesResponse {
 }
 
 export interface GameImportRequest {
+  match?: MatchRevision;
   created_at?: string | null;
   pgn: string;
   source?: ImportSource;
@@ -657,8 +658,18 @@ export interface PricingCatalogResponse {
   models: PricingModelInfo[];
 }
 
+export interface ClientMaiaCalibrationPayload {
+  tier_id: "maia3-5m" | "maia3-23m" | "maia3-79m";
+  maia_best_move_uci?: string | null;
+  human_best_move_uci?: string | null;
+  human_best_move_prob?: number | null;
+  best_move_human_prob?: number | null;
+  practical_trap_score?: number | null;
+}
+
 export interface ExplainRequest {
   force_refresh?: boolean;
+  maia_calibration?: ClientMaiaCalibrationPayload | null;
 }
 
 export interface ExplainResponse {
@@ -698,6 +709,7 @@ export interface WhatIfRequest {
   candidate_move_uci: string;
   user_question?: string;
   chat_history?: ChatMessage[];
+  maia_calibration?: ClientMaiaCalibrationPayload | null;
 }
 
 export interface WhatIfResponse {
@@ -872,9 +884,12 @@ export interface DrillAttemptResponse {
 // Live Sparring & Spot64 Zero-Prose Take-Back Coach Contracts
 // ---------------------------------------------------------------------------
 
+export type SparringEngineChoice = "maia3" | "stockfish_local";
+
 export type SparringMoveSource =
   | "opening_book_weakness"
   | "maia3"
+  | "stockfish_local"
   | "stockfish_fallback";
 
 export interface Spot64FrameSelection {
@@ -914,6 +929,10 @@ export interface SparringStartRequest {
   bot_elo?: number;
   target_weakest_openings?: boolean;
   live_take_back_coach?: boolean;
+  engine_choice?: SparringEngineChoice;
+  defer_bot_move?: boolean;
+  bot_move_uci?: string;
+  bot_move_source?: SparringEngineChoice;
 }
 
 export interface SparringStartResponse {
@@ -927,6 +946,7 @@ export interface SparringStartResponse {
   moves_uci: string[];
   moves_san: string[];
   pgn: string;
+  awaiting_client_reply?: boolean;
   bot_move_uci: string | null;
   bot_move_san: string | null;
   bot_move_source: SparringMoveSource | null;
@@ -1064,6 +1084,10 @@ export interface SparringMoveRequest {
   live_take_back_coach?: boolean;
   allow_blunder?: boolean;
   moves_uci?: string[];
+  engine_choice?: SparringEngineChoice;
+  defer_bot_move?: boolean;
+  bot_move_uci?: string;
+  bot_move_source?: SparringEngineChoice;
 }
 
 export interface CoachRegistryEntry {
@@ -1088,6 +1112,7 @@ export interface SparringMoveResponse {
   user_move_san: string;
   take_back_triggered: boolean;
   take_back_hint: Spot64Hint | null;
+  awaiting_client_reply?: boolean;
   user_win_pct_drop: number | null;
   user_move_label: MoveLabel | null;
   bot_move_uci: string | null;

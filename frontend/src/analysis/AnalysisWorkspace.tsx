@@ -1,4 +1,5 @@
 /** Main analysis tab layout wiring board review, eval bar/graph, move list, coach card, local engines, and What-If chat. */
+import { useEffect, useRef } from "react";
 import { RotateCcw } from "lucide-react";
 import { ChessBoardView } from "../components/ChessBoardView";
 import { CoachSidebar } from "../components/CoachSidebar";
@@ -14,6 +15,7 @@ import type { WorkspaceControls } from "../workspace/useWorkspace";
 import { BoardControls, BoardHeader } from "./BoardControls";
 import { useBoardKeys } from "./useBoardKeys";
 import { useEvaluation } from "./useEvaluation";
+import { useMaiaCalibration, type MaiaCalibrationProviders } from "./useMaiaCalibration";
 import { useReview } from "./useReview";
 
 export function AnalysisWorkspace({ game, controls, account }: {
@@ -23,7 +25,8 @@ export function AnalysisWorkspace({ game, controls, account }: {
 }) {
   const { activeGame, analysisJob, runAnalysisStream } = game;
   const { isFullscreen, showSettings, setPastePgnOpen } = controls;
-  const review = useReview(game, account, controls);
+  const maiaProvidersRef = useRef<MaiaCalibrationProviders | null>(null);
+  const review = useReview(game, account, controls, maiaProvidersRef);
   useBoardKeys(review, controls);
   const evaluation = useEvaluation(
     review, activeGame, account.settings?.user_elo ?? 1500, controls.activeTab === "analysis",
@@ -33,15 +36,29 @@ export function AnalysisWorkspace({ game, controls, account }: {
     handleRevealRecall, activeRecallAttempt, recallViewState, setRecallViewState,
     handleAskWhatIfForCandidate, isExplaining, explainError, handleExplainMove, goToPly,
     variationPlayback, handleSelectCoachingVariation, activeWhatIfThread, handleCloseWhatIf,
-    explorePosition, setExplorePosition, setExploreLastSan, exploreLastSan, displayedPosition,
-    handleUserMove, clampedPly, maxPly, orientation, whatIfSubmittingKey, whatIfViewState,
+    explorePosition, clearExploration, exploreLastSan, displayedPosition,
+    handleUserMove, clampedPly, boardPly, boardMaxPly, orientation, whatIfSubmittingKey, whatIfViewState,
     setWhatIfViewState, handleWhatIfDraftChange, handleSubmitWhatIf, handleSelectWhatIfVariation,
   } = review;
   const {
     evalBarWinPctWhite, evalBarSource, semanticArrows, analysisElo,
     localStockfishEnabled, setLocalStockfishEnabled, browserStockfish,
-    localMaiaEnabled, setLocalMaiaEnabled, browserMaia3, updateEnginePrefs,
+    localMaiaEnabled, setLocalMaiaEnabled, browserMaia3,
+    enginePrefs, updateEnginePrefs,
   } = evaluation;
+  const maiaCalibration = useMaiaCalibration({
+    activeGame,
+    timeline: review.timeline,
+    userElo: analysisElo,
+    enabled: localMaiaEnabled && controls.activeTab === "analysis" && !isRecallLocked,
+    requiresOptIn: Boolean(browserMaia3.warning?.requiresOptIn),
+    prefs: enginePrefs,
+    tierId: browserMaia3.tierId,
+  });
+  useEffect(() => {
+    maiaProvidersRef.current = maiaCalibration.providers;
+  }, [maiaCalibration.providers]);
+  const enrichedActiveMoment = maiaCalibration.enrichMoment(activeCriticalMoment);
   const topPlayerName =
     orientation === "white"
       ? (activeGame?.black && activeGame.black !== "?" ? activeGame.black : "Black")
@@ -55,7 +72,8 @@ export function AnalysisWorkspace({ game, controls, account }: {
     <CoachSidebar
       game={activeGame}
       currentPly={clampedPly}
-      activeMoment={activeCriticalMoment}
+      activeMoment={enrichedActiveMoment.moment}
+      onDeviceMaiaSource={enrichedActiveMoment.onDeviceSource}
       activeRecallMode={activeRecallMode}
       isRecallLocked={isRecallLocked}
       recallNote={recallNote}
@@ -129,10 +147,7 @@ export function AnalysisWorkspace({ game, controls, account }: {
             ) : explorePosition && !variationPlayback ? (
               <button
                 type="button"
-                onClick={() => {
-                  setExplorePosition(null);
-                  setExploreLastSan(null);
-                }}
+                onClick={clearExploration}
                 className="inline-flex items-center gap-1 rounded-full border border-amber-400 bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-900 hover:bg-amber-200 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
               >
                 <RotateCcw className="h-3 w-3" />
@@ -177,7 +192,7 @@ export function AnalysisWorkspace({ game, controls, account }: {
               </span>
             </div>
             <span className="tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
-              Ply {clampedPly} / {maxPly}
+              Ply {boardPly} / {boardMaxPly}
             </span>
           </div>
 
@@ -240,6 +255,9 @@ export function AnalysisWorkspace({ game, controls, account }: {
             maiaState={browserMaia3.state}
             maiaTierId={browserMaia3.tierId}
             maiaWarning={browserMaia3.warning}
+            maiaCalibrationStatus={maiaCalibration.status}
+            maiaCalibrationProgress={maiaCalibration.progress}
+            maiaCalibrationError={maiaCalibration.error}
             onAllowHeavyDownloads={() =>
               updateEnginePrefs({ allowHeavyDownloads: true })
             }

@@ -524,7 +524,7 @@ function SettingsModalDialog({
                     htmlFor="user-elo-input"
                     className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
-                    Exact Elo
+                    Your Rating (Elo)
                   </label>
                   <input
                     id="user-elo-input"
@@ -535,6 +535,11 @@ function SettingsModalDialog({
                     onChange={(e) => setUserElo(e.target.value)}
                     className="w-full rounded-lg border border-slate-500 bg-[var(--bg-elevated)] px-3 py-2 text-sm tabular-nums text-slate-900 focus-visible:ring-2 focus-visible:ring-sky-700 dark:text-slate-100 dark:focus-visible:ring-sky-400"
                   />
+                  <p className="text-[10px] text-slate-600 dark:text-slate-400">
+                    Your own rating. Calibrates coach explanations and Maia
+                    analysis to your level. It does not set the Play AI bot's
+                    strength — choose that per match in Play AI setup.
+                  </p>
                 </div>
               </div>
 

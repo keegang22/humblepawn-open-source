@@ -1,4 +1,4 @@
-/** IndexedDB archive store (chess4-history) keeping signed-in snapshots and isolated imported backup copies. */
+﻿/** IndexedDB archive store (chess4-history) keeping signed-in snapshots and isolated imported backup copies. */
 import { fetchChessHistory } from "../api/client";
 import type { ChessHistoryArchive } from "../types/api";
 

@@ -178,8 +178,8 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
               <SparringBoard
                 visible={activeTab === "play_ai"}
                 defaultElo={settings?.user_elo ?? 1500}
-                onAnalyzeFinishedGame={(pgn, userColor) =>
-                  handleImportAndAnalyzePgn(pgn, userColor, true, false)
+                onAnalyzeFinishedGame={(pgn, userColor, match) =>
+                  handleImportAndAnalyzePgn(pgn, userColor, true, match)
                 }
               />
             </div>

@@ -1,5 +1,5 @@
 /** Combines semantic arrow derivation, game win% lookup, and opt-in browser Stockfish/Maia-3 evaluation (paused under Active Recall). */
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { GameDetailResponse } from "../types/api";
 import {
   buildArrowsForMoment,
@@ -26,7 +26,7 @@ export function useEvaluation(
   const [showBlueArrows, setShowBlueArrows] = useToggle("plans");
   const [showGreenArrows, setShowGreenArrows] = useToggle("best");
 
-  // Optional browser-side R2-cached engine toggles (OFF on initial load)
+  // Optional browser-side R2-cached engine toggles (Stockfish OFF on load; Maia-3 persists per device)
   const {
     prefs: enginePrefs,
     quota: engineQuota,
@@ -34,7 +34,14 @@ export function useEvaluation(
     updatePrefs: updateEnginePrefs,
   } = useEnginePreferences();
   const [localStockfishEnabled, setLocalStockfishEnabled] = useState(false);
-  const [localMaiaEnabled, setLocalMaiaEnabled] = useState(false);
+  const localMaiaEnabled = enginePrefs.maiaEnabled;
+  const setLocalMaiaEnabled = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved = typeof next === "function" ? next(enginePrefs.maiaEnabled) : next;
+      updateEnginePrefs({ maiaEnabled: resolved });
+    },
+    [enginePrefs.maiaEnabled, updateEnginePrefs],
+  );
   const semanticArrows = useMemo(() => {
     const visibility = {
       showRed: showRedArrows,
@@ -164,7 +171,7 @@ export function useEvaluation(
     showRedArrows, setShowRedArrows, showBlueArrows, setShowBlueArrows, showGreenArrows,
     setShowGreenArrows, semanticArrows, evalBarSource, evalBarWinPctWhite, localStockfishEnabled,
     setLocalStockfishEnabled, localMaiaEnabled, setLocalMaiaEnabled, browserStockfish, browserMaia3,
-    updateEnginePrefs, analysisElo,
+    enginePrefs, engineQuota, updateEnginePrefs, analysisElo,
   };
 }
 

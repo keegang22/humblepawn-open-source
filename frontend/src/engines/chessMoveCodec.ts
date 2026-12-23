@@ -1,12 +1,49 @@
 // Pure TypeScript codec matching CSSLab/maia3 (v0.1.0) dataset.py and utils.py verbatim.
 
-import { Chess } from "chess.js";
+import { Chess, type Square } from "chess.js";
 
 export const MAIA3_HISTORY_LENGTH = 8;
 export const MAIA3_CHANNELS_PER_BOARD = 12;
 export const MAIA3_INPUT_CHANNELS = MAIA3_HISTORY_LENGTH * MAIA3_CHANNELS_PER_BOARD + 1; // 97
 export const MAIA3_SQUARES = 64;
 export const MAIA3_MOVE_COUNT = 4352; // 4096 + 256 promotions
+
+export function validateMaiaNames(inputs: readonly string[], outputs: readonly string[]): void {
+  const matches = (names: readonly string[], expected: string[]) =>
+    names.length === expected.length && expected.every((name) => names.includes(name));
+  if (!matches(inputs, ["tokens", "self_elos", "oppo_elos"]) ||
+      !matches(outputs, ["logits_move", "logits_value", "logits_ponder"])) {
+    throw new Error("Unexpected Maia-3 model signature.");
+  }
+}
+
+function validateVector(values: ArrayLike<number>, length: number): void {
+  if (values.length !== length) throw new Error("Invalid Maia-3 vector length.");
+  for (let i = 0; i < length; i++) {
+    if (!Number.isFinite(values[i])) throw new Error("Nonfinite Maia-3 output.");
+  }
+}
+
+export function readMaiaOutputs(outputs: Record<string, import("onnxruntime-web").Tensor>) {
+  const read = (name: string, shape: number[]) => {
+    const tensor = outputs[name];
+    if (tensor?.type !== "float32" || tensor.dims.length !== shape.length ||
+        shape.some((size, i) => tensor.dims[i] !== size) || !(tensor.data instanceof Float32Array)) {
+      throw new Error("Invalid Maia-3 tensor: " + name);
+    }
+    validateVector(tensor.data, shape.reduce((a, b) => a * b, 1));
+    return tensor.data;
+  };
+  read("logits_ponder", [1]);
+  return { moveLogits: read("logits_move", [1, MAIA3_MOVE_COUNT]), valueLogits: read("logits_value", [1, 3]) };
+}
+
+export function maiaRating(value: number): bigint {
+  if (!Number.isInteger(value) || value < 0 || value > 2600) {
+    throw new Error("Maia-3 rating outside calibrated range.");
+  }
+  return BigInt(value);
+}
 
 const PIECE_INDEX: Record<string, number> = {
   p: 0,
@@ -85,13 +122,56 @@ export function getMaia3MoveToIndex(): Map<string, number> {
   return map;
 }
 
+// chess.js accepts some inconsistent rights and can then generate phantom moves.
+function maiaPosition(fen: string): Chess {
+  const fields = typeof fen === "string" ? fen.trim().split(/\s+/) : [];
+  if (fields.length !== 6 || !fields.slice(4).every(
+    (n) => /^\d+$/.test(n) && Number.isSafeInteger(Number(n)),
+  )) throw new Error("Expected a complete Maia-3 position.");
+  const board = new Chess(fields.join(" "));
+  const [, , rights, ep, halfmove] = fields;
+  for (const flag of rights) {
+    if (flag === "-") break;
+    const white = flag === flag.toUpperCase();
+    const color = white ? "w" : "b";
+    const king = board.get(white ? "e1" : "e8");
+    const kingSide = flag.toLowerCase() === "k";
+    const rook = board.get(white ? (kingSide ? "h1" : "a1") : (kingSide ? "h8" : "a8"));
+    if (king?.type !== "k" || king.color !== color || rook?.type !== "r" || rook.color !== color) {
+      throw new Error("Inconsistent Maia-3 castling rights.");
+    }
+  }
+  if (ep !== "-") {
+    const white = board.turn() === "w";
+    const pawn = board.get((ep[0] + (white ? "5" : "4")) as Square);
+    const origin = (ep[0] + (white ? "7" : "2")) as Square;
+    if (pawn?.type !== "p" || pawn.color === board.turn() || board.get(ep as Square) ||
+        board.get(origin) || Number(halfmove) !== 0) {
+      throw new Error("Inconsistent Maia-3 en passant target.");
+    }
+  }
+  const lastMover = board.turn() === "w" ? "b" : "w";
+  if (board.isAttacked(board.findPiece({ type: "k", color: lastMover })[0], board.turn())) {
+    throw new Error("Previous mover left their king in check.");
+  }
+  return board;
+}
+
+function automaticDraw(board: Chess): boolean {
+  // A claimable 50-move draw still permits play. The 75-move rule ends it.
+  return board.isInsufficientMaterial() || Number(board.fen().split(" ")[4]) >= 150;
+}
+
 /**
  * Tokenize a single FEN into shape (64, 12) matching maia3.dataset.tokenize_board.
  * When it is Black's turn, the board is vertically mirrored and colors are swapped so
  * indices 0..5 always represent the side-to-move's pieces.
  */
 export function tokenizeBoard(fen: string): Float32Array {
-  const chess = new Chess(fen);
+  return encodeBoard(maiaPosition(fen));
+}
+
+function encodeBoard(chess: Chess): Float32Array {
   const mirror = chess.turn() === "b";
   const board = chess.board(); // [rank8..rank1][fileA..fileH]
   const out = new Float32Array(MAIA3_SQUARES * MAIA3_CHANNELS_PER_BOARD);
@@ -114,12 +194,25 @@ export function tokenizeBoard(fen: string): Float32Array {
 /**
  * Build flat Float32Array representing (1, 64, 97) matching maia3.dataset.get_historical_tokens.
  */
-export function buildMaia3InputTensor(historyFens: readonly string[]): Float32Array {
-  if (historyFens.length === 0) {
-    throw new Error("At least one FEN is required to build a Maia-3 input tensor.");
+export function buildMaia3InputTensor(historyFens: readonly string[], targetFen?: string): Float32Array {
+  if (!Array.isArray(historyFens) || !historyFens.length || historyFens.length > MAIA3_HISTORY_LENGTH) {
+    throw new Error("Expected one to eight Maia-3 positions.");
   }
-  const sliced = historyFens.slice(-MAIA3_HISTORY_LENGTH);
-  const encoded = sliced.map((fen) => tokenizeBoard(fen));
+  const encoded: Float32Array[] = [];
+  let previous: Chess | undefined;
+  for (const fen of historyFens) {
+    const current = maiaPosition(fen);
+    const canonical = current.fen();
+    if (previous && (automaticDraw(previous) ||
+        !previous.moves({ verbose: true }).some((move) => move.after === canonical))) {
+      throw new Error("Discontinuous Maia-3 history.");
+    }
+    encoded.push(encodeBoard(current));
+    previous = current;
+  }
+  if (targetFen !== undefined && previous?.fen() !== maiaPosition(targetFen).fen()) {
+    throw new Error("Maia-3 history does not match the requested position.");
+  }
   const padCount = Math.max(0, MAIA3_HISTORY_LENGTH - encoded.length);
   const padded: Float32Array[] = [];
   for (let i = 0; i < padCount; i += 1) {
@@ -150,22 +243,30 @@ export function buildLegalMoveMask(fen: string): {
   turn: "w" | "b";
   legalCount: number;
 } {
-  const chess = new Chess(fen);
+  const chess = maiaPosition(fen);
   const turn = chess.turn();
   const moveToIndex = getMaia3MoveToIndex();
   const mask = new Uint8Array(MAIA3_MOVE_COUNT);
   let legalCount = 0;
+  if (automaticDraw(chess)) return { mask, turn, legalCount };
 
   for (const mv of chess.moves({ verbose: true })) {
     const rawUci = `${mv.from}${mv.to}${mv.promotion ?? ""}`;
     const canonical = turn === "b" ? mirrorMoveUci(rawUci) : rawUci;
     const idx = moveToIndex.get(canonical);
-    if (idx !== undefined && mask[idx] === 0) {
-      mask[idx] = 1;
-      legalCount += 1;
-    }
+    if (idx === undefined || mask[idx] !== 0) throw new Error("Invalid Maia-3 move mapping.");
+    mask[idx] = 1;
+    legalCount += 1;
   }
   return { mask, turn, legalCount };
+}
+
+function validatePolicy(logits: ArrayLike<number>, mask: Uint8Array): void {
+  validateVector(logits, MAIA3_MOVE_COUNT);
+  if (!(mask instanceof Uint8Array) || mask.length !== MAIA3_MOVE_COUNT ||
+      mask.some((bit) => bit > 1) || !mask.includes(1)) {
+    throw new Error("Invalid or empty Maia-3 legal mask.");
+  }
 }
 
 function maskedSoftmaxEntries(
@@ -173,6 +274,7 @@ function maskedSoftmaxEntries(
   legalMask: Uint8Array,
   turn: "w" | "b",
 ): Maia3PredictedMove[] {
+  validatePolicy(logitsMove, legalMask);
   const allMoves = buildAllMaia3Moves();
   let maxLogit = Number.NEGATIVE_INFINITY;
   for (let i = 0; i < MAIA3_MOVE_COUNT; i += 1) {
@@ -180,7 +282,6 @@ function maskedSoftmaxEntries(
       maxLogit = logitsMove[i];
     }
   }
-  if (!Number.isFinite(maxLogit)) return [];
 
   let sumExp = 0;
   const exps: Array<{ idx: number; exp: number }> = [];
@@ -190,7 +291,6 @@ function maskedSoftmaxEntries(
     exps.push({ idx: i, exp: val });
     sumExp += val;
   }
-  if (sumExp <= 0) return [];
 
   return exps
     .map(({ idx, exp }) => ({
@@ -206,8 +306,30 @@ export function softmaxTopMoves(
   turn: "w" | "b",
   multipv = 5,
 ): Maia3PredictedMove[] {
+  if (!Number.isSafeInteger(multipv) || multipv < 1) throw new Error("Invalid Maia-3 multipv.");
   const sorted = maskedSoftmaxEntries(logitsMove, legalMask, turn);
-  return sorted.slice(0, Math.max(1, multipv));
+  return sorted.slice(0, multipv);
+}
+
+/**
+ * Extract exact full-softmax probabilities for specific legal UCI moves without top-k truncation.
+ */
+export function softmaxMoveProbabilities(
+  logitsMove: ArrayLike<number>,
+  legalMask: Uint8Array,
+  turn: "w" | "b",
+  queryMoves: readonly string[],
+): Record<string, number> {
+  const sorted = maskedSoftmaxEntries(logitsMove, legalMask, turn);
+  const wanted = new Set(queryMoves.map((m) => m.trim().toLowerCase()).filter(Boolean));
+  const result: Record<string, number> = {};
+  for (const entry of sorted) {
+    if (wanted.has(entry.uci)) {
+      result[entry.uci] = entry.probability;
+      if (Object.keys(result).length === wanted.size) break;
+    }
+  }
+  return result;
 }
 
 export function sampleMoveFromLogits(
@@ -218,42 +340,42 @@ export function sampleMoveFromLogits(
   topP = 1.0,
   rng: () => number = Math.random,
 ): string | null {
-  if (temperature <= 0) {
+  if (!Number.isFinite(temperature) || temperature < 0 || !Number.isFinite(topP) || topP <= 0 || topP > 1) {
+    throw new Error("Invalid Maia-3 sampling parameters.");
+  }
+  if (temperature === 0) {
     const best = softmaxTopMoves(logitsMove, legalMask, turn, 1);
     return best[0]?.uci ?? null;
   }
 
+  validatePolicy(logitsMove, legalMask);
   const allMoves = buildAllMaia3Moves();
   let maxLogit = Number.NEGATIVE_INFINITY;
   for (let i = 0; i < MAIA3_MOVE_COUNT; i += 1) {
     if (legalMask[i] === 1) {
-      const scaled = logitsMove[i] / temperature;
-      if (scaled > maxLogit) maxLogit = scaled;
+      if (logitsMove[i] > maxLogit) maxLogit = logitsMove[i];
     }
   }
-  if (!Number.isFinite(maxLogit)) return null;
 
   const entries: Array<{ uci: string; prob: number }> = [];
   let sumExp = 0;
   for (let i = 0; i < MAIA3_MOVE_COUNT; i += 1) {
     if (legalMask[i] !== 1) continue;
-    const w = Math.exp(logitsMove[i] / temperature - maxLogit);
+    const w = Math.exp((logitsMove[i] - maxLogit) / temperature);
     entries.push({
       uci: turn === "b" ? mirrorMoveUci(allMoves[i]) : allMoves[i],
       prob: w,
     });
     sumExp += w;
   }
-  if (sumExp <= 0 || entries.length === 0) return null;
   for (const item of entries) item.prob /= sumExp;
   entries.sort((a, b) => b.prob - a.prob);
 
-  const clampedTopP = Math.max(0.01, Math.min(1.0, topP));
   let cumulative = 0;
   const kept: Array<{ uci: string; prob: number }> = [];
   for (let i = 0; i < entries.length; i += 1) {
     cumulative += entries[i].prob;
-    if (i === 0 || cumulative <= clampedTopP) {
+    if (i === 0 || cumulative <= topP) {
       kept.push(entries[i]);
     } else {
       break;
@@ -274,9 +396,10 @@ export function sampleMoveFromLogits(
  * Convert Maia-3 value head logits [loss, draw, win] into UCI permille [win, draw, loss].
  */
 export function wdlFromValueLogits(logitsValue: ArrayLike<number>): [number, number, number] {
-  const lossL = logitsValue[0] ?? 0;
-  const drawL = logitsValue[1] ?? 0;
-  const winL = logitsValue[2] ?? 0;
+  validateVector(logitsValue, 3);
+  const lossL = logitsValue[0];
+  const drawL = logitsValue[1];
+  const winL = logitsValue[2];
   const m = Math.max(lossL, drawL, winL);
   const eLoss = Math.exp(lossL - m);
   const eDraw = Math.exp(drawL - m);

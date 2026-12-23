@@ -73,7 +73,7 @@ export interface CacheManagerDeps {
 export class ChecksumMismatchError extends Error {
   constructor(fileName: string, expected: string, actual: string) {
     super(
-      `Integrity check failed for ${fileName} (expected SHA-256 ${expected.slice(0, 12)}..., got ${actual.slice(0, 12)}...). Cached copy was not saved.`,
+      `Integrity check failed for ${fileName} (expected SHA-256 ${expected.slice(0, 12)}..., got ${actual.slice(0, 12)}...). Please download the asset again.`,
     );
     this.name = "ChecksumMismatchError";
   }
@@ -336,15 +336,27 @@ async function streamDownloadBytes(
   return merged.buffer;
 }
 
-async function isAssetValidInCache(cache: Cache, asset: EngineAssetEntry): Promise<boolean> {
+async function readVerifiedAsset(
+  cache: Cache,
+  asset: EngineAssetEntry,
+  subtle?: SubtleCrypto,
+): Promise<ArrayBuffer | null> {
   const hit = await cache.match(asset.url);
-  if (!hit) return false;
-  const storedHash = hit.headers.get(SHA256_HEADER);
-  if (storedHash && storedHash.toLowerCase() !== asset.sha256) {
+  if (!hit) return null;
+  const storedHash = hit.headers.get(SHA256_HEADER)?.toLowerCase();
+  if (storedHash !== undefined && storedHash !== asset.sha256) {
     await cache.delete(asset.url);
-    return false;
+    throw new ChecksumMismatchError(asset.fileName, asset.sha256, storedHash);
   }
-  return true;
+
+  // Headers are advisory. Return the exact bytes hashed here, never a second cache read.
+  const buffer = await hit.arrayBuffer();
+  const actualHash = await computeSha256Hex(buffer, subtle);
+  if (actualHash !== asset.sha256) {
+    await cache.delete(asset.url);
+    throw new ChecksumMismatchError(asset.fileName, asset.sha256, actualHash);
+  }
+  return buffer;
 }
 
 export interface EnsureEngineCachedResult {
@@ -386,8 +398,7 @@ export async function ensureEngineCached(
   const missing: EngineAssetEntry[] = [];
   let alreadyCachedBytes = 0;
   for (const asset of tier.assets) {
-    const valid = await isAssetValidInCache(cache, asset);
-    if (valid) {
+    if (await readVerifiedAsset(cache, asset, subtle)) {
       alreadyCachedBytes += asset.bytes;
     } else {
       missing.push(asset);
@@ -549,15 +560,8 @@ export async function getCachedAssetBuffer(
   if (!asset) return null;
 
   const cache = await cacheStorage.open(getEngineCacheName(manifest.manifestVersion));
-  const hit = await cache.match(asset.url);
-  if (!hit) return null;
-  const storedHash = hit.headers.get(SHA256_HEADER);
-  if (storedHash && storedHash.toLowerCase() !== asset.sha256) {
-    await cache.delete(asset.url);
-    return null;
-  }
-  const buffer = await hit.arrayBuffer();
-  return { asset, buffer };
+  const buffer = await readVerifiedAsset(cache, asset, deps?.cryptoSubtle);
+  return buffer === null ? null : { asset, buffer };
 }
 
 export async function getCachedEngineStatus(
@@ -613,12 +617,16 @@ export async function getCachedEngineStatus(
     let cachedBytes = 0;
     const missingAssets: string[] = [];
     for (const asset of tier.assets) {
-      const valid = await isAssetValidInCache(cache, asset);
-      if (valid) {
-        cachedBytes += asset.bytes;
-      } else {
-        missingAssets.push(asset.fileName);
+      try {
+        if (await readVerifiedAsset(cache, asset, deps?.cryptoSubtle)) {
+          cachedBytes += asset.bytes;
+          continue;
+        }
+      } catch (error) {
+        // An evicted mismatch is missing. Storage and crypto failures must surface.
+        if (!(error instanceof ChecksumMismatchError)) throw error;
       }
+      missingAssets.push(asset.fileName);
     }
     totalCachedBytes += cachedBytes;
     tiers[tier.id] = {

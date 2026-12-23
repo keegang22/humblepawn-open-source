@@ -31,17 +31,25 @@ export function getEngineCacheName(manifestVersion: string): string {
   return `${ENGINE_CACHE_PREFIX}${manifestVersion}`;
 }
 
+export type SparringEngineChoice = "maia3" | "stockfish_local";
+
 export interface EnginePreferences {
   stockfishTier: StockfishTierChoice;
   maiaTier: Maia3TierChoice;
   /** Explicit user opt-in required before downloading any tier larger than 25 MB. */
   allowHeavyDownloads: boolean;
+  /** Persisted per-device toggle for client-side-only Maia-3 predictions & calibration. */
+  maiaEnabled: boolean;
+  /** Persisted per-device opponent reply engine for Play AI (always runs in browser). */
+  sparringEngine: SparringEngineChoice;
 }
 
 export const DEFAULT_ENGINE_PREFERENCES: EnginePreferences = {
   stockfishTier: "lite",
   maiaTier: "5m",
   allowHeavyDownloads: false,
+  maiaEnabled: false,
+  sparringEngine: "maia3",
 };
 
 type EnginePreferencesListener = (prefs: EnginePreferences) => void;
@@ -52,10 +60,14 @@ function sanitizeEnginePreferences(parsed: Partial<EnginePreferences>): EnginePr
     parsed.stockfishTier === "full" ? "full" : "lite";
   const maiaTier: Maia3TierChoice =
     parsed.maiaTier === "23m" || parsed.maiaTier === "79m" ? parsed.maiaTier : "5m";
+  const sparringEngine: SparringEngineChoice =
+    parsed.sparringEngine === "stockfish_local" ? "stockfish_local" : "maia3";
   return {
     stockfishTier,
     maiaTier,
     allowHeavyDownloads: parsed.allowHeavyDownloads === true,
+    maiaEnabled: parsed.maiaEnabled === true,
+    sparringEngine,
   };
 }
 

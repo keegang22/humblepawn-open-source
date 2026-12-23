@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchGameDetail, importGame, streamAnalyzeGame } from "../api/client";
 import { requestPersistentStorageOnFirstImport } from "../db/storageHealth";
-import type { GameDetailResponse, RemoteGamePreview, Side } from "../types/api";
+import type { GameDetailResponse, MatchRevision, RemoteGamePreview, Side } from "../types/api";
 import { ANALYZE_ACTION_LABEL } from "../config/brand";
 import type { Account } from "./useAccount";
 import type { WorkspaceControls } from "./useWorkspace";
@@ -142,13 +142,13 @@ export function useGameAnalysis(library: Library, controls: WorkspaceControls, a
     [openGame, refreshLocalGames, runAnalysisStream, setDrawerError],
   );
 
-  // Ephemeral Paste PGN handler (isEphemeral=true for Paste PGN; false for Play AI finished games)
+  // Only a finished Play AI revision can request persistence through this path.
   const handleImportAndAnalyzePgn = useCallback(
     async (
       pgn: string,
       userColor: Side | null,
       analyzeNow: boolean,
-      isEphemeral = true,
+      provenance: true | MatchRevision = true,
     ) => {
       setDrawerError(null);
       try {
@@ -156,8 +156,13 @@ export function useGameAnalysis(library: Library, controls: WorkspaceControls, a
           pgn,
           source: "pgn",
           user_color: userColor,
-          is_ephemeral: isEphemeral,
+          is_ephemeral: provenance === true,
+          match: provenance === true ? undefined : provenance,
         });
+        const isEphemeral = imported.is_ephemeral !== false;
+        if (isEphemeral !== (provenance === true)) {
+          throw new Error("Unexpected game storage mode. Reopen the game and try again.");
+        }
         if (!isEphemeral) {
           void requestPersistentStorageOnFirstImport();
           await refreshLocalGames();

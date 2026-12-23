@@ -1,9 +1,10 @@
 /** Coordinates authoritative chess.js timeline replay, persisted board orientation, Active Recall locking, and legal move routing. */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type RefObject } from "react";
 import { Chess } from "chess.js";
 import type { Square as Key } from "chess.js";
 import type { BoardStateRef, CriticalMomentRecord, Side } from "../types/api";
 import {
+  buildPositionFromFen,
   buildTimeline,
   computeLegalDests,
   getStartingPosition,
@@ -17,16 +18,22 @@ import type { GameAnalysis } from "../workspace/useGameAnalysis";
 import type { WorkspaceControls } from "../workspace/useWorkspace";
 import { preference, savePreference } from "../workspace/preferences";
 import { useBranches } from "./useBranches";
+import type { MaiaCalibrationProviders } from "./useMaiaCalibration";
 
 const DEFAULT_POSITION = getStartingPosition();
 
-export function useReview(game: GameAnalysis, account: Account, controls: WorkspaceControls) {
+export function useReview(
+  game: GameAnalysis,
+  account: Account,
+  controls: WorkspaceControls,
+  maiaProvidersRef?: RefObject<MaiaCalibrationProviders | null>,
+) {
   const { activeGame, currentPly, setCurrentPly } = game;
   const { setStatusToast } = controls;
-  const branches = useBranches(game, account, controls);
+  const branches = useBranches(game, account, controls, maiaProvidersRef);
   const {
-    activeWhatIfThread, setActiveWhatIfKey, whatIfBasePosition, whatIfViewState, openWhatIfForMove,
-    explorePosition, setExplorePosition, setExploreLastSan, variationPlayback, setVariationPlayback, setExplainError,
+    openWhatIfForMove, explorePosition, explorationPly, explorationMaxPly,
+    goToExplorationPly, clearExploration, variationPlayback, setVariationPlayback, setExplainError,
   } = branches;
   const [orientation, changeOrientation] = useState<Side>(() => {
     const saved = preference("orientation");
@@ -72,7 +79,7 @@ export function useReview(game: GameAnalysis, account: Account, controls: Worksp
     activeRecallMode && activeCriticalMoment && !activeRecallAttempt,
   );
   const displayedPosition = useMemo<ReplayedPosition>(() => {
-    // Precedence: variation playback > What-If > free explore > Active Recall pre-move > mainline.
+    // Precedence: variation playback > exploration > Active Recall pre-move > mainline.
     if (variationPlayback && variationPlayback.positions.length > 0) {
       const idx = Math.max(
         0,
@@ -82,12 +89,6 @@ export function useReview(game: GameAnalysis, account: Account, controls: Worksp
         ),
       );
       return variationPlayback.positions[idx];
-    }
-    if (activeWhatIfThread) {
-      if (whatIfViewState === "before" && whatIfBasePosition) {
-        return whatIfBasePosition;
-      }
-      return explorePosition ?? mainlinePosition;
     }
     if (explorePosition) return explorePosition;
     if (isRecallLocked && activeCriticalMoment) {
@@ -110,30 +111,42 @@ export function useReview(game: GameAnalysis, account: Account, controls: Worksp
     activeCriticalMoment,
     activeRecallAttempt,
     activeRecallMode,
-    activeWhatIfThread,
     explorePosition,
     isRecallLocked,
     mainlinePosition,
     recallViewState,
     timeline,
     variationPlayback,
-    whatIfBasePosition,
-    whatIfViewState,
   ]);
 
   const goToPly = useCallback(
     (targetPly: number) => {
       setVariationPlayback(null);
-      setExplorePosition(null);
-      setExploreLastSan(null);
-      setActiveWhatIfKey(null);
+      clearExploration();
       setExplainError(null);
       setRecallNote("");
       setRecallViewState("before");
       setCurrentPly(Math.max(0, Math.min(maxPly, targetPly)));
     },
-    [maxPly, setCurrentPly, setActiveWhatIfKey, setExplorePosition, setExploreLastSan, setVariationPlayback, setExplainError],
+    [maxPly, setCurrentPly, clearExploration, setVariationPlayback, setExplainError],
   );
+
+  const boardPly = variationPlayback ? variationPlayback.stepIndex + 1
+    : explorePosition ? explorationPly : clampedPly;
+  const boardMaxPly = variationPlayback ? variationPlayback.positions.length - 1
+    : explorePosition ? explorationMaxPly : maxPly;
+  const goToBoardPly = useCallback((ply: number) => {
+    if (variationPlayback) {
+      setVariationPlayback({
+        ...variationPlayback,
+        stepIndex: Math.max(0, Math.min(variationPlayback.positions.length - 1, ply)) - 1,
+      });
+    } else if (explorePosition) {
+      goToExplorationPly(ply);
+    } else {
+      goToPly(ply);
+    }
+  }, [explorePosition, goToExplorationPly, goToPly, setVariationPlayback, variationPlayback]);
 
   // Interactive move handler validated strictly through chess.js
   const handleUserMove = useCallback(
@@ -174,7 +187,6 @@ export function useReview(game: GameAnalysis, account: Account, controls: Worksp
           // Playing the next mainline move advances currentPly instead of opening a What-If branch.
           !explorePosition &&
           !variationPlayback &&
-          !activeWhatIfThread &&
           !viewingBeforeRecallCard &&
           nextMainline &&
           nextMainline.played_uci === candidateUci
@@ -183,7 +195,6 @@ export function useReview(game: GameAnalysis, account: Account, controls: Worksp
           return;
         }
 
-        const fenBefore = displayedPosition.fen;
         const afterSnapshot: ReplayedPosition = {
           ply: displayedPosition.ply,
           fen: board.fen(),
@@ -195,8 +206,7 @@ export function useReview(game: GameAnalysis, account: Account, controls: Worksp
           legalDests: computeLegalDests(board),
         };
         openWhatIfForMove(
-          fenBefore,
-          displayedPosition.ply,
+          displayedPosition,
           candidateUci,
           candidateSan,
           afterSnapshot,
@@ -210,10 +220,8 @@ export function useReview(game: GameAnalysis, account: Account, controls: Worksp
       activeGame,
       activeRecallAttempt,
       activeRecallMode,
-      activeWhatIfThread,
       clampedPly,
-      displayedPosition.fen,
-      displayedPosition.ply,
+      displayedPosition,
       explorePosition,
       goToPly,
       isRecallLocked,
@@ -250,7 +258,10 @@ export function useReview(game: GameAnalysis, account: Account, controls: Worksp
       const parsed = parseUci(candidateUci);
       if (!parsed) return;
       try {
-        const board = new Chess(activeCriticalMoment.fen_before);
+        const basePly = Math.max(0, activeCriticalMoment.ply - 1);
+        const basePosition = buildPositionFromFen(activeCriticalMoment.fen_before, basePly);
+        if (!basePosition) return;
+        const board = new Chess(basePosition.fen);
         const move = board.move({
           from: parsed.from,
           to: parsed.to,
@@ -268,8 +279,7 @@ export function useReview(game: GameAnalysis, account: Account, controls: Worksp
           legalDests: computeLegalDests(board),
         };
         openWhatIfForMove(
-          activeCriticalMoment.fen_before,
-          Math.max(0, activeCriticalMoment.ply - 1),
+          basePosition,
           candidateUci,
           candidateSan || move.san,
           afterSnapshot,
@@ -285,7 +295,7 @@ export function useReview(game: GameAnalysis, account: Account, controls: Worksp
     ...branches, orientation, setOrientation, activeRecallMode, setActiveRecallMode, recallNote,
     setRecallNote, recallViewState, setRecallViewState, activeRecallAttempt, isRecallLocked,
     activeCriticalMoment, displayedPosition, timeline, maxPly, clampedPly,
-    goToPly, handleUserMove, handleRevealRecall, handleAskWhatIfForCandidate,
+    goToPly, boardPly, boardMaxPly, goToBoardPly, handleUserMove, handleRevealRecall, handleAskWhatIfForCandidate,
   };
 }
 

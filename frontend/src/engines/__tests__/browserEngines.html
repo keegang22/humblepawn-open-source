@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Browser engine regression tests</title>
+</head>
+<body>
+  <h1>Browser engine regression tests</h1>
+  <pre id="results">Running…</pre>
+  <script type="module">
+    // Open this page through Vite on a CDN-allowed origin such as localhost:5173.
+    // Both tests use the published assets, verified cache and production workers.
+    import { Chess } from 'chess.js';
+    import { LazyMaia3Client } from '../maia3Client.ts';
+    import { BrowserStockfishClient } from '../stockfishClient.ts';
+
+    function check(condition, message) {
+      if (!condition) throw new Error(message);
+    }
+
+    const board = new Chess();
+    const fen = board.fen();
+    const legalMoves = new Set(board.moves({ verbose: true }).map(move => move.lan));
+    const tests = [
+      ['Maia-3 5M starting-position WDL', async () => {
+        const client = new LazyMaia3Client();
+        try {
+          await client.load({ tierChoice: '5m', allowHeavyDownload: false });
+          const result = await client.predict({ fen, historyFens: [fen], selfElo: 1500, oppoElo: 1500 });
+          const [win, draw, loss] = result.wdlPermille;
+          const wdl = `${win}/${draw}/${loss}`;
+          check(result.wdlPermille.every(p => Number.isInteger(p) && p >= 0 && p <= 1000), `Invalid WDL ${wdl}`);
+          check(win + draw + loss === 1000, `WDL does not sum to 1000: ${wdl}`);
+          check(win > loss && win - loss < 150 && loss >= 350, `Expected a balanced position with a small White edge: ${wdl}`);
+          check(legalMoves.has(result.chosenMove), `Illegal move ${result.chosenMove}`);
+          return `${result.provider}, ${wdl} permille, ${result.chosenMove}`;
+        } finally {
+          client.dispose();
+        }
+      }],
+      ['Stockfish 19 Lite startup and evaluation', async () => {
+        const client = new BrowserStockfishClient();
+        try {
+          const tier = await client.load({ tierChoice: 'lite', allowHeavyDownload: false });
+          const result = await client.analyzeFen(fen, { depth: 6 });
+          const line = result.lines[0];
+          check(tier === 'stockfish-19-lite-single', `Wrong tier ${tier}`);
+          check(legalMoves.has(result.bestMove), `Illegal move ${result.bestMove}`);
+          check(line?.depth >= 6 && Number.isFinite(line.cp) && legalMoves.has(line.pv[0]), 'Missing legal evaluated line');
+          return `${result.bestMove}, ${line.cp} cp at depth ${line.depth}`;
+        } finally {
+          client.terminate();
+        }
+      }],
+    ];
+
+    const lines = [];
+    let failures = 0;
+    for (const [name, run] of tests) {
+      try {
+        lines.push(`PASS ${name} (${await run()})`);
+      } catch (error) {
+        failures += 1;
+        lines.push(`FAIL ${name} (${error})`);
+      }
+    }
+    const results = document.getElementById('results');
+    results.dataset.status = failures === 0 ? 'pass' : 'fail';
+    results.textContent = [...lines, `${tests.length - failures}/${tests.length} passed`].join('\n');
+  </script>
+</body>
+</html>

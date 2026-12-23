@@ -39,10 +39,18 @@ export function sourceBadge(source: SparringMoveSource | null): {
   }
   if (source === "maia3") {
     return {
-      label: "Maia-3",
+      label: "Maia-3 · Local",
       classes:
         "border-sky-400 bg-sky-100 text-sky-900 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300",
       Icon: Bot,
+    };
+  }
+  if (source === "stockfish_local") {
+    return {
+      label: "Stockfish · Local",
+      classes:
+        "border-emerald-400 bg-emerald-100 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300",
+      Icon: Cpu,
     };
   }
   return {

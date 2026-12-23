@@ -1,21 +1,37 @@
 /** Coordinates Play AI match turns, optimistic previews, take-back pauses, turn undo, 409 revision locks, and post-game import. */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import type { Square as Key } from "chess.js";
 import { ApiError, submitSparringMove, undoSparringTurn } from "../api/client";
-import type { SavedMatch, Side } from "../types/api";
+import { useEnginePreferences } from "../engines/useBrowserEngines";
+import type { CoachRegistryEntry, MatchRevision, SavedMatch, Side, SparringEngineChoice } from "../types/api";
+import { computeLocalOpponentMove, disposeSparringStockfishClient } from "./localOpponent";
 import { displayedPosition, type MovePreview, type PendingBlunder } from "./position";
 
 export interface MatchProps {
   match: SavedMatch;
+  coach: CoachRegistryEntry;
+  defaultElo: number;
   updateMatch: (match: SavedMatch) => void;
   openMenu: () => void;
-  onAnalyzeFinishedGame: (pgn: string, userColor: Side) => Promise<void>;
+  onAnalyzeFinishedGame: (pgn: string, userColor: Side, match: MatchRevision) => Promise<void>;
 }
 
-export function useMatch({ match, updateMatch, onAnalyzeFinishedGame }: MatchProps) {
+export function useMatch({ match, coach, defaultElo, updateMatch, onAnalyzeFinishedGame }: MatchProps) {
   const { settings, position, session_id, revision } = match;
   const userColor = settings.user_color ?? "white";
+  const { prefs: enginePrefs, quota: engineQuota, resolvedMaia3TierId, resolvedStockfishTierId, updatePrefs: updateEnginePrefs } =
+    useEnginePreferences();
+  const [engineChoice, setEngineChoiceState] = useState<SparringEngineChoice>(
+    settings.engine_choice ?? enginePrefs.sparringEngine,
+  );
+  const setEngineChoice = (next: SparringEngineChoice) => {
+    setEngineChoiceState(next);
+    updateEnginePrefs({ sparringEngine: next });
+  };
+  useEffect(() => () => {
+    disposeSparringStockfishClient();
+  }, []);
   const [orientation, setOrientation] = useState<Side>(userColor);
   const [pendingBlunder, setPendingBlunder] = useState<PendingBlunder | null>(null);
   const [previewBestMove, setPreviewBestMove] = useState(false);
@@ -54,10 +70,11 @@ export function useMatch({ match, updateMatch, onAnalyzeFinishedGame }: MatchPro
         live_take_back_coach: liveTakeBack,
         zero_personality: true,
         token_cap: 0,
+        engine_choice: engineChoice,
       };
-      const reply = await submitSparringMove({
+      let reply = await submitSparringMove({
         ...options, fen: position.fen, moves_uci: position.moves_uci, move_uci: moveUci,
-        match: { session_id, revision }, allow_blunder: allowBlunder,
+        match: { session_id, revision }, allow_blunder: allowBlunder, defer_bot_move: true,
       });
       setPreviewBestMove(false);
       if (reply.take_back_triggered && reply.take_back_hint) {
@@ -67,6 +84,27 @@ export function useMatch({ match, updateMatch, onAnalyzeFinishedGame }: MatchPro
         });
         setFeedback("");
         return;
+      }
+      if (reply.awaiting_client_reply) {
+        const localReply = await computeLocalOpponentMove({
+          engineChoice,
+          fen: reply.fen_after_user,
+          movesUci: reply.moves_uci,
+          botElo: settings.bot_elo ?? coach.engine_config.default_elo,
+          userElo: defaultElo,
+          coach,
+          prefs: enginePrefs,
+        });
+        reply = await submitSparringMove({
+          ...options,
+          fen: position.fen,
+          moves_uci: position.moves_uci,
+          move_uci: moveUci,
+          match: { session_id, revision },
+          allow_blunder: true,
+          bot_move_uci: localReply.moveUci,
+          bot_move_source: localReply.source,
+        });
       }
       setPendingBlunder(null);
       updateMatch({
@@ -135,7 +173,7 @@ export function useMatch({ match, updateMatch, onAnalyzeFinishedGame }: MatchPro
     setError(null);
     setAction("import");
     try {
-      await onAnalyzeFinishedGame(position.pgn, userColor);
+      await onAnalyzeFinishedGame(position.pgn, userColor, { session_id, revision });
     } catch (problem) {
       showFailure(problem);
     } finally {
@@ -147,7 +185,9 @@ export function useMatch({ match, updateMatch, onAnalyzeFinishedGame }: MatchPro
   return {
     userColor, orientation, setOrientation, board, position, error, feedback, blocked, busy, action,
     pendingBlunder, previewBestMove, setPreviewBestMove, liveTakeBack, setLiveTakeBack,
-    targetOpenings, setTargetOpenings, play, continueAnyway, canUndo, undo, analyze, canAnalyze,
+    targetOpenings, setTargetOpenings, engineChoice, setEngineChoice,
+    enginePrefs, engineQuota, resolvedMaia3TierId, resolvedStockfishTierId, updateEnginePrefs,
+    play, continueAnyway, canUndo, undo, analyze, canAnalyze,
   };
 }
 

@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "npm run test:history",
     "build": "tsc -b && vite build && node scripts/verify-no-heavy-assets.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:engines": "node --test src/engines/__tests__/*.test.mjs"
+    "test:engines": "node --test src/engines/__tests__/*.test.mjs",
+    "test:history": "node --test src/db/__tests__/historyFormat.test.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

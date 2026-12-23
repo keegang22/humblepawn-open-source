@@ -1,13 +1,18 @@
 /// <reference lib="webworker" />
-// Lazy-loaded Web Worker running Maia-3 ONNX via onnxruntime-web (WebGPU -> WASM fallback).
-// All ORT .wasm/.mjs binaries are fetched from R2 via ort.env.wasm.wasmPaths.
+// Lazy-loaded Web Worker running Maia-3 ONNX via onnxruntime-web WASM.
+// All ORT .wasm/.mjs binaries are fetched from R2 with mode="cors" and credentials="omit".
+// The .mjs loader is wrapped in a same-origin Blob URL so CSP script-src needs no remote origin.
 
 import {
   MAIA3_INPUT_CHANNELS,
   MAIA3_SQUARES,
   buildLegalMoveMask,
   buildMaia3InputTensor,
+  maiaRating,
+  readMaiaOutputs,
+  validateMaiaNames,
   sampleMoveFromLogits,
+  softmaxMoveProbabilities,
   softmaxTopMoves,
   wdlFromValueLogits,
   type Maia3PredictedMove,
@@ -31,6 +36,8 @@ export interface Maia3WorkerPredictMessage {
   multipv?: number;
   temperature?: number;
   topP?: number;
+  /** Optional UCI moves to return exact full-softmax probabilities for (untruncated). */
+  queryMoves?: string[];
 }
 
 export interface Maia3WorkerDisposeMessage {
@@ -48,6 +55,7 @@ export interface Maia3PredictionResult {
   topMoves: Maia3PredictedMove[];
   wdlPermille: [number, number, number];
   provider: "webgpu" | "wasm";
+  moveProbabilities?: Record<string, number>;
 }
 
 export type Maia3WorkerResponse =
@@ -72,18 +80,51 @@ export type Maia3WorkerResponse =
       message: string;
     };
 
-type OrtModule = typeof import("onnxruntime-web");
+type OrtModule = typeof import("onnxruntime-web/wasm");
 type OrtSession = import("onnxruntime-web").InferenceSession;
 
+const ORT_WASM_MODULE_FILE = "ort-wasm-simd-threaded.mjs";
+const ORT_WASM_BINARY_FILE = "ort-wasm-simd-threaded.wasm";
+
 let ortModule: OrtModule | null = null;
+let ortMjsBlobUrl: string | null = null;
 let session: OrtSession | null = null;
-let activeProvider: "webgpu" | "wasm" = "wasm";
+
+function revokeOrtBlobUrl(): void {
+  if (ortMjsBlobUrl) {
+    URL.revokeObjectURL(ortMjsBlobUrl);
+    ortMjsBlobUrl = null;
+  }
+}
+
+async function fetchOrtModuleBlobUrl(mjsUrl: string): Promise<string> {
+  const response = await fetch(mjsUrl, { mode: "cors", credentials: "omit" });
+  if (!response.ok) {
+    throw new Error(
+      `Failed to download ONNX Runtime module (${response.status} ${response.statusText}) from ${mjsUrl}.`,
+    );
+  }
+  const source = await response.text();
+  return URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+}
 
 async function loadOrt(ortWasmBaseUrl: string): Promise<OrtModule> {
   if (ortModule) return ortModule;
-  const ort = await import("onnxruntime-web");
+  // ORT 1.31.1 WebGPU divides the Maia-3 self-Elo by 5000 twice on the
+  // published graph. Use the WASM provider, which matches the FP32 checkpoint.
+  const ort = await import("onnxruntime-web/wasm");
   const normalized = ortWasmBaseUrl.endsWith("/") ? ortWasmBaseUrl : `${ortWasmBaseUrl}/`;
-  ort.env.wasm.wasmPaths = normalized;
+  const mjsUrl = `${normalized}${ORT_WASM_MODULE_FILE}`;
+  const wasmUrl = `${normalized}${ORT_WASM_BINARY_FILE}`;
+  // Preload the cross-origin ES module via CORS fetch into a same-origin Blob URL
+  // because CSP script-src allows blob: but intentionally excludes remote CDN origins.
+  revokeOrtBlobUrl();
+  const blobUrl = await fetchOrtModuleBlobUrl(mjsUrl);
+  ortMjsBlobUrl = blobUrl;
+  ort.env.wasm.wasmPaths = {
+    mjs: blobUrl,
+    wasm: wasmUrl,
+  };
   ort.env.wasm.proxy = false;
   ort.env.wasm.numThreads =
     self.crossOriginIsolated === true
@@ -91,35 +132,6 @@ async function loadOrt(ortWasmBaseUrl: string): Promise<OrtModule> {
       : 1;
   ortModule = ort;
   return ort;
-}
-
-async function createSessionWithFallback(
-  ort: OrtModule,
-  modelBytes: ArrayBuffer,
-): Promise<{ session: OrtSession; provider: "webgpu" | "wasm" }> {
-  const bytes = new Uint8Array(modelBytes);
-  const canTryWebGpu =
-    typeof navigator !== "undefined" &&
-    "gpu" in navigator &&
-    Boolean((navigator as Navigator & { gpu?: unknown }).gpu);
-
-  if (canTryWebGpu) {
-    try {
-      const gpuSession = await ort.InferenceSession.create(bytes, {
-        executionProviders: ["webgpu", "wasm"],
-        graphOptimizationLevel: "all",
-      });
-      return { session: gpuSession, provider: "webgpu" };
-    } catch {
-      // Automatically fall back to WASM when WebGPU adapter/shader fails.
-    }
-  }
-
-  const wasmSession = await ort.InferenceSession.create(bytes, {
-    executionProviders: ["wasm"],
-    graphOptimizationLevel: "all",
-  });
-  return { session: wasmSession, provider: "wasm" };
 }
 
 self.onmessage = async (event: MessageEvent<Maia3WorkerRequest>) => {
@@ -131,14 +143,22 @@ self.onmessage = async (event: MessageEvent<Maia3WorkerRequest>) => {
         session = null;
       }
       const ort = await loadOrt(msg.ortWasmBaseUrl);
-      const created = await createSessionWithFallback(ort, msg.modelBytes);
-      session = created.session;
-      activeProvider = created.provider;
+      const created = await ort.InferenceSession.create(new Uint8Array(msg.modelBytes), {
+        executionProviders: ["wasm"],
+        graphOptimizationLevel: "all",
+      });
+      try {
+        validateMaiaNames(created.inputNames, created.outputNames);
+      } catch (error) {
+        await created.release();
+        throw error;
+      }
+      session = created;
       const reply: Maia3WorkerResponse = {
         type: "init_ok",
         requestId: msg.requestId,
         tierId: msg.tierId,
-        provider: activeProvider,
+        provider: "wasm",
       };
       self.postMessage(reply);
       return;
@@ -149,6 +169,7 @@ self.onmessage = async (event: MessageEvent<Maia3WorkerRequest>) => {
         await session.release();
         session = null;
       }
+      revokeOrtBlobUrl();
       const reply: Maia3WorkerResponse = {
         type: "dispose_ok",
         requestId: msg.requestId,
@@ -161,40 +182,21 @@ self.onmessage = async (event: MessageEvent<Maia3WorkerRequest>) => {
       if (!ortModule || !session) {
         throw new Error("Maia-3 model session is not initialized.");
       }
-      const history =
-        msg.historyFens && msg.historyFens.length > 0 ? msg.historyFens : [msg.fen];
-      const tokenArray = buildMaia3InputTensor(history);
-      const clampedSelf = BigInt(Math.max(0, Math.min(5000, Math.round(msg.selfElo))));
-      const clampedOppo = BigInt(Math.max(0, Math.min(5000, Math.round(msg.oppoElo))));
-
-      const inputNames = session.inputNames;
-      const feeds: Record<string, import("onnxruntime-web").Tensor> = {
-        [inputNames[0] ?? "tokens"]: new ortModule.Tensor("float32", tokenArray, [
-          1,
-          MAIA3_SQUARES,
-          MAIA3_INPUT_CHANNELS,
-        ]),
-        [inputNames[1] ?? "self_elos"]: new ortModule.Tensor(
-          "int64",
-          BigInt64Array.from([clampedSelf]),
-          [1],
-        ),
-        [inputNames[2] ?? "oppo_elos"]: new ortModule.Tensor(
-          "int64",
-          BigInt64Array.from([clampedOppo]),
-          [1],
-        ),
+      if (!msg.historyFens || !msg.fen) throw new Error("Missing Maia-3 position history.");
+      const tokenArray = buildMaia3InputTensor(msg.historyFens, msg.fen);
+      const { mask, turn, legalCount } = buildLegalMoveMask(msg.fen);
+      if (!legalCount) throw new Error("No legal Maia-3 move.");
+      const feeds = {
+        tokens: new ortModule.Tensor("float32", tokenArray, [1, MAIA3_SQUARES, MAIA3_INPUT_CHANNELS]),
+        self_elos: new ortModule.Tensor("int64", BigInt64Array.of(maiaRating(msg.selfElo)), [1]),
+        oppo_elos: new ortModule.Tensor("int64", BigInt64Array.of(maiaRating(msg.oppoElo)), [1]),
       };
-
-      const outputs = await session.run(feeds);
-      const outputNames = session.outputNames;
-      const moveTensor = outputs[outputNames[0] ?? "logits_move"];
-      const valueTensor = outputs[outputNames[1] ?? "logits_value"];
-      const moveLogits = moveTensor.data as Float32Array;
-      const valueLogits = valueTensor.data as Float32Array;
-
-      const { mask, turn } = buildLegalMoveMask(msg.fen);
+      const { moveLogits, valueLogits } = readMaiaOutputs(await session.run(feeds));
       const topMoves = softmaxTopMoves(moveLogits, mask, turn, msg.multipv ?? 5);
+      const moveProbabilities =
+        msg.queryMoves && msg.queryMoves.length > 0
+          ? softmaxMoveProbabilities(moveLogits, mask, turn, msg.queryMoves)
+          : undefined;
       const chosenMove = sampleMoveFromLogits(
         moveLogits,
         mask,
@@ -211,7 +213,8 @@ self.onmessage = async (event: MessageEvent<Maia3WorkerRequest>) => {
           chosenMove,
           topMoves,
           wdlPermille,
-          provider: activeProvider,
+          provider: "wasm",
+          ...(moveProbabilities ? { moveProbabilities } : {}),
         },
       };
       self.postMessage(reply);

@@ -2,8 +2,6 @@
 import {
   ArrowLeftRight,
   Brain,
-  ChevronFirst,
-  ChevronLast,
   ChevronLeft,
   ChevronRight,
   CornerUpLeft,
@@ -12,6 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { type GameDetailResponse } from "../types/api";
+import { MoveNavigation } from "../components/MoveNavigation";
 
 import type { Evaluation } from "./useEvaluation";
 import type { Review } from "./useReview";
@@ -22,7 +21,10 @@ export function BoardControls({ review, evaluation, activeGame }: {
   evaluation: Evaluation;
   activeGame: GameDetailResponse | null;
 }) {
-  const { clampedPly, maxPly, goToPly, explorePosition, variationPlayback, isRecallLocked, setOrientation } = review;
+  const {
+    clampedPly, goToPly, boardPly, boardMaxPly, goToBoardPly,
+    explorePosition, variationPlayback, isRecallLocked, setOrientation,
+  } = review;
   const {
     showRedArrows, showBlueArrows, showGreenArrows, setShowRedArrows, setShowBlueArrows, setShowGreenArrows,
   } = evaluation;
@@ -116,46 +118,7 @@ export function BoardControls({ review, evaluation, activeGame }: {
 
         <div className="mx-1 h-4 w-px bg-[var(--border-subtle)]" />
 
-        <button
-          type="button"
-          onClick={() => goToPly(0)}
-          disabled={clampedPly === 0 && !explorePosition}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[var(--bg-elevated)] text-slate-700 transition hover:bg-[var(--bg-hover)] hover:text-slate-900 disabled:opacity-40 dark:text-slate-200 dark:hover:text-slate-100"
-          title="First position (Home)"
-          aria-label="First move"
-        >
-          <ChevronFirst className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => goToPly(clampedPly - 1)}
-          disabled={clampedPly === 0 && !explorePosition}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[var(--bg-elevated)] text-slate-700 transition hover:bg-[var(--bg-hover)] hover:text-slate-900 disabled:opacity-40 dark:text-slate-200 dark:hover:text-slate-100"
-          title="Previous move (Left Arrow)"
-          aria-label="Previous move"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => goToPly(clampedPly + 1)}
-          disabled={clampedPly >= maxPly}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[var(--bg-elevated)] text-slate-700 transition hover:bg-[var(--bg-hover)] hover:text-slate-900 disabled:opacity-40 dark:text-slate-200 dark:hover:text-slate-100"
-          title="Next move (Right Arrow)"
-          aria-label="Next move"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => goToPly(maxPly)}
-          disabled={clampedPly >= maxPly}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[var(--bg-elevated)] text-slate-700 transition hover:bg-[var(--bg-hover)] hover:text-slate-900 disabled:opacity-40 dark:text-slate-200 dark:hover:text-slate-100"
-          title="Last position (End)"
-          aria-label="Last move"
-        >
-          <ChevronLast className="h-4 w-4" />
-        </button>
+        <MoveNavigation ply={boardPly} maxPly={boardMaxPly} onSelectPly={goToBoardPly} shortcuts />
       </div>
     </div>
   );

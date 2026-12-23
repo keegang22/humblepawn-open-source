@@ -1,10 +1,18 @@
 /** Active Play AI match view combining the board, take-back pause card, browser Maia-3 preview, and move history. */
-import { useEffect, useRef } from "react";
-import { ArrowLeft, ArrowLeftRight, Loader2, Microscope, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DEFAULT_POSITION } from "chess.js";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, Bot, Cpu, Loader2, Microscope, Undo2 } from "lucide-react";
 import { ChessBoardView } from "../components/ChessBoardView";
 import { EngineDownloadBanner } from "../components/EngineDownloadBanner";
+import { MoveNavigation } from "../components/MoveNavigation";
 import { ANALYZE_ACTION_LABEL, PLAY_AI_NAV_LABEL } from "../config/brand";
+import {
+  evaluateHeavyTierWarning,
+  getMaia3TierLabel,
+  getStockfishTierLabel,
+} from "../engines/browserEngineController";
 import type { CoachRegistryEntry, Side } from "../types/api";
+import { buildVariationPositions } from "../utils/chessHelpers";
 import { MaiaPrediction } from "./MaiaPrediction";
 import { MatchOptions } from "./MatchOptions";
 import { TakeBack } from "./TakeBack";
@@ -25,7 +33,30 @@ export function LiveMatch(props: Props) {
   const {
     position, board, orientation, setOrientation, feedback, busy, action, error, userColor, pendingBlunder,
   } = game;
+  const [historyPly, setHistoryPly] = useState<number | null>(null);
+  const { positions } = useMemo(
+    () => buildVariationPositions(DEFAULT_POSITION, 0, position.moves_uci),
+    [position.moves_uci],
+  );
+  const maxPly = position.moves_uci.length;
+  const ply = historyPly === null ? maxPly : Math.min(historyPly, maxPly);
+  const historical = ply < maxPly ? positions[ply] : undefined;
+  const displayedBoard = historical ? {
+    fen: historical.fen,
+    lastMove: historical.lastMove,
+    turnColor: historical.turn,
+    check: historical.check,
+    legalDests: new Map(),
+    autoShapes: [],
+  } : board;
   const botElo = match.settings.bot_elo ?? coach.engine_config.default_elo;
+  const activeEngineTier =
+    game.engineChoice === "maia3" ? game.resolvedMaia3TierId : game.resolvedStockfishTierId;
+  const engineWarning = evaluateHeavyTierWarning(
+    activeEngineTier,
+    game.enginePrefs.allowHeavyDownloads,
+    game.engineQuota,
+  );
   const badge = sourceBadge(position.bot_move_source);
   const movePairs = formatMovePairs(position.moves_san);
   const historyRef = useRef<HTMLDivElement | null>(null);
@@ -41,7 +72,7 @@ export function LiveMatch(props: Props) {
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold">
         <span aria-label={color} role="img" className={`h-3.5 w-3.5 rounded-xs border border-slate-500 ${color === "white" ? "bg-slate-100" : "bg-slate-900"}`} />
         <span>{mine ? "You" : `${coach.name} · ${botElo}`}</span>
-        {!mine && badge && (
+        {!mine && !historical && badge && (
           <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${badge.classes}`}>
             <badge.Icon className="h-3 w-3" />{badge.label}
           </span>
@@ -64,16 +95,23 @@ export function LiveMatch(props: Props) {
           </div>
           <EngineDownloadBanner />
           {player(orientation === "white" ? "black" : "white")}
-          <ChessBoardView {...board} orientation={orientation} onUserMove={game.play} fitContainer />
+          <ChessBoardView {...displayedBoard} orientation={orientation} onUserMove={historical ? undefined : game.play} fitContainer />
           <div className="flex flex-wrap items-center justify-between gap-2">
             {player(orientation)}
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="tabular-nums text-[11px] text-[var(--text-secondary)]">Ply {ply} / {maxPly}</span>
               <button type="button" className={control} aria-label="Flip board"
                 onClick={() => setOrientation(orientation === "white" ? "black" : "white")}>
                 <ArrowLeftRight className="h-3.5 w-3.5" /> Flip
               </button>
+              <MoveNavigation
+                ply={ply}
+                maxPly={maxPly}
+                onSelectPly={(next) => setHistoryPly(next === maxPly ? null : next)}
+                disabled={busy || !!pendingBlunder || positions.length !== maxPly + 1}
+              />
               {!pendingBlunder && (
-                <button type="button" className={control} onClick={game.undo} disabled={!game.canUndo}>
+                <button type="button" className={control} onClick={game.undo} disabled={!!historical || !game.canUndo}>
                   <Undo2 className="h-3.5 w-3.5" /> Undo turn
                 </button>
               )}
@@ -83,7 +121,8 @@ export function LiveMatch(props: Props) {
           <div role="status" className="flex items-center gap-1.5 text-sm text-[var(--text-secondary)]">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {action === "move" ? "Thinking…" : action === "undo" ? "Restoring…" : action === "import" ? "Opening analysis…"
-              : pendingBlunder ? "Paused for a take-back" : position.game_over ? "Game over" : (feedback + " Your turn.").trim()}
+              : historical ? "Viewing move history" : pendingBlunder ? "Paused for a take-back"
+              : position.game_over ? "Game over" : (feedback + " Your turn.").trim()}
           </div>
           {position.game_over && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-400 bg-emerald-100 p-3 text-sm text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200">
@@ -101,8 +140,60 @@ export function LiveMatch(props: Props) {
         <h2 className="font-semibold">{coach.name} · {botElo} Elo</h2>
         {!position.game_over && (
           <>
+            <div className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs">
+              <span className="block font-semibold text-slate-900 dark:text-slate-100">
+                Reply engine (on-device)
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={game.engineChoice === "maia3"}
+                  disabled={game.blocked || !!pendingBlunder}
+                  onClick={() => game.setEngineChoice("maia3")}
+                  className={`inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border px-2 font-semibold transition disabled:opacity-50 ${
+                    game.engineChoice === "maia3"
+                      ? "border-sky-500 bg-sky-100 text-sky-900 dark:border-sky-400 dark:bg-sky-500/20 dark:text-sky-200"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-panel)] hover:bg-[var(--bg-hover)]"
+                  }`}
+                >
+                  <Bot className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{getMaia3TierLabel(game.resolvedMaia3TierId)}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={game.engineChoice === "stockfish_local"}
+                  disabled={game.blocked || !!pendingBlunder}
+                  onClick={() => game.setEngineChoice("stockfish_local")}
+                  className={`inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border px-2 font-semibold transition disabled:opacity-50 ${
+                    game.engineChoice === "stockfish_local"
+                      ? "border-emerald-500 bg-emerald-100 text-emerald-900 dark:border-emerald-400 dark:bg-emerald-500/20 dark:text-emerald-200"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-panel)] hover:bg-[var(--bg-hover)]"
+                  }`}
+                >
+                  <Cpu className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{getStockfishTierLabel(game.resolvedStockfishTierId)}</span>
+                </button>
+              </div>
+              {engineWarning && (
+                <div className="space-y-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
+                  <div className="flex items-start gap-1.5">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{engineWarning.message}</span>
+                  </div>
+                  {engineWarning.requiresOptIn && (
+                    <button
+                      type="button"
+                      onClick={() => game.updateEnginePrefs({ allowHeavyDownloads: true })}
+                      className="inline-flex min-h-7 items-center rounded-md bg-blue-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+                    >
+                      Allow &gt;25 MB Downloads
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             <MatchOptions {...game} disabled={game.blocked || !!pendingBlunder} />
-            <MaiaPrediction {...{ visible, game, coach, botElo, defaultElo }} />
+            {!historical && <MaiaPrediction {...{ visible, game, coach, botElo, defaultElo }} />}
           </>
         )}
     <section className="flex min-h-[120px] max-h-72 flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">

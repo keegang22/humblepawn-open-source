@@ -37,12 +37,16 @@ export function useEnginePreferences(): {
   updatePrefs: (patch: Partial<EnginePreferences>) => void;
 } {
   const [prefs, setPrefs] = useState<EnginePreferences>(() => loadEnginePreferences());
+  const currentPrefs = useRef(prefs);
   const [quota, setQuota] = useState<StorageQuotaInfo | null>(null);
   const crossOriginIsolated =
     typeof window !== "undefined" && window.crossOriginIsolated === true;
 
   useEffect(() => {
-    const unsub = subscribeEnginePreferences(setPrefs);
+    const unsub = subscribeEnginePreferences((next) => {
+      currentPrefs.current = next;
+      setPrefs(next);
+    });
     let cancelled = false;
     void estimateStorageQuota().then((info) => {
       if (!cancelled) setQuota(info);
@@ -54,11 +58,7 @@ export function useEnginePreferences(): {
   }, []);
 
   const updatePrefs = useCallback((patch: Partial<EnginePreferences>) => {
-    setPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      saveEnginePreferences(next);
-      return next;
-    });
+    saveEnginePreferences({ ...currentPrefs.current, ...patch });
   }, []);
 
   return {

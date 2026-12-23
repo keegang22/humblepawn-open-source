@@ -1,12 +1,12 @@
 # HumblePawn corresponding source
 
-This repository contains the corresponding source for the browser client served as `index-O00u23X2.js` (SHA-256 `a1486ee036a94f896ebc739bef3027f4af880928c13068949c334f00250b7be3`) from HumblePawn private application commit `ac8dc0b447a0107f2ea5eefca9e8254278f65a35`, plus the independently published engine source and build tools. It contains no server implementation, account data, or model binaries. The social share image is served by the website and intentionally omitted here.
+This repository contains the browser client source for HumblePawn V0.25 and the Maia-3 conversion tools. The [previous published source](https://github.com/keegang22/humblepawn-open-source/tree/0b5d808) preserves the earlier browser release. The social share image is served by the website. This checkout excludes the backend, account data and model binaries.
 
 ## Browser release
 
-The combined browser client in `frontend/` is distributed under [GPL version 3](GPL-3.0.txt), with the Maia worker and model release under [AGPL version 3](AGPL-3.0.txt). Copyright 2026 HumblePawn contributors. Provided without warranty. Third-party components retain their own notices and licenses. This grant covers this published client, not the service or trademarks. The Node 22 build must produce the same browser bundle hash shown above; `npm run build` performs the TypeScript build and asset checks.
+The combined browser client in `frontend/` is distributed under [GPL version 3](GPL-3.0.txt), with the Maia worker and model release under [AGPL version 3](AGPL-3.0.txt). Copyright 2026 HumblePawn contributors. Provided without warranty. Third-party components retain their own notices and licenses. This grant covers this published client, not the service or trademarks.
 
-Use Node 22, enter `frontend`, run `npm ci` and then `npm run build`. The client expects the HumblePawn HTTP API at the same origin. The lockfile pins [Chessground 9.2.1](https://www.npmjs.com/package/chessground/v/9.2.1), including its TypeScript source. See [dependency notices](NOTICES.md) and the [ONNX Runtime license](ONNX-Runtime-LICENSE.txt).
+From `frontend/`, run `npm ci` and `npm run build`. The build was verified with Node 26.15.1 and npm 11.21.3. Run `npm run test:engines` for the browser engine unit tests. The client expects the HumblePawn HTTP API at the same origin. Dependency terms are in [NOTICES.md](NOTICES.md), the [Tailwind CSS license](frontend/public/TAILWINDCSS-LICENSE.txt) and the [ONNX Runtime license](ONNX-Runtime-LICENSE.txt). The [earlier Chessground browser release](https://github.com/keegang22/humblepawn-open-source/tree/341130002b8a5a1089f774616dc22c87bc61a1f1) remains available.
 
 ## Engine releases
 

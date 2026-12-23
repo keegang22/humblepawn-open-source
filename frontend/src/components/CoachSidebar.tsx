@@ -32,6 +32,8 @@ import {
   type ActiveRecallAttempt,
   type VariationPlaybackState,
 } from "../utils/chessHelpers";
+import { getMaia3TierLabel } from "../engines/browserEngineController";
+import type { Maia3TierId } from "../engines/manifest";
 
 export function VerificationBadge({
   explanation,
@@ -205,6 +207,7 @@ interface CoachSidebarProps {
   game: GameDetailResponse | null;
   currentPly: number;
   activeMoment: CriticalMomentRecord | null;
+  onDeviceMaiaSource?: { tierId: Maia3TierId; provider: "webgpu" | "wasm" } | null;
   activeRecallMode: boolean;
   isRecallLocked: boolean;
   recallNote: string;
@@ -241,6 +244,7 @@ export function CoachSidebar({
   game,
   currentPly,
   activeMoment,
+  onDeviceMaiaSource = null,
   activeRecallMode,
   isRecallLocked,
   recallNote,
@@ -544,6 +548,12 @@ export function CoachSidebar({
         {/* Maia-3 Human Behavioral Calibration Pills */}
         {(trapTier !== null || showHumanBestMove) && (
           <div className="flex flex-col gap-1.5">
+            {onDeviceMaiaSource && (
+              <div className="text-[10px] font-medium text-slate-600 dark:text-slate-400">
+                Computed on this device · {getMaia3TierLabel(onDeviceMaiaSource.tierId)} (
+                {onDeviceMaiaSource.provider.toUpperCase()})
+              </div>
+            )}
             {trapTier !== null && trapPct !== null && (
               <div
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${trapTier.className}`}
@@ -631,6 +641,20 @@ export function CoachSidebar({
                   : undefined
               }
             />
+            {onDeviceMaiaSource && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={isExplaining}
+                  onClick={() => onExplainMove(activeMoment.ply, true)}
+                  className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-0.5 text-[10px] font-semibold text-sky-800 transition hover:bg-[var(--bg-hover)] disabled:opacity-50 dark:text-sky-300"
+                  title="Regenerates this explanation (uses AI tokens) using your on-device Maia-3 probabilities"
+                >
+                  <RefreshCw className={`h-2.5 w-2.5 ${isExplaining ? "animate-spin" : ""}`} />
+                  Re-explain with Maia-3
+                </button>
+              </div>
+            )}
 
             {explainError && (
               <p className="rounded-md border border-rose-400 bg-rose-100 px-2 py-1 text-[11px] text-rose-900 dark:border-rose-500/35 dark:bg-rose-500/10 dark:text-rose-300">
