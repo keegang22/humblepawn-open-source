@@ -2,11 +2,12 @@ import { useState } from "react";
 import type { AccuracyPoint } from "../types/api";
 import { formatShortDate } from "../utils/chessHelpers";
 
-const left = 38;
-const width = 660;
+const left = 58;
+const width = 640;
 const top = 14;
 const height = 170;
 const y = (percent: number) => top + height * (1 - Math.min(100, Math.max(0, percent)) / 100);
+const card = "min-w-0 self-start rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 lg:col-span-7";
 
 export function AccuracyChart({ points, openGame }: {
   points: AccuracyPoint[];
@@ -17,7 +18,12 @@ export function AccuracyChart({ points, openGame }: {
   const index = found >= 0 ? found : points.length - 1;
   const current = points[index];
   if (!current) {
-    return <p className="text-sm text-[var(--text-secondary)]">Accuracy needs a saved game with your side recorded.</p>;
+    return (
+      <section className={card}>
+        <h2 className="text-base font-semibold">Your accuracy over time</h2>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">Accuracy needs a saved game with your side recorded.</p>
+      </section>
+    );
   }
 
   const x = (i: number) => left + width * (points.length > 1 ? i / (points.length - 1) : 0.5);
@@ -27,7 +33,7 @@ export function AccuracyChart({ points, openGame }: {
   });
   const band = [...line(1), ...line(-1).reverse()].join(" ");
   return (
-    <section className="min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4">
+    <section className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Your accuracy over time</h2>
         <span className="text-xs text-[var(--text-secondary)]">Oldest to newest · {points.length} scored</span>
@@ -48,7 +54,7 @@ export function AccuracyChart({ points, openGame }: {
         {[0, 25, 50, 75, 100].map(tick => (
           <g key={tick}>
             <line x1={left} x2={left + width} y1={y(tick)} y2={y(tick)} stroke="var(--border-subtle)" />
-            <text x={left - 7} y={y(tick) + 4} textAnchor="end" fontSize={13} fill="var(--text-secondary)">{tick}</text>
+            <text x={left - 7} y={y(tick) + 5} textAnchor="end" className="text-[26px] lg:text-[16px]" fill="var(--text-secondary)">{tick}</text>
           </g>
         ))}
         {current.variance !== null && <polygon fill="currentColor" opacity={0.14} points={band} />}
@@ -62,7 +68,7 @@ export function AccuracyChart({ points, openGame }: {
         <input type="range" name="inspectGame" aria-label="Inspect game accuracy" min={1} max={points.length} value={index + 1}
           aria-valuetext={`Game ${index + 1}, ${current.raw_accuracy.toFixed(1)} percent`}
           onChange={event => pick(points[Number(event.target.value) - 1].game_id)}
-          className="mb-3 block w-full accent-sky-700 dark:accent-sky-400" />
+          className="mb-2 block h-8 w-full accent-sky-700 dark:accent-sky-400" />
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-[var(--bg-elevated)] px-3 py-2 text-sm tabular-nums">
         <button className="font-semibold underline" type="button" onClick={() => openGame(current.game_id)}>

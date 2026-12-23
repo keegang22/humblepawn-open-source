@@ -23,7 +23,7 @@ const STORAGE_SAFETY_HEADROOM_BYTES = 16 * 1024 * 1024;
 const SHA256_HEADER = "X-HumblePawn-Sha256";
 const TIER_HEADER = "X-HumblePawn-Tier";
 
-export type EngineDownloadPhase = "downloading" | "verifying" | "cached" | "error";
+type EngineDownloadPhase = "downloading" | "verifying" | "cached" | "error";
 
 export interface EngineDownloadProgress {
   tierId: EngineTierId;
@@ -43,7 +43,7 @@ export interface StorageQuotaInfo {
   freeBytes: number | null;
 }
 
-export interface TierCacheStatus {
+interface TierCacheStatus {
   tierId: EngineTierId;
   label: string;
   cached: boolean;
@@ -141,7 +141,7 @@ export function publishEngineDownloadError(
   });
 }
 
-export function getActiveEngineDownloads(): EngineDownloadProgress[] {
+function getActiveEngineDownloads(): EngineDownloadProgress[] {
   return Array.from(activeDownloads.values());
 }
 

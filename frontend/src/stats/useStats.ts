@@ -1,6 +1,7 @@
 /** Manages Stats filter state, abort-safe leaks fetches, remote archive cost previews, and streamed batch-import jobs. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
+  ArchiveJob, ArchiveStatus, ArchiveCounts, ArchiveSelection,
   UsageCostBreakdown,
   UserSettingsResponse,
   WalletKeysResponse,
@@ -14,7 +15,8 @@ import type {
   TimeControlCategory,
 } from "../types/api";
 import type { ByokWalletState } from "../utils/byokWallet";
-import { estimateStatsCost, fetchLeaksAnalytics, streamBatchImport } from "../api/client";
+import { importCount, matchedSelection } from "./importSelection";
+import { pauseArchiveJob, currentArchiveJob, cancelArchiveJob, streamArchive, estimateStatsCost, fetchLeaksAnalytics, streamBatchImport } from "../api/client";
 import { getActiveProviderSpend } from "../utils/byokWallet";
 import { presetToRangeSpec, TIME_CONTROL_OPTIONS, type RangePresetKey } from "./filters";
 
@@ -42,7 +44,7 @@ export function useStats(props: StatsProps) {
   const [customEnd, setCustomEnd] = useState(10);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [analysisMode, setAnalysisMode] = useState<AnalysisMode>("local");
+  const [preferredMode, setAnalysisMode] = useState<AnalysisMode>("local");
   const [chesscomDraft, setChesscomUser] = useState<string>();
   const [lichessDraft, setLichessUser] = useState<string>();
   const chesscomUser = chesscomDraft ?? settings?.chesscom_username ?? "";
@@ -82,14 +84,33 @@ export function useStats(props: StatsProps) {
   const provider = wallet.activeProvider;
   const model = provider === "openai" ? wallet.openaiModel : wallet.geminiModel;
   const spend = getActiveProviderSpend(wallet, serverWalletKeys);
-  const selection = useMemo(() => ({
-    ...filters,
-    chesscom_username: platformScope === "lichess" ? null : chesscomUser.trim() || null,
-    lichess_username: platformScope === "chesscom" ? null : lichessUser.trim() || null,
-    analysis_mode: analysisMode,
-    provider: analysisMode === "ai" ? provider : null,
+  const [scope, setScope] = useState<PlatformScope>("combined");
+  const [preset, setPreset] = useState("25");
+  const [custom, setCustom] = useState("");
+  const count = importCount(preset, custom);
+  const bulk = count === null || count > 200;
+  const analysisMode = bulk ? "local" : preferredMode;
+  const selection = useMemo<ArchiveSelection>(() => ({
+    count, time_controls: timeControls, from_date: fromDate || null, to_date: toDate || null,
+    chesscom_username: scope === "lichess" ? null : chesscomUser.trim() || null,
+    lichess_username: scope === "chesscom" ? null : lichessUser.trim() || null,
+  }), [scope, count, timeControls, fromDate, toDate, chesscomUser, lichessUser]);
+  const [ready, setReady] = useState<ArchiveSelection | null>(null);
+  const [statuses, setStatuses] = useState<ArchiveStatus[]>([]);
+  const [job, setJob] = useState<ArchiveJob | null>(null);
+  const [counts, setCounts] = useState<ArchiveCounts | null>(null);
+  const updateStatus = (item: ArchiveStatus) =>
+    setStatuses(old => [...old.filter(entry => entry.source !== item.source), item]);
+  const requestFor = (target: ArchiveSelection, limit: number) => ({
+    platform_scope: (target.chesscom_username && target.lichess_username ? "combined"
+      : target.lichess_username ? "lichess" : "chesscom") as PlatformScope,
+    chesscom_username: target.chesscom_username, lichess_username: target.lichess_username,
+    time_controls: target.time_controls,
+    range_spec: { mode: "last_n" as const, anchor: "most_recent" as const, start: 1, end: limit,
+      from_date: target.from_date, to_date: target.to_date },
+    analysis_mode: analysisMode, provider: analysisMode === "ai" ? provider : null,
     model_id: analysisMode === "ai" ? model : null,
-  }), [filters, chesscomUser, lichessUser, platformScope, analysisMode, provider, model]);
+  });
   const hasUsername = Boolean(selection.chesscom_username || selection.lichess_username);
   const [estimate, setEstimate] = useState<StatsEstimateResponse | null>(null);
   const [estimating, setEstimating] = useState(false);
@@ -101,16 +122,34 @@ export function useStats(props: StatsProps) {
   const batch = useRef<AbortController | null>(null);
   useEffect(() => {
     // Drop stale archive counts whenever filters, usernames, or AI model change.
+    setStatuses([]);
+    setCounts(null);
+    setReady(null);
     setEstimate(null);
     setEstimating(false);
     setResult(null);
     setBatchError(null);
     return () => preview.current?.abort();
-  }, [selection]);
+  }, [selection, analysisMode, provider, model]);
+  useEffect(() => {
+    if (!visible || batchRunning) return;
+    const controller = new AbortController();
+    const load = () => currentArchiveJob(controller.signal).then(value => {
+      if (!controller.signal.aborted) setJob(value);
+    }).catch(() => {
+      if (!controller.signal.aborted) setBatchError("Unable to check saved imports.");
+    });
+    void load();
+    const timer = job?.running ? window.setInterval(load, 2500) : undefined;
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [visible, batchRunning, job?.running]);
   useEffect(() => () => batch.current?.abort(), []);
 
   async function previewArchive() {
-    if (invalid || !hasUsername || batchRunning) return;
+    if (job || invalid || !hasUsername || batchRunning || count === 0) return;
+    setStatuses([]);
+    setCounts(null);
+    setReady(null);
     preview.current?.abort();
     const controller = new AbortController();
     preview.current = controller;
@@ -119,7 +158,17 @@ export function useStats(props: StatsProps) {
     setResult(null);
     setEstimate(null);
     try {
-      const summary = await estimateStatsCost({ ...selection, refresh_remote: true }, controller.signal);
+      const results: ArchiveStatus[] = [];
+      await streamArchive(selection, controller.signal, status => {
+        updateStatus(status);
+        if (status.count !== undefined) results.push(status);
+      });
+      const { selected, matches } = matchedSelection(selection, results);
+      if (!matches || controller.signal.aborted) return;
+      setReady(selected);
+      if (bulk) return;
+      const summary = await estimateStatsCost({ ...requestFor(selected, matches),
+        refresh_remote: false, known_game_count: matches }, controller.signal);
       if (!controller.signal.aborted) setEstimate(summary);
     } catch (problem) {
       if (!controller.signal.aborted) {
@@ -131,10 +180,46 @@ export function useStats(props: StatsProps) {
   }
 
   const atCap = spend.capUsd !== null && spend.spentUsd >= spend.capUsd;
-  const canStart = !invalid && !estimating && !batchRunning && hasUsername && !!estimate?.matching_games
+  const canStart = !invalid && !estimating && !batchRunning && !job && !!ready && (bulk || !!estimate?.matching_games)
     && (analysisMode === "local" || (spend.connected && !atCap));
-  async function runBatch() {
-    if (!canStart || !estimate || batch.current) return;
+  function cancelPreview() {
+    preview.current?.abort();
+    setStatuses([]);
+    setEstimating(false);
+    setReady(null);
+  }
+
+  async function pause() {
+    if (!job) return;
+    try {
+      await pauseArchiveJob(job.id);
+      batch.current?.abort();
+    } catch {
+      setBatchError("Could not pause this import. Please retry.");
+    }
+  }
+
+  async function cancelJob() {
+    if (!job) return;
+    batch.current?.abort();
+    try {
+      await cancelArchiveJob(job.id);
+      setJob(null);
+      setCounts(null);
+      setStatuses([]);
+      setBatchError(null);
+    } catch {
+      setBatchError("Could not cancel the saved import. Please retry.");
+    }
+  }
+
+  async function runBatch(resume?: ArchiveJob) {
+    const target = resume?.selection ?? ready;
+    if (!target || (!resume && !canStart) || batch.current) return;
+    const local = !!resume || analysisMode === "local";
+    if (!local && (!estimate || !window.confirm("Authorize paid coaching for up to " +
+      estimate.matching_games + " games? Estimated cost $" + estimate.min_cost_usd.toFixed(4) +
+      "–$" + estimate.max_cost_usd.toFixed(4) + ". Actual charges may vary."))) return;
     const controller = new AbortController();
     batch.current = controller;
     setBatchRunning(true);
@@ -142,7 +227,19 @@ export function useStats(props: StatsProps) {
     setResult(null);
     setProgress(null);
     try {
-      const done = await streamBatchImport({ ...selection, limit: estimate.matching_games }, {
+      if (local) {
+        setStatuses([]);
+        await streamArchive(target, controller.signal, updateStatus, {
+          id: resume?.id, counts: setCounts,
+          started: id => setJob({ id, selection: target, running: true,
+            fetched: 0, skipped: 0, failed: 0, analyzed: 0 }),
+        });
+        setJob(null);
+        setStatuses([]);
+        return;
+      }
+      if (!estimate) return;
+      const done = await streamBatchImport({ ...requestFor(target, estimate.matching_games), limit: estimate.matching_games }, {
         signal: controller.signal,
         byokHeaders: analysisMode === "ai" ? props.byokHeaders : undefined,
         onProgress: setProgress,
@@ -156,12 +253,11 @@ export function useStats(props: StatsProps) {
       }
     } finally {
       batch.current = null;
-      if (!controller.signal.aborted) {
-        setBatchRunning(false);
-        setEstimate(null);
-        refresh();
-        props.onBatchComplete();
-      }
+      setReady(null);
+      setBatchRunning(false);
+      setEstimate(null);
+      refresh();
+      props.onBatchComplete();
     }
   }
 
@@ -177,7 +273,9 @@ export function useStats(props: StatsProps) {
     fromDate, setFromDate, toDate, setToDate, analysisMode, setAnalysisMode, chesscomUser,
     setChesscomUser, lichessUser, setLichessUser, analytics, loading, error, invalid, refresh,
     provider, model, spend, atCap, hasUsername, estimate, estimating, batchRunning, progress,
-    result, batchError, previewArchive, canStart, runBatch,
+    result, batchError, previewArchive, canStart, runBatch, scope, setScope, preset, setPreset,
+    count, custom, setCustom, bulk, statuses, ready, job, counts, cancelJob, cancelPreview,
+    pause,
   };
 }
 

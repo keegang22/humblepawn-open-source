@@ -61,10 +61,10 @@ export function BoardControls({ review, evaluation, activeGame }: {
           type="button"
           aria-pressed={showRedArrows}
           onClick={() => setShowRedArrows((v) => !v)}
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium transition ${
+          className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 font-semibold transition ${
             showRedArrows
-              ? "border-rose-400 bg-rose-100 text-rose-900 dark:border-rose-500/45 dark:bg-rose-500/15 dark:text-rose-300"
-              : "border-[var(--border-subtle)] text-slate-600 opacity-70 dark:text-slate-400"
+              ? "border-threat-ink bg-threat text-threat-ink"
+              : "border-line-strong text-ink-secondary hover:bg-elevated"
           }`}
           title="Toggle Red Threat arrows"
         >
@@ -75,10 +75,10 @@ export function BoardControls({ review, evaluation, activeGame }: {
           type="button"
           aria-pressed={showBlueArrows}
           onClick={() => setShowBlueArrows((v) => !v)}
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium transition ${
+          className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 font-semibold transition ${
             showBlueArrows
-              ? "border-sky-400 bg-sky-100 text-sky-900 dark:border-blue-500/45 dark:bg-blue-500/15 dark:text-blue-300"
-              : "border-[var(--border-subtle)] text-slate-600 opacity-70 dark:text-slate-400"
+              ? "border-plan-ink bg-plan text-plan-ink"
+              : "border-line-strong text-ink-secondary hover:bg-elevated"
           }`}
           title="Toggle Blue Plan arrows"
         >
@@ -89,10 +89,10 @@ export function BoardControls({ review, evaluation, activeGame }: {
           type="button"
           aria-pressed={showGreenArrows}
           onClick={() => setShowGreenArrows((v) => !v)}
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium transition ${
+          className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-2.5 font-semibold transition ${
             showGreenArrows
-              ? "border-emerald-400 bg-emerald-100 text-emerald-900 dark:border-emerald-500/45 dark:bg-emerald-500/15 dark:text-emerald-300"
-              : "border-[var(--border-subtle)] text-slate-600 opacity-70 dark:text-slate-400"
+              ? "border-best-ink bg-best text-best-ink"
+              : "border-line-strong text-ink-secondary hover:bg-elevated"
           }`}
           title="Toggle Green Best-Move arrows"
         >

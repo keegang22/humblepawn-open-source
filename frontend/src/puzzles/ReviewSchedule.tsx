@@ -16,13 +16,14 @@ export function ReviewSchedule({ drill, result }: {
   const state = result ?? drill;
   const memory = state.memory;
   return (
-    <section className="mt-4 w-full space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--text-secondary)]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-[var(--text-primary)]">
-          {result ? "Next review" : "Due"} · <ReviewTime time={state.next_due_at} />
-        </h3>
+    <section className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs text-[var(--text-secondary)]">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 className="text-sm font-semibold text-[var(--text-primary)]">FSRS Schedule</h3>
         <span className="capitalize">FSRS · {memory?.state ?? "new"}</span>
       </div>
+      <p className="font-semibold text-[var(--text-primary)]">
+        {result ? "Next review" : "Due"} · <ReviewTime time={state.next_due_at} />
+      </p>
       {memory ? (
         <dl className="flex flex-wrap justify-between gap-2 tabular-nums">
           <div title="Estimated days to 90% recall"><dt>Stability</dt><dd className="font-semibold">{memory.stability_days.toFixed(2)} days</dd></div>
@@ -30,7 +31,12 @@ export function ReviewSchedule({ drill, result }: {
           <div title="Estimated chance of recall at the latest update"><dt>Recall estimate</dt><dd className="font-semibold">{(100 * memory.retrievability).toFixed(1)}%</dd></div>
         </dl>
       ) : <p>Your first attempt sets the next review date.</p>}
-      <p>{state.times_passed} correct · {state.times_failed} missed</p>
+      <p className="tabular-nums">{state.times_passed} correct · {state.times_failed} missed</p>
+      {!result && (
+        <p className="border-t border-[var(--border-subtle)] pt-2 leading-relaxed">
+          Solve without a reveal for <strong>Good</strong>. After <strong>Show Solution</strong>, your attempt counts as <strong>Again</strong>.
+        </p>
+      )}
     </section>
   );
 }

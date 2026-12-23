@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState } from "react";
+import { PrimaryNavigation, WorkspaceFooter } from "./components/GamesDrawer";
 import { Navbar } from "./components/Navbar";
-import { GUIDE_PATH, HOME_DESCRIPTION, HOME_HEADING, PGN_PATH, PUZZLES_PATH } from "./config/brand";
+import { APP_NAME, GUIDE_PATH, HOME_DESCRIPTION, HOME_HEADING, PGN_PATH, PUZZLES_PATH } from "./config/brand";
 import type { AuthUser } from "./types/api";
 import { AnalysisWorkspace } from "./analysis/AnalysisWorkspace";
 import { Navigation } from "./workspace/Navigation";
@@ -46,7 +47,7 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
   const game = useGameAnalysis(library, controls, account);
   const { handleLogout, notice } = identity;
   const { activeTab, setActiveTab, isFullscreen, showSettings, handleOpenAuth, setSupportOpen,
-    showWebkitBanner, setShowWebkitBanner, statusToast, setStatusToast } = controls;
+    showWebkitBanner, setShowWebkitBanner, statusToast, setStatusToast, setLegalTab, setLegalOpen } = controls;
   const { wallet, serverWalletKeys, pricingCatalog, updateWallet, handleSaveServerKey, handleDeleteServerKey,
     settings, byokHeaders, refreshSettings, recordUsageSpend } = account;
   const { refreshLocalGames } = library;
@@ -74,29 +75,33 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
   }, [setStatusToast]);
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)]">
+    <div className={`flex h-dvh w-full flex-col bg-canvas text-ink ${isFullscreen ? "overflow-hidden" : "min-h-[32rem]"}`}>
       {!isFullscreen && (
-        <Navbar
-          authUser={authUser}
-          onOpenAuth={handleOpenAuth}
-          onSelectStats={() => setActiveTab("stats")}
-          onOpenSettings={() => showSettings()}
-          onOpenSupport={() => setSupportOpen(true)}
-          onLogout={() => void handleLogout()}
-          wallet={wallet}
-          serverWalletKeys={serverWalletKeys}
-          onUpdateWallet={updateWallet}
-          onSaveServerKey={handleSaveServerKey}
-          onDeleteServerKey={handleDeleteServerKey}
-          pricingCatalog={pricingCatalog}
-        />
+        <header className="sticky top-0 z-30 grid h-12 shrink-0 grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-line bg-surface px-2 sm:px-4 lg:h-14 lg:grid-cols-[1fr_auto_1fr] lg:gap-3">
+          <span className="whitespace-nowrap text-sm font-bold sm:text-base">{APP_NAME}</span>
+          <PrimaryNavigation activeAppTab={activeTab} onSelectAppTab={setActiveTab} />
+          <Navbar
+            authUser={authUser}
+            onOpenAuth={handleOpenAuth}
+            onSelectStats={() => setActiveTab("stats")}
+            onOpenSettings={() => showSettings()}
+            onOpenSupport={() => setSupportOpen(true)}
+            onLogout={() => void handleLogout()}
+            wallet={wallet}
+            serverWalletKeys={serverWalletKeys}
+            onUpdateWallet={updateWallet}
+            onSaveServerKey={handleSaveServerKey}
+            onDeleteServerKey={handleDeleteServerKey}
+            pricingCatalog={pricingCatalog}
+          />
+        </header>
       )}
 
       {!isFullscreen && showWebkitBanner && (
         <div
           role="region"
           aria-label="Safari storage notice"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/50 bg-amber-50 px-4 py-1.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-400/50 bg-amber-50 px-4 py-1.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200"
         >
           <span>
             Safari may clear browser storage after 7 days without site visits.{" "}
@@ -132,15 +137,17 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
       )}
 
       {(identity.error || account.accountError) && (
-        <div role="alert" className="bg-amber-100 px-4 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-200">
+        <div role="alert" className="shrink-0 bg-amber-100 px-4 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-200">
           {identity.error ?? account.accountError}{" "}
           <button type="button" className="underline" onClick={() => identity.error ? identity.retry() : void refreshSettings()}>Retry</button>
         </div>
       )}
-      <main className="flex min-h-0 flex-1 overflow-hidden">
-        {!isFullscreen && <Navigation controls={controls} account={account} library={library} game={game} />}
-        <div className={activeTab === "analysis" ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
-          <AnalysisWorkspace key={game.activeGame?.game_id ?? "empty"} controls={controls} account={account} game={game} />
+      <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div className={activeTab === "analysis" ? "flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row" : "hidden"}>
+          <Navigation controls={controls} account={account} library={library} game={game} />
+          <div className="flex min-h-0 min-w-0 flex-1">
+            <AnalysisWorkspace key={game.activeGame?.game_id ?? "empty"} controls={controls} account={account} game={game} />
+          </div>
         </div>
         <Suspense fallback={<Opening />}>
           {(viewedStats || activeTab === "stats") && (
@@ -163,15 +170,17 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
           />
           )}
           {activeTab === "puzzles" && (
-          <DrillQueue
-            key={authUser?.user_id ?? "guest"}
-            onExplainComplete={() => {
-              void refreshSettings();
-            }}
-            onBackToAnalysis={() => setActiveTab("analysis")}
-            byokHeaders={byokHeaders}
-            onSpendUsage={recordUsageSpend}
-          />
+            <Fragment key="puzzles">
+              <DrillQueue
+                key={authUser?.user_id ?? "guest"}
+                onExplainComplete={() => {
+                  void refreshSettings();
+                }}
+                onBackToAnalysis={() => setActiveTab("analysis")}
+                byokHeaders={byokHeaders}
+                onSpendUsage={recordUsageSpend}
+              />
+            </Fragment>
           )}
           {(played || activeTab === "play_ai") && (
             <div className={activeTab === "play_ai" ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
@@ -186,6 +195,12 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
           )}
         </Suspense>
       </main>
+      {!isFullscreen && (
+        <WorkspaceFooter onOpenLegalModal={(tab) => {
+          setLegalTab(tab);
+          setLegalOpen(true);
+        }} />
+      )}
       <WorkspaceDialogs identity={identity} account={account} controls={controls} game={game} />
     </div>
   );

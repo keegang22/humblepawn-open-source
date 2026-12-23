@@ -2,8 +2,8 @@
 
 import { Chess, type Square } from "chess.js";
 
-export const MAIA3_HISTORY_LENGTH = 8;
-export const MAIA3_CHANNELS_PER_BOARD = 12;
+const MAIA3_HISTORY_LENGTH = 8;
+const MAIA3_CHANNELS_PER_BOARD = 12;
 export const MAIA3_INPUT_CHANNELS = MAIA3_HISTORY_LENGTH * MAIA3_CHANNELS_PER_BOARD + 1; // 97
 export const MAIA3_SQUARES = 64;
 export const MAIA3_MOVE_COUNT = 4352; // 4096 + 256 promotions
@@ -75,7 +75,7 @@ function squareName(sq: number): string {
   return `${FILES[file]}${rank + 1}`;
 }
 
-export function mirrorSquare(square: string): string {
+function mirrorSquare(square: string): string {
   const file = square[0];
   const rank = String(9 - Number.parseInt(square[1], 10));
   return `${file}${rank}`;
@@ -111,7 +111,7 @@ export function buildAllMaia3Moves(): string[] {
   return moves;
 }
 
-export function getMaia3MoveToIndex(): Map<string, number> {
+function getMaia3MoveToIndex(): Map<string, number> {
   if (cachedMoveToIndex) return cachedMoveToIndex;
   const map = new Map<string, number>();
   const all = buildAllMaia3Moves();

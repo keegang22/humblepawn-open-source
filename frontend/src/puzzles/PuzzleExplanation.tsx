@@ -61,9 +61,9 @@ export function PuzzleExplanation({ drill, onExplainComplete, byokHeaders = {}, 
       )}
 
       {explanation && (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3 text-xs">
+        <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 text-sm wrap-anywhere sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-semibold text-slate-900 dark:text-slate-100">
                 Grounded Coaching Explanation
               </span>

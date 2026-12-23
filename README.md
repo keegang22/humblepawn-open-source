@@ -1,6 +1,6 @@
 # HumblePawn corresponding source
 
-This repository contains the browser client source for HumblePawn V0.25 and the Maia-3 conversion tools. The [previous published source](https://github.com/keegang22/humblepawn-open-source/tree/0b5d808) preserves the earlier browser release. The social share image is served by the website. This checkout excludes the backend, account data and model binaries.
+This repository contains the browser client source for HumblePawn V0.26 and the Maia-3 conversion tools. The browser client corresponds to HumblePawn commit `3c839e362018f1a322d7dc33861ab55b3d363441`. The [previous published source](https://github.com/keegang22/humblepawn-open-source/tree/fe07e52) preserves the earlier browser release. The social share image is served by the website. This checkout excludes the backend, account data and model binaries.
 
 ## Browser release
 

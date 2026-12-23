@@ -16,11 +16,11 @@ function Summary({ data }: { data: LeaksAnalyticsResponse }) {
     ["Winning chance lost", `${data.total_win_pct_lost.toFixed(1)} pp`],
   ];
   return (
-    <dl className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {items.map(([label, value]) => (
-        <div key={label} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3">
+        <div key={label} className="flex min-w-0 flex-col justify-between gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3 sm:p-4">
           <dt className="text-xs font-medium text-[var(--text-secondary)]">{label}</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
+          <dd className="text-xl font-semibold wrap-anywhere tabular-nums sm:text-2xl">{value}</dd>
         </div>
       ))}
     </dl>
@@ -33,7 +33,7 @@ export function LeakDashboard(props: StatsProps) {
   const { analytics, loading, error, invalid } = stats;
   return (
     <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-6xl space-y-4 p-3 pb-20 sm:p-5 sm:pb-20 lg:pb-6">
+      <div className="mx-auto max-w-7xl space-y-4 px-3 pt-4 pb-20 sm:px-5 lg:pb-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 text-xl font-semibold">
             <BarChart3 className="text-sky-700 dark:text-sky-400" />{STATS_NAV_LABEL}
@@ -51,7 +51,10 @@ export function LeakDashboard(props: StatsProps) {
               {analytics.total_games_analyzed > 0 ? (
                 <>
                   <Summary data={analytics} />
-                  <AccuracyChart points={analytics.accuracy_history} openGame={props.onOpenGame} />
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+                    <AccuracyChart points={analytics.accuracy_history} openGame={props.onOpenGame} />
+                    <Breakdowns analytics={analytics} />
+                  </div>
                 </>
               ) : (
                 <section className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-panel)] px-5 py-8 text-center">
@@ -65,7 +68,6 @@ export function LeakDashboard(props: StatsProps) {
                 </section>
               )}
               <UsageSummary usage={analytics.model_usage} />
-              {analytics.total_games_analyzed > 0 && <Breakdowns analytics={analytics} />}
             </>
           ))}
       </div>

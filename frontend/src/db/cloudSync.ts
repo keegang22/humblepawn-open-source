@@ -58,7 +58,7 @@ async function getStoredClientId(provider: CloudProviderId): Promise<string> {
   return meta?.value?.trim() ?? '';
 }
 
-export async function setStoredClientId(
+async function setStoredClientId(
   provider: CloudProviderId,
   clientId: string,
 ): Promise<void> {

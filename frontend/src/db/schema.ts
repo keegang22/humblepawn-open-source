@@ -65,7 +65,7 @@ export interface SyncMetaRecord {
 
 import type { Maia3TierId } from '../engines/manifest';
 
-export interface EncryptedVaultRecord {
+interface EncryptedVaultRecord {
   id: string;
   provider: 'gemini' | 'openai' | 'cloud';
   saltB64: string;
@@ -75,7 +75,7 @@ export interface EncryptedVaultRecord {
 }
 
 /** Per-device cached client-side Maia-3 calibration for non-ephemeral analyzed games. */
-export interface MaiaCalibrationRecord {
+interface MaiaCalibrationRecord {
   cacheKey: string;
   gameId: string;
   ply: number;
@@ -92,7 +92,7 @@ export interface MaiaCalibrationRecord {
   updatedAt: string;
 }
 
-export class ChessCoachDB extends Dexie {
+class ChessCoachDB extends Dexie {
   games!: EntityTable<GameRecord, 'gameUid'>;
   analyses!: EntityTable<GameAnalysisRecord, 'gameUid'>;
   coachCache!: EntityTable<CoachCacheEntry, 'cacheKey'>;

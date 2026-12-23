@@ -1,5 +1,6 @@
 /** Typed HTTP, SSE, and EventSource API client with cookie-auth credentials and uniform ApiError parsing. */
 import type {
+  ArchiveCounts, ArchiveJob, ArchiveSelection, ArchiveStatus,
   CoachRegistryEntry,
   AnalyzeCompleteEvent,
   AnalyzeErrorEvent,
@@ -538,7 +539,7 @@ export function explainMove(
   );
 }
 
-export interface ExplainStreamHandlers {
+interface ExplainStreamHandlers {
   onMoment?: (event: ExplainMomentStreamEvent) => void;
   onComplete?: (event: ExplainStreamCompleteEvent) => void;
   onError?: (event: AnalyzeErrorEvent) => void;
@@ -804,4 +805,41 @@ export function deleteWalletKey(
   return requestJson<WalletKeysResponse>(`/api/wallet/keys/${provider}`, {
     method: "DELETE",
   });
+}
+
+export function currentArchiveJob(signal?: AbortSignal) {
+  return requestJson<ArchiveJob | null>("/api/games/archive-job", { signal });
+}
+
+export function pauseArchiveJob(id: string) {
+  return requestJson("/api/games/archive-job/" + encodeURIComponent(id) + "/pause", { method: "POST" });
+}
+
+export function cancelArchiveJob(id: string) {
+  return requestJson("/api/games/archive-job/" + encodeURIComponent(id), { method: "DELETE" });
+}
+
+export async function streamArchive(selection: ArchiveSelection, signal: AbortSignal,
+  onPlatform: (status: ArchiveStatus) => void,
+  job?: { id?: string; started: (id: string) => void; counts: (value: ArchiveCounts) => void },
+) {
+  const path = job ? "/api/games/archive-job" + (job.id ? "?job_id=" + encodeURIComponent(job.id) : "")
+    : "/api/stats/archive-preview";
+  const response = await fetch(API_BASE + path, {
+    method: "POST", credentials: "include", signal,
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify(selection),
+  });
+  if (!response.ok) throw new ApiError(await parseErrorDetail(response), response.status);
+  let finished = false;
+  await readSseStream(response, (name, data) => {
+    if (signal.aborted) return;
+    const value = JSON.parse(data);
+    if (name === "error") throw new ApiError(value.detail, 500);
+    if (name === "platform") onPlatform(value);
+    if (name === "job") job?.started(value.id);
+    if (name === "counts") job?.counts(value);
+    if (name === "finished") finished = true;
+  });
+  if (!finished) throw new Error("Archive interrupted. Resume to retry.");
 }

@@ -14,7 +14,7 @@ export interface StorageInventoryRow {
   retention: string;
 }
 
-export interface LicenseLink {
+interface LicenseLink {
   label: string;
   url: string;
 }

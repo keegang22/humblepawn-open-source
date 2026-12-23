@@ -720,7 +720,7 @@ export function buildWhatIfArrows(
   return shapes;
 }
 
-export type ActiveRecallGrade =
+type ActiveRecallGrade =
   | "revealed"
   | "best"
   | "strong"

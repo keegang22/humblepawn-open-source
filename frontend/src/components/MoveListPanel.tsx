@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Clock, Filter, Play, Sparkles, Trophy } from "lucide-react";
 import { ANALYZE_ACTION_LABEL, GUIDE_PATH, HOME_DESCRIPTION, HOME_HEADING, PGN_PATH, PUZZLES_PATH } from "../config/brand";
 import type { GameDetailResponse, MoveLabel, PlySummary, Side } from "../types/api";
+import type { ScratchpadPly } from "../analysis/scratchpad";
 import {
   MOVE_LABEL_META,
   countLabelsForSide,
@@ -175,6 +176,43 @@ function MoveCell({
   );
 }
 
+export function ScratchpadMoveList({ moves, currentPly, onSelectPly }: {
+  moves: ScratchpadPly[];
+  currentPly: number;
+  onSelectPly: (ply: number) => void;
+}) {
+  return (
+    <section className="min-w-0 p-3" aria-label="Scratchpad moves">
+      <h2 className="mb-2 text-sm font-semibold text-ink">Scratchpad</h2>
+      <ol className="space-y-1">
+        {moves.map((white, index) => {
+          if (index % 2 !== 0) return null;
+          const black = moves[index + 1];
+          return (
+            <li key={white.ply} className="grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-1">
+              <span className="px-1 text-right text-xs tabular-nums text-ink-secondary">{index / 2 + 1}.</span>
+              {(black ? [white, black] : [white]).map((move) => (
+                <button key={move.ply} type="button"
+                  aria-label={`${index / 2 + 1}${move === white ? "." : "..."} ${move.san}`}
+                  aria-current={move.ply === currentPly ? "step" : undefined}
+                  onClick={() => onSelectPly(move.ply)}
+                  className={`min-h-8 min-w-0 break-all rounded-md border px-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
+                    move.ply === currentPly
+                      ? "border-line-strong bg-interactive font-semibold text-ink"
+                      : "border-transparent text-ink hover:bg-elevated"
+                  }`}
+                >
+                  {move.san}
+                </button>
+              ))}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
 export function MoveListPanel({
   game,
   currentPly,
@@ -188,12 +226,26 @@ export function MoveListPanel({
 }: MoveListPanelProps) {
   const [onlyCritical, setOnlyCritical] = useState(false);
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
+  const moveTableRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    activeMoveRef.current?.scrollIntoView({
-      block: "nearest",
-      behavior: "smooth",
-    });
+    const table = moveTableRef.current;
+    if (!table) return;
+
+    function showActiveMove() {
+      const move = activeMoveRef.current;
+      if (!move || !table || table.clientHeight === 0) return;
+      const viewport = table.getBoundingClientRect();
+      const row = move.getBoundingClientRect();
+      if (row.top < viewport.top) table.scrollTop += row.top - viewport.top;
+      else if (row.bottom > viewport.bottom) table.scrollTop += row.bottom - viewport.bottom;
+    }
+
+    showActiveMove();
+    // A hidden study panel lays out again when its tab is selected.
+    const observer = new ResizeObserver(showActiveMove);
+    observer.observe(table);
+    return () => observer.disconnect();
   }, [currentPly, onlyCritical, game?.game_id]);
 
   const movePairs = useMemo(
@@ -277,7 +329,7 @@ export function MoveListPanel({
           ? `flex w-full flex-col bg-[var(--bg-panel)] ${
               game.is_analyzed ? "shrink-0" : "min-h-0 flex-1 overflow-hidden"
             }`
-          : "flex h-full w-full flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-panel)] lg:w-[360px] xl:w-[400px] shrink-0 overflow-hidden"
+          : "flex w-full min-w-0 flex-col bg-surface"
       }
     >
       {/* Opening & Accuracy Header */}
@@ -395,8 +447,9 @@ export function MoveListPanel({
 
       {/* Move Pairs Table */}
       <div
+        ref={moveTableRef}
         className={`overflow-y-auto p-2 space-y-0.5 ${
-          compact && game.is_analyzed ? "max-h-[196px]" : "min-h-0 flex-1"
+          compact && game.is_analyzed ? "max-h-[196px]" : "max-h-[55dvh] min-h-0 flex-1"
         }`}
       >
         {filteredPairs.length === 0 ? (

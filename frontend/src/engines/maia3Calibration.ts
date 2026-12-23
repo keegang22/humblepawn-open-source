@@ -6,7 +6,7 @@ import type { CriticalMomentRecord } from "../types/api.ts";
 import type { Maia3TierId } from "./manifest.ts";
 import type { Maia3PredictionResult } from "./maia3Worker.ts";
 
-export const HUMAN_BEST_WIN_PCT_TOLERANCE = 4.0;
+const HUMAN_BEST_WIN_PCT_TOLERANCE = 4.0;
 
 export interface ClientMaiaCalibration {
   cacheKey: string;
@@ -44,7 +44,7 @@ function uciToSan(fen: string, uci: string): string | null {
   }
 }
 
-export function isPositionGameOver(fen: string): boolean {
+function isPositionGameOver(fen: string): boolean {
   try {
     const board = new Chess(fen);
     return board.isGameOver();

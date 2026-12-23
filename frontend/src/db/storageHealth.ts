@@ -1,7 +1,6 @@
-/** Storage persistence, quota inspection, and Cache Storage helper for downloadable browser engine weights. */
+/** Storage persistence and quota inspection for browser storage. */
 
 const PERSIST_REQUESTED_META_KEY = 'persistentStorageRequested';
-const WEIGHTS_CACHE_NAME = 'chess4-engine-weights-v1';
 
 export interface StorageHealthReport {
   persisted: boolean | null;
@@ -81,15 +80,6 @@ export async function getStorageHealth(): Promise<StorageHealthReport> {
     quotaBytes,
     isWebKitNonStandalone: isNonStandaloneWebKit(),
   };
-}
-
-/**
- * Store re-downloadable binary weights (Maia-3 ONNX, Stockfish WASM) strictly
- * in the browser Cache Storage API, never in IndexedDB.
- */
-export async function openWeightsCache(): Promise<Cache | null> {
-  if (typeof window === 'undefined' || !('caches' in window)) return null;
-  return window.caches.open(WEIGHTS_CACHE_NAME);
 }
 
 export function formatBytes(bytes: number | null): string {

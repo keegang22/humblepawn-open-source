@@ -15,7 +15,7 @@ export function MatchOptions({
     <fieldset disabled={disabled} className="space-y-3 text-sm">
       <legend className="sr-only">Training options</legend>
       <label className="flex items-start gap-2">
-        <input name="liveTakeBack" type="checkbox" className="mt-1" checked={liveTakeBack}
+        <input name="liveTakeBack" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-action" checked={liveTakeBack}
           onChange={event => setLiveTakeBack(event.target.checked)} />
         <span>
           <span className="inline-flex items-center gap-1.5 font-semibold">
@@ -27,7 +27,7 @@ export function MatchOptions({
         </span>
       </label>
       <label className="flex items-start gap-2">
-        <input name="targetOpenings" type="checkbox" className="mt-1" checked={targetOpenings}
+        <input name="targetOpenings" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-action" checked={targetOpenings}
           onChange={event => setTargetOpenings(event.target.checked)} />
         <span>
           <span className="inline-flex items-center gap-1.5 font-semibold">

@@ -22,6 +22,7 @@ import type {
   BoardStateRef,
   CitedVariation,
   CoachingExplanation,
+  CoachingVariationOrigin,
   CriticalMomentRecord,
   GameDetailResponse,
 } from "../types/api";
@@ -34,6 +35,7 @@ import {
 } from "../utils/chessHelpers";
 import { getMaia3TierLabel } from "../engines/browserEngineController";
 import type { Maia3TierId } from "../engines/manifest";
+import { getAnalyzedPly } from "../analysis/moveCoaching";
 
 export function VerificationBadge({
   explanation,
@@ -219,11 +221,12 @@ interface CoachSidebarProps {
   onAskWhatIfForCandidate: (candidateUci: string, candidateSan: string) => void;
   isExplaining: boolean;
   explainError: string | null;
+  ordinaryCoaching: CoachingExplanation | null;
   onExplainMove: (ply: number, forceRefresh?: boolean) => void;
   onSelectPly: (ply: number) => void;
   variationPlayback: VariationPlaybackState | null;
   onSelectVariationMove: (
-    moment: CriticalMomentRecord,
+    moment: CoachingVariationOrigin,
     variation: CitedVariation,
     variationIndex: number,
     stepIndex: number,
@@ -256,6 +259,7 @@ export function CoachSidebar({
   onAskWhatIfForCandidate,
   isExplaining,
   explainError,
+  ordinaryCoaching,
   onExplainMove,
   onSelectPly,
   variationPlayback,
@@ -274,9 +278,11 @@ export function CoachSidebar({
       <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
         <Sparkles className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
         <span>Coach</span>
-        <span className="rounded border border-sky-400 bg-sky-100 px-1 py-0.25 text-[9px] font-bold uppercase text-sky-900 dark:border-sky-500/40 dark:bg-sky-500/20 dark:text-sky-300">
-          AI
-        </span>
+        {activeMoment && (
+          <span className="rounded border border-sky-400 bg-sky-100 px-1 py-0.25 text-[9px] font-bold uppercase text-sky-900 dark:border-sky-500/40 dark:bg-sky-500/20 dark:text-sky-300">
+            AI
+          </span>
+        )}
         <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-slate-600 dark:text-slate-400">
           {sortedMoments.length} key
         </span>
@@ -316,6 +322,62 @@ export function CoachSidebar({
 
   // Non-critical move state: keep it concise and guide user to next critical moment
   if (!activeMoment) {
+    const move = getAnalyzedPly(game, currentPly);
+    if (move) {
+      const origin = { game_id: game.game_id, ply: move.ply, fen_before: move.fen_before, fen_after: move.fen_after };
+      const moveNumber = Number(move.fen_before.split(" ").at(-1));
+      return (
+        <section aria-label="Move coaching" className="min-w-0 space-y-3 p-3 text-ink" aria-busy={isExplaining}>
+          {keyNavBar}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">{moveNumber}{move.mover === "white" ? "." : "..."} {move.played_san}</h2>
+            <button type="button" disabled={isExplaining}
+              onClick={() => onExplainMove(move.ply, Boolean(ordinaryCoaching))}
+              className="min-h-9 rounded-md border border-line-strong bg-elevated px-2.5 text-sm font-semibold text-ink hover:bg-interactive disabled:opacity-60"
+            >
+              {isExplaining ? "Explaining…" : ordinaryCoaching ? "Refresh explanation" : "Explain Move"}
+            </button>
+          </div>
+          {explainError && <p role="alert" className="break-words text-sm text-ink">{explainError}</p>}
+          {ordinaryCoaching && (
+            <div className="min-w-0 space-y-3">
+              <p className="break-words text-xs font-semibold text-ink-secondary">
+                <ShieldCheck className="mr-1 inline h-4 w-4" aria-hidden="true" />
+                {ordinaryCoaching.explanation_outcome === "template_fallback"
+                  ? "Verified local evidence · Stockfish 19"
+                  : `Verified AI selection · ${ordinaryCoaching.explanation_model}`}
+              </p>
+              {ordinaryCoaching.explanation_outcome === "template_fallback" && (
+                <p className="break-words text-xs text-ink-secondary">
+                  {ordinaryCoaching.explanation_reason === "missing_api_key"
+                    ? "AI provider unavailable. Showing verified local evidence."
+                    : formatFallbackReason(ordinaryCoaching.explanation_reason)}
+                </p>
+              )}
+              <dl className="space-y-2 rounded-lg border border-line bg-elevated p-2.5">
+                {[
+                  ["What the move does", ordinaryCoaching.intent_read],
+                  ["Opponent reply", ordinaryCoaching.concrete_punishment],
+                  ["Alternatives", ordinaryCoaching.better_plan],
+                  ["Consider next", ordinaryCoaching.checklist_question],
+                ].map(([label, text]) => (
+                  <div key={label}>
+                    <dt className="text-xs font-semibold text-ink">{label}</dt>
+                    <dd className="break-words text-sm text-ink-secondary">{text}</dd>
+                  </div>
+                ))}
+              </dl>
+              <CitedVariationList
+                variations={ordinaryCoaching.cited_variations}
+                sourceKey={`coaching-${game.game_id}-${move.ply}`}
+                variationPlayback={variationPlayback}
+                onSelectVariationMove={(line, index, step) => onSelectVariationMove(origin, line, index, step)}
+              />
+            </div>
+          )}
+        </section>
+      );
+    }
     return (
       <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-panel)]">
         {keyNavBar}

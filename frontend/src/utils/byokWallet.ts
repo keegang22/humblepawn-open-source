@@ -41,7 +41,7 @@ export const OPENAI_MODELS: { id: OpenAIModelChoice; label: string; hint: string
   { id: "gpt-6.2-sol", label: "gpt-6.2-sol", hint: "$2.00 / $10.00 per 1M" },
 ];
 
-export const DEFAULT_WALLET_STATE: ByokWalletState = {
+const DEFAULT_WALLET_STATE: ByokWalletState = {
   activeProvider: "gemini",
   geminiModel: "smart_hybrid",
   openaiModel: "smart_hybrid",

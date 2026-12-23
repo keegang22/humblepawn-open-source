@@ -10,15 +10,14 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:engines": "node --test src/engines/__tests__/*.test.mjs",
-    "test:history": "node --test src/db/__tests__/historyFormat.test.mjs"
+    "test:history": "node --test src/db/__tests__/historyFormat.test.mjs",
+    "test:analysis": "node --test src/analysis/__tests__/*.test.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "altcha": "^3.2",
     "chess.js": "^1.4.0",
     "dexie": "^4.4.7",
-    "dexie-export-import": "^4.4.2",
-    "dexie-react-hooks": "^4.4.0",
     "lucide-react": "^1.94.0",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",

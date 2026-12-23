@@ -20,13 +20,14 @@ import type {
   GameDetailResponse,
 } from "../types/api";
 import type { ReplayedPosition } from "../utils/chessHelpers";
+import { getAnalyzedPly } from "./moveCoaching";
 
 export interface MaiaCalibrationProviders {
   getExplainPayload: (ply: number) => Promise<ClientMaiaCalibrationPayload | null>;
   getWhatIfPayload: (fenBefore: string) => Promise<ClientMaiaCalibrationPayload | null>;
 }
 
-export interface MaiaCalibrationProgress {
+interface MaiaCalibrationProgress {
   completed: number;
   total: number;
 }
@@ -278,7 +279,27 @@ export function useMaiaCalibration(options: {
     const getExplainPayload = async (ply: number): Promise<ClientMaiaCalibrationPayload | null> => {
       if (!enabled || !activeGame || !activeGame.is_analyzed) return null;
       const moment = activeGame.critical_moments.find((m) => m.ply === ply);
-      if (!moment || !moment.dossier || moment.dossier.is_book_position) return null;
+      if (!moment) {
+        const move = getAnalyzedPly(activeGame, ply);
+        if (!move || requiresOptIn) return null;
+        const client = getLazyMaia3Client();
+        await client.load({
+          tierChoice: prefs.maiaTier,
+          allowHeavyDownload: prefs.allowHeavyDownloads,
+        });
+        const prediction = await client.predict({
+          fen: move.fen_before,
+          historyFens: timeline.slice(Math.max(0, ply - 8), ply).map((position) => position.fen),
+          selfElo: userElo,
+          oppoElo: userElo,
+          multipv: 1,
+          temperature: 0.0,
+          topP: 1.0,
+        });
+        const top = prediction.topMoves[0];
+        return top ? { tier_id: tierId, maia_best_move_uci: top.uci } : null;
+      }
+      if (!moment.dossier || moment.dossier.is_book_position) return null;
       const key = buildCalibrationKey(activeGame.game_id, moment, userElo, tierId);
       const existing = byKeyRef.current[key];
       if (existing) return toPayload(existing);

@@ -57,7 +57,7 @@ export function MaiaPrediction({ visible, game, coach, botElo, defaultElo }: Pre
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <Bot className="h-3.5 w-3.5 shrink-0 text-emerald-800 dark:text-emerald-400" />
-          <span className="truncate font-semibold text-slate-900 dark:text-slate-100">
+          <span className="font-semibold text-ink">
             {activeMaiaLabel} (Browser)
           </span>
           {browserMaia3.state.provider && (

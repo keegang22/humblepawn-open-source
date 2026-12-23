@@ -20,7 +20,7 @@ import {
 } from "../utils/chessHelpers";
 import { CitedVariationList, VerificationBadge } from "./CoachSidebar";
 
-export interface WhatIfThreadTurn {
+interface WhatIfThreadTurn {
   id: string;
   question: string;
   response: WhatIfResponse;
@@ -101,7 +101,7 @@ export function WhatIfChat({
         <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
           <FlaskConical className="h-3.5 w-3.5 shrink-0 text-violet-400" />
           <span>
-            Drag any legal move on the board to ask{" "}
+            Click a piece and its destination, or drag the piece, to ask{" "}
             <strong className="font-medium text-[var(--text-secondary)]">
               What-If
             </strong>
@@ -118,9 +118,9 @@ export function WhatIfChat({
     hasActiveGame && !isSubmitting && activeThread.draftQuestion.trim().length > 0;
 
   return (
-    <div className="flex shrink-0 flex-col border-t-2 border-violet-500/45 bg-[var(--bg-panel)] lg:max-h-[58%]">
+    <div className="flex shrink-0 flex-col border-t-2 border-violet-500/45 bg-surface">
       {/* Header: Testing What-If: [Move SAN] */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-violet-100 px-3 py-2 dark:bg-violet-500/12">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-violet-100 px-3 py-2 dark:bg-violet-500/12">
         <div className="flex min-w-0 items-center gap-1.5">
           <FlaskConical className="h-3.5 w-3.5 shrink-0 text-violet-800 dark:text-violet-400" />
           <span className="truncate text-xs font-semibold text-violet-900 dark:text-violet-200">
@@ -201,7 +201,7 @@ export function WhatIfChat({
       {(activeThread.turns.length > 0 || isSubmitting || activeThread.error) && (
         <div
           ref={scrollContainerRef}
-          className="relative space-y-2.5 p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+          className="relative max-h-[min(26dvh,18rem)] space-y-2.5 overflow-y-auto overscroll-contain p-3"
         >
           {activeThread.turns.map((turn, turnIdx) => {
             const sourceKey = `whatif-${activeThread.key}-${turnIdx}`;

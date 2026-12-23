@@ -1,5 +1,6 @@
 /** BYOK provider/model picker and key management popover (guest tab sessionStorage vs signed-in MultiFernet server storage). */
-import { useEffect, useRef, useState } from "react";
+import { ModalFrame } from "./ModalFrame";
+import { useEffect, useId, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -44,30 +45,33 @@ interface WalletPopoverProps {
 }
 
 function SecurityTooltipBadge() {
+  const tooltipId = useId();
   const [tooltipOpen, setTooltipOpen] = useState(false);
 
   return (
     <div
-      className="relative inline-flex"
+      className="inline-flex"
       onMouseEnter={() => setTooltipOpen(true)}
       onMouseLeave={() => setTooltipOpen(false)}
     >
       <button
         type="button"
-        onClick={() => setTooltipOpen((v) => !v)}
+        onClick={() => setTooltipOpen(true)}
         onFocus={() => setTooltipOpen(true)}
         onBlur={() => setTooltipOpen(false)}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-400 bg-slate-100 text-slate-700 transition hover:bg-slate-200 focus-visible:ring-2 focus-visible:ring-sky-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-400 bg-slate-100 text-slate-700 transition hover:bg-slate-200 focus-visible:ring-2 focus-visible:ring-sky-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
         aria-label="How your API key is secured"
         aria-expanded={tooltipOpen}
+        aria-describedby={tooltipOpen ? tooltipId : undefined}
       >
         <ShieldCheck className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
       </button>
 
       {tooltipOpen && (
         <div
+          id={tooltipId}
           role="tooltip"
-          className="absolute right-0 top-full z-50 mt-1.5 w-72 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-panel)] p-3 text-[11px] leading-relaxed text-slate-900 shadow-2xl dark:text-slate-100"
+          className="absolute right-0 top-full z-10 w-72 max-w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-panel)] p-3 text-[11px] leading-relaxed text-slate-900 shadow-2xl dark:text-slate-100"
         >
           <p className="font-semibold text-emerald-800 dark:text-emerald-300">
             How Your Key Is Handled
@@ -107,7 +111,6 @@ export function WalletPopover({
   onDeleteServerKey,
   pricingCatalog,
 }: WalletPopoverProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const isSignedIn = authUser !== null;
 
   const [geminiDraft, setGeminiDraft] = useState(
@@ -166,15 +169,6 @@ export function WalletPopover({
     wallet.geminiBudgetCapUsd,
     wallet.openaiBudgetCapUsd,
   ]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -295,19 +289,14 @@ export function WalletPopover({
   };
 
   return (
-    <div
-      ref={containerRef}
-      role="dialog"
-      aria-label="BYOK AI Wallet"
-      className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-76px)] w-[min(calc(100vw-32px),470px)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-4 text-xs text-slate-900 shadow-2xl dark:text-slate-100"
-    >
+    <ModalFrame titleId="wallet-modal-title" onClose={onClose} className="max-w-2xl text-xs open:flex open:flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
           <div>
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h2 id="wallet-modal-title" className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 AI Key Wallet (BYOK)
               </h2>
               <span
@@ -331,14 +320,14 @@ export function WalletPopover({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-600 transition hover:bg-[var(--bg-hover)] hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-[var(--bg-hover)] hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
           aria-label="Close wallet popover"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="mt-3 max-h-[75vh] space-y-3.5 overflow-y-auto pr-0.5">
+      <div className="min-h-0 space-y-3.5 overflow-y-auto overscroll-contain p-4 sm:p-5">
         {/* Active Provider & Model Selector */}
         <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
           <div className="flex items-center justify-between">
@@ -359,13 +348,17 @@ export function WalletPopover({
               onClick={() =>
                 onUpdateWallet((prev) => ({ ...prev, activeProvider: "gemini" }))
               }
+              aria-pressed={wallet.activeProvider === "gemini"}
               className={`rounded-lg border px-2.5 py-2 text-left transition ${
                 wallet.activeProvider === "gemini"
                   ? "border-sky-400 bg-sky-100 text-sky-900 dark:border-sky-500/50 dark:bg-sky-500/20 dark:text-sky-200"
                   : "border-[var(--border-subtle)] bg-[var(--bg-panel)] text-slate-700 hover:bg-[var(--bg-hover)] dark:text-slate-300"
               }`}
             >
-              <div className="font-semibold">Google Gemini API</div>
+              <div className="font-semibold">
+                Google Gemini API
+                {wallet.activeProvider === "gemini" && <span className="ml-1 text-[10px]">Active</span>}
+              </div>
               <div className="text-[10px] opacity-80">
                 {geminiConnected
                   ? geminiMeta?.key_last4
@@ -380,13 +373,17 @@ export function WalletPopover({
               onClick={() =>
                 onUpdateWallet((prev) => ({ ...prev, activeProvider: "openai" }))
               }
+              aria-pressed={wallet.activeProvider === "openai"}
               className={`rounded-lg border px-2.5 py-2 text-left transition ${
                 wallet.activeProvider === "openai"
                   ? "border-sky-400 bg-sky-100 text-sky-900 dark:border-sky-500/50 dark:bg-sky-500/20 dark:text-sky-200"
                   : "border-[var(--border-subtle)] bg-[var(--bg-panel)] text-slate-700 hover:bg-[var(--bg-hover)] dark:text-slate-300"
               }`}
             >
-              <div className="font-semibold">OpenAI API</div>
+              <div className="font-semibold">
+                OpenAI API
+                {wallet.activeProvider === "openai" && <span className="ml-1 text-[10px]">Active</span>}
+              </div>
               <div className="text-[10px] opacity-80">
                 {openaiConnected && openaiMeta?.key_last4
                   ? `Encrypted (••••${openaiMeta.key_last4})`
@@ -435,7 +432,7 @@ export function WalletPopover({
         {/* Positive Green Key Entry Rows */}
         <div className="space-y-2.5">
           {/* Row 1: Google Gemini API Key */}
-          <div className="rounded-lg border border-emerald-400 bg-emerald-50/70 p-2.5 dark:border-emerald-500/35 dark:bg-emerald-500/10">
+          <div className="rounded-lg border border-line bg-elevated p-3">
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <a
@@ -465,7 +462,7 @@ export function WalletPopover({
               </div>
             )}
 
-            <div className="flex items-center gap-1.5">
+            <div className="relative flex flex-wrap items-center gap-1.5">
               <input
                 type="password"
                 name="geminiApiKey"
@@ -487,7 +484,7 @@ export function WalletPopover({
                   busyProvider === "gemini" ||
                   (!geminiDraft.trim() && !(isSignedIn && geminiConnected))
                 }
-                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-emerald-700 px-2.5 text-[11px] font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-45 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-[#047857] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-45 dark:bg-[#34D399] dark:text-[#022C22] dark:hover:bg-[#6EE7B7]"
               >
                 {busyProvider === "gemini" ? (
                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -511,7 +508,7 @@ export function WalletPopover({
               )}
             </div>
 
-            <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <label
                 htmlFor="gemini-budget-cap"
                 className="text-slate-700 dark:text-slate-300"
@@ -541,7 +538,7 @@ export function WalletPopover({
           </div>
 
           {/* Row 2: OpenAI API Key */}
-          <div className="rounded-lg border border-emerald-400 bg-emerald-50/70 p-2.5 dark:border-emerald-500/35 dark:bg-emerald-500/10">
+          <div className="rounded-lg border border-line bg-elevated p-3">
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <a
@@ -571,7 +568,7 @@ export function WalletPopover({
               </div>
             )}
 
-            <div className="flex items-center gap-1.5">
+            <div className="relative flex flex-wrap items-center gap-1.5">
               <input
                 type="password"
                 name="openaiApiKey"
@@ -593,7 +590,7 @@ export function WalletPopover({
                   busyProvider === "openai" ||
                   (!openaiDraft.trim() && !(isSignedIn && openaiConnected))
                 }
-                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-emerald-700 px-2.5 text-[11px] font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-45 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-[#047857] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#065F46] disabled:opacity-45 dark:bg-[#34D399] dark:text-[#022C22] dark:hover:bg-[#6EE7B7]"
               >
                 {busyProvider === "openai" ? (
                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -617,7 +614,7 @@ export function WalletPopover({
               )}
             </div>
 
-            <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <label
                 htmlFor="openai-budget-cap"
                 className="text-slate-700 dark:text-slate-300"
@@ -729,6 +726,6 @@ export function WalletPopover({
           </div>
         </div>
       </div>
-    </div>
+    </ModalFrame>
   );
 }

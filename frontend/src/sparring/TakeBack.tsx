@@ -9,16 +9,16 @@ export function TakeBack({ game }: { game: Match }) {
     <section
       aria-label="Live Take-Back Coach"
       data-testid="take-back-card"
-      className="rounded-xl border border-rose-400 bg-rose-100 p-3.5 shadow-sm dark:border-rose-500/50 dark:bg-rose-500/10"
+      className="shrink-0 rounded-xl border border-rose-500 bg-threat p-3.5 text-threat-ink shadow-sm"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 text-rose-900 dark:text-rose-300">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <div>
-            <div className="text-xs font-bold">
+            <div className="text-sm font-bold">
               Take-Back Coach · Pause and retry
             </div>
-            <div className="text-[11px] text-rose-800 tabular-nums dark:text-rose-200/90">
+            <div className="text-xs tabular-nums">
               {pendingBlunder.hint.played_san} drops{" "}
               <strong>{pendingBlunder.hint.win_pct_drop.toFixed(1)} points</strong> in win chance (
               {pendingBlunder.hint.win_pct_before.toFixed(1)}% →{" "}
@@ -62,8 +62,8 @@ export function TakeBack({ game }: { game: Match }) {
         <button
           type="button"
           onClick={game.undo}
-            disabled={!game.canUndo}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-amber-800 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-amber-900 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300"
+          disabled={!game.canUndo}
+          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-undo px-3 text-xs font-bold text-undo-ink transition hover:brightness-95 disabled:opacity-60"
         >
           <Undo2 className="h-3.5 w-3.5" />
           Undo / Retry
@@ -71,9 +71,9 @@ export function TakeBack({ game }: { game: Match }) {
         <button
           type="button"
           onClick={() => setPreviewBestMove((v) => !v)}
-            disabled={game.blocked}
-            aria-pressed={previewBestMove}
-          className="inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+          disabled={game.blocked}
+          aria-pressed={previewBestMove}
+          className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-semibold text-ink transition hover:bg-interactive disabled:opacity-60"
         >
           {previewBestMove ? (
             <>
@@ -91,7 +91,7 @@ export function TakeBack({ game }: { game: Match }) {
           type="button"
           onClick={game.continueAnyway}
           disabled={game.blocked}
-          className="inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
+          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-semibold text-ink transition hover:bg-interactive disabled:opacity-60"
         >
           Play Anyway
         </button>

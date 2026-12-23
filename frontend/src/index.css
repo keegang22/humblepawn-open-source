@@ -3,16 +3,71 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-interactive: var(--bg-interactive);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-focus: var(--focus-ring);
+  --color-action: var(--action-bg);
+  --color-action-ink: var(--action-ink);
+  --color-success: var(--success-bg);
+  --color-success-ink: var(--success-ink);
+  --color-undo: var(--undo-bg);
+  --color-undo-ink: var(--undo-ink);
+  --color-support: var(--support-bg);
+  --color-support-ink: var(--support-ink);
+  --color-danger: var(--danger-bg);
+  --color-danger-ink: var(--danger-ink);
+  --color-threat: var(--threat-bg);
+  --color-threat-ink: var(--threat-ink);
+  --color-plan: var(--plan-bg);
+  --color-plan-ink: var(--plan-ink);
+  --color-best: var(--best-bg);
+  --color-best-ink: var(--best-ink);
+  --color-trend: var(--trend-ink);
+  --color-blunder: var(--blunder-ink);
+  --color-maia: var(--maia-ink);
+}
+
 :root {
-  --bg-app: #f3f5f8;
-  --bg-panel: #ffffff;
-  --bg-elevated: #f8fafc;
-  --bg-hover: #edf2f7;
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --bg-interactive: #e2e8f0;
+  --bg-app: var(--bg-canvas);
+  --bg-panel: var(--bg-surface);
+  --bg-hover: var(--bg-interactive);
   --border-subtle: #d6dde8;
-  --border-strong: #b8c4d6;
+  --border-strong: #64748b;
+  --focus-ring: #0369a1;
   --text-primary: #0f172a;
   --text-secondary: #334155;
-  --text-muted: #64748b;
+  --text-muted: #475569;
+  --action-bg: #1d4ed8;
+  --action-ink: #ffffff;
+  --success-bg: #047857;
+  --success-ink: #ffffff;
+  --undo-bg: #eab308;
+  --undo-ink: #1c1917;
+  --support-bg: #be185d;
+  --support-ink: #ffffff;
+  --danger-bg: #b91c1c;
+  --danger-ink: #ffffff;
+  --threat-bg: #ffe4e6;
+  --threat-ink: #9f1239;
+  --plan-bg: #dbeafe;
+  --plan-ink: #1e40af;
+  --best-bg: #d1fae5;
+  --best-ink: #065f46;
+  --trend-ink: #0284c7;
+  --blunder-ink: #be123c;
+  --maia-ink: #047857;
   --board-light: #e7edf4;
   --board-dark: #6b88a8;
   --board-coord-light: #476282;
@@ -23,15 +78,38 @@
 }
 
 .dark {
-  --bg-app: #0b0e14;
-  --bg-panel: #121721;
-  --bg-elevated: #18202e;
-  --bg-hover: #212c3f;
+  --bg-canvas: #0b111c;
+  --bg-surface: #121a28;
+  --bg-elevated: #192436;
+  --bg-interactive: #223047;
+  --bg-app: var(--bg-canvas);
+  --bg-panel: var(--bg-surface);
+  --bg-hover: var(--bg-interactive);
   --border-subtle: #243044;
-  --border-strong: #35455f;
+  --border-strong: #5a7091;
+  --focus-ring: #38bdf8;
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
-  --text-muted: #8b9bb4;
+  --text-muted: #94a3b8;
+  --action-bg: #2563eb;
+  --action-ink: #ffffff;
+  --success-bg: #34d399;
+  --success-ink: #022c22;
+  --undo-bg: #facc15;
+  --undo-ink: #1c1917;
+  --support-bg: #be185d;
+  --support-ink: #ffffff;
+  --danger-bg: #b91c1c;
+  --danger-ink: #ffffff;
+  --threat-bg: #3f1522;
+  --threat-ink: #fda4af;
+  --plan-bg: #132a4a;
+  --plan-ink: #93c5fd;
+  --best-bg: #0c2e24;
+  --best-ink: #6ee7b7;
+  --trend-ink: #38bdf8;
+  --blunder-ink: #f43f5e;
+  --maia-ink: #34d399;
   --board-light: #d5dfea;
   --board-dark: #547191;
   --board-coord-light: #3e5875;
@@ -66,7 +144,7 @@ input[type="range"]:enabled {
 }
 
 :where(button, a, select, input, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--text-secondary);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

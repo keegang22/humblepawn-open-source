@@ -29,7 +29,7 @@ import {
 const STORAGE_SAFETY_HEADROOM_BYTES = 16 * 1024 * 1024;
 
 // Approximate fallback sizes used solely for pre-download quota/opt-in warnings before manifest.json loads.
-export const APPROX_TIER_BYTES: Record<EngineTierId, number> = {
+const APPROX_TIER_BYTES: Record<EngineTierId, number> = {
   "stockfish-19-lite-single": Math.round(1.7 * 1024 * 1024),
   "stockfish-19-single": 94 * 1024 * 1024,
   "stockfish-19": 94 * 1024 * 1024,
@@ -214,7 +214,7 @@ export function evaluateHeavyTierWarning(
   };
 }
 
-export interface StockfishClientLike {
+interface StockfishClientLike {
   getTierId(): StockfishTierId | null;
   load(options: {
     tierChoice: StockfishTierChoice;
@@ -400,7 +400,7 @@ export function createStockfishSessionController(deps?: StockfishControllerDeps)
   return { analyzePosition, dispose };
 }
 
-export interface Maia3ClientLike {
+interface Maia3ClientLike {
   getLoadedTierId(): Maia3TierId | null;
   getExecutionProvider(): "webgpu" | "wasm" | null;
   load(options: {

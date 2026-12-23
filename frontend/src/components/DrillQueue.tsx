@@ -72,10 +72,10 @@ export function DrillQueue({ onBackToAnalysis, ...explanation }: DrillQueueProps
   }
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-      <div className="mx-auto max-w-5xl space-y-5">
+    <div className="min-w-0 flex-1 overflow-y-auto px-3 pt-4 pb-20 sm:px-6 lg:pb-6">
+      <div className="mx-auto max-w-6xl space-y-4">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-5 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2.5">
             <Dumbbell className="h-5 w-5 text-sky-700 dark:text-sky-400" />
             <div>
@@ -96,13 +96,13 @@ export function DrillQueue({ onBackToAnalysis, ...explanation }: DrillQueueProps
               type="button"
               onClick={refresh}
               disabled={loading || busy}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-medium text-slate-700 hover:bg-[var(--bg-hover)] hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-500 bg-[var(--bg-elevated)] px-3 text-xs font-medium hover:bg-[var(--bg-hover)] disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>Refresh</span>
             </button>
           </div>
-        </div>
+        </header>
 
         {error && (
           <div role="alert" className="rounded-xl border border-rose-400 bg-rose-100 px-4 py-3 text-xs text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">

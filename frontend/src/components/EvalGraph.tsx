@@ -119,7 +119,7 @@ export function EvalGraph({
 
   if (hideEval) {
     return (
-      <div className="flex h-20 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-indigo-400 bg-indigo-50 px-4 text-xs text-indigo-900 dark:border-indigo-500/35 dark:bg-indigo-500/8 dark:text-indigo-200">
+      <div className="flex min-h-20 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-indigo-400 bg-indigo-50 p-3 text-xs text-indigo-900 dark:border-indigo-500/35 dark:bg-indigo-500/8 dark:text-indigo-200">
         <EyeOff className="h-4 w-4 shrink-0 text-indigo-700 dark:text-indigo-400" />
         <span>
           Evaluation graph hidden during <strong>Active Recall</strong>. Play a
@@ -131,9 +131,9 @@ export function EvalGraph({
 
   if (!isAnalyzed || series.length < 2) {
     return (
-      <div className="flex h-20 shrink-0 items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4">
-        <div className="flex items-center gap-2.5 text-xs text-[var(--text-secondary)]">
-          <Sparkles className="h-4 w-4 text-sky-700 dark:text-sky-400" />
+      <div className="flex min-h-20 shrink-0 items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3">
+        <div className="flex min-w-0 items-center gap-2.5 text-xs text-ink-secondary">
+          <Sparkles className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" />
           <span>
             {plies.length === 0
               ? "Select a game or paste a PGN to see the Win% evaluation curve."

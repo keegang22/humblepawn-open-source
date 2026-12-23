@@ -1,5 +1,5 @@
 /** Main analysis tab layout wiring board review, eval bar/graph, move list, coach card, local engines, and What-If chat. */
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { ChessBoardView } from "../components/ChessBoardView";
 import { CoachSidebar } from "../components/CoachSidebar";
@@ -7,8 +7,9 @@ import { EvalBar } from "../components/EvalBar";
 import { EvalGraph } from "../components/EvalGraph";
 import { EngineDownloadBanner } from "../components/EngineDownloadBanner";
 import { LocalEnginePanel } from "../components/LocalEnginePanel";
-import { MoveListPanel } from "../components/MoveListPanel";
+import { MoveListPanel, ScratchpadMoveList } from "../components/MoveListPanel";
 import { WhatIfChat } from "../components/WhatIfChat";
+import { ANALYZE_ACTION_LABEL } from "../config/brand";
 import type { Account } from "../workspace/useAccount";
 import type { GameAnalysis } from "../workspace/useGameAnalysis";
 import type { WorkspaceControls } from "../workspace/useWorkspace";
@@ -18,6 +19,9 @@ import { useEvaluation } from "./useEvaluation";
 import { useMaiaCalibration, type MaiaCalibrationProviders } from "./useMaiaCalibration";
 import { useReview } from "./useReview";
 
+const studyTabs = ["Coach", "Engines", "Moves"] as const;
+type StudyTab = (typeof studyTabs)[number];
+
 export function AnalysisWorkspace({ game, controls, account }: {
   game: GameAnalysis;
   controls: WorkspaceControls;
@@ -25,6 +29,37 @@ export function AnalysisWorkspace({ game, controls, account }: {
 }) {
   const { activeGame, analysisJob, runAnalysisStream } = game;
   const { isFullscreen, showSettings, setPastePgnOpen } = controls;
+  const studyId = useId();
+  const studyTabRefs = useRef<Partial<Record<StudyTab, HTMLButtonElement | null>>>({});
+  const gameId = activeGame?.game_id ?? null;
+  const awaitingAnalysis = activeGame !== null && !activeGame.is_analyzed;
+  const [studySelection, setStudySelection] = useState<{ gameId: typeof gameId; tab: StudyTab } | null>(null);
+  const studyTab = studySelection?.gameId === gameId
+    ? studySelection.tab
+    : awaitingAnalysis ? "Moves" : "Coach";
+
+  function selectStudyTab(tab: StudyTab) {
+    setStudySelection({ gameId, tab });
+  }
+
+  function handleStudyKeys(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    let nextIndex: number;
+    switch (event.key) {
+      case "ArrowLeft": nextIndex = (index + studyTabs.length - 1) % studyTabs.length; break;
+      case "ArrowRight": nextIndex = (index + 1) % studyTabs.length; break;
+      case "Home": nextIndex = 0; break;
+      case "End": nextIndex = studyTabs.length - 1; break;
+      case "f": case "F": event.stopPropagation(); return;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const nextTab = studyTabs[nextIndex];
+    selectStudyTab(nextTab);
+    studyTabRefs.current[nextTab]?.focus();
+  }
+
   const maiaProvidersRef = useRef<MaiaCalibrationProviders | null>(null);
   const review = useReview(game, account, controls, maiaProvidersRef);
   useBoardKeys(review, controls);
@@ -34,9 +69,10 @@ export function AnalysisWorkspace({ game, controls, account }: {
   const {
     activeCriticalMoment, activeRecallMode, isRecallLocked, recallNote, setRecallNote,
     handleRevealRecall, activeRecallAttempt, recallViewState, setRecallViewState,
-    handleAskWhatIfForCandidate, isExplaining, explainError, handleExplainMove, goToPly,
+    handleAskWhatIfForCandidate, isExplaining, explainError, ordinaryCoaching, handleExplainMove, goToPly,
     variationPlayback, handleSelectCoachingVariation, activeWhatIfThread, handleCloseWhatIf,
     explorePosition, clearExploration, exploreLastSan, displayedPosition,
+    scratchpadMoves, goToBoardPly,
     handleUserMove, clampedPly, boardPly, boardMaxPly, orientation, whatIfSubmittingKey, whatIfViewState,
     setWhatIfViewState, handleWhatIfDraftChange, handleSubmitWhatIf, handleSelectWhatIfVariation,
   } = review;
@@ -85,6 +121,7 @@ export function AnalysisWorkspace({ game, controls, account }: {
       onAskWhatIfForCandidate={handleAskWhatIfForCandidate}
       isExplaining={isExplaining}
       explainError={explainError}
+      ordinaryCoaching={ordinaryCoaching}
       onExplainMove={(ply, force) =>
         void handleExplainMove(ply, force)
       }
@@ -93,30 +130,50 @@ export function AnalysisWorkspace({ game, controls, account }: {
       onSelectVariationMove={handleSelectCoachingVariation}
     />
   );
-  const analyze = activeGame ? () => void runAnalysisStream(
-    activeGame.game_id, `${activeGame.white} vs ${activeGame.black}`, Boolean(activeGame.is_ephemeral),
-  ) : undefined;
+  const analyze = activeGame ? () => {
+    if (analysisJob !== null) return;
+    void runAnalysisStream(
+      activeGame.game_id, `${activeGame.white} vs ${activeGame.black}`, Boolean(activeGame.is_ephemeral),
+    );
+  } : undefined;
+  const scratchpad = scratchpadMoves.length > 0 ? (
+    <ScratchpadMoveList moves={scratchpadMoves} currentPly={boardPly} onSelectPly={goToBoardPly} />
+  ) : null;
+  const moveList = (
+    <MoveListPanel
+      hideSpoilersForPly={isRecallLocked && activeCriticalMoment ? activeCriticalMoment.ply : null}
+      game={activeGame}
+      currentPly={clampedPly}
+      isAnalyzing={analysisJob !== null}
+      onSelectPly={goToPly}
+      onAnalyzeGame={() => analyze?.()}
+      onOpenLinkedAccounts={() => showSettings(true)}
+      onOpenPastePgn={() => setPastePgnOpen(true)}
+    />
+  );
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+    <div className={`mx-auto flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden ${
+      isFullscreen ? "" : "max-w-[1160px]"
+    }`}>
       {/* Center Board Column */}
       <div
-        className={`flex min-w-0 shrink-0 flex-col items-center justify-center gap-2 ${
+        className={`flex min-w-0 shrink-0 flex-col items-center ${
           isFullscreen
             ? "h-dvh flex-1 overflow-y-auto p-3"
-            : "p-2.5 sm:p-3 lg:min-h-0 lg:flex-1 lg:justify-between lg:overflow-y-auto lg:px-4 lg:py-2"
+            : "p-2.5 sm:p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
         }`}
       >
         <div
-          className={`flex w-full flex-col justify-center gap-1.5 ${
-            isFullscreen ? "max-w-[920px] flex-1" : "max-w-[680px] lg:flex-1"
+          className={`flex w-full shrink-0 flex-col gap-2 ${
+            isFullscreen ? "my-auto max-w-[920px]" : "max-w-[680px]"
           }`}
         >
           <EngineDownloadBanner />
           <BoardHeader review={review} controls={controls} />
 
           {/* Top Player Bar */}
-          <div className="flex items-center justify-between px-1 text-xs sm:pl-10">
+          <div className="flex flex-wrap items-center justify-between gap-1 px-1 text-xs sm:pl-10">
             <div className="flex min-w-0 items-center gap-2">
               <span
                 className={`h-3 w-3 rounded-xs border ${
@@ -129,7 +186,7 @@ export function AnalysisWorkspace({ game, controls, account }: {
                 {topPlayerName}
               </span>
               {activeGame?.is_ephemeral && (
-                <span className="rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300">
+                <span className="shrink-0 rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300">
                   Temporary PGN
                 </span>
               )}
@@ -148,33 +205,36 @@ export function AnalysisWorkspace({ game, controls, account }: {
               <button
                 type="button"
                 onClick={clearExploration}
-                className="inline-flex items-center gap-1 rounded-full border border-amber-400 bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-900 hover:bg-amber-200 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+                className="inline-flex min-h-6 items-center gap-1 rounded-full border border-line-strong bg-elevated px-2.5 py-0.5 text-xs font-medium text-ink hover:bg-interactive focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
               >
                 <RotateCcw className="h-3 w-3" />
-                Exploring {exploreLastSan ?? ""} · Reset
+                {activeGame ? `Exploring ${exploreLastSan ?? ""} · Reset` : "Reset"}
               </button>
             ) : null}
           </div>
 
           {/* Eval Bar + Board */}
-          <div className="flex items-stretch justify-center gap-2.5">
+          <div className="flex items-stretch justify-center gap-2">
             <EvalBar
               winPctWhite={evalBarWinPctWhite}
               orientation={orientation}
               hidden={isRecallLocked}
               source={evalBarSource}
             />
-            <ChessBoardView
-              fen={displayedPosition.fen}
-              orientation={orientation}
-              turnColor={displayedPosition.turn}
-              lastMove={displayedPosition.lastMove}
-              check={displayedPosition.check}
-              legalDests={displayedPosition.legalDests}
-              autoShapes={semanticArrows}
-              onUserMove={handleUserMove}
-              fullscreen={isFullscreen}
-            />
+            <div className={isFullscreen ? "min-w-0" : "aspect-square min-w-0 flex-1"}>
+              <ChessBoardView
+                fen={displayedPosition.fen}
+                orientation={orientation}
+                turnColor={displayedPosition.turn}
+                lastMove={displayedPosition.lastMove}
+                check={displayedPosition.check}
+                legalDests={displayedPosition.legalDests}
+                autoShapes={semanticArrows}
+                onUserMove={handleUserMove}
+                fullscreen={isFullscreen}
+                fitContainer={!isFullscreen}
+              />
+            </div>
           </div>
 
           {/* Bottom Player Bar */}
@@ -214,55 +274,77 @@ export function AnalysisWorkspace({ game, controls, account }: {
         </div>
       </div>
 
-      {/* Compact Fullscreen Coaching Summary Rail OR Full Right Coaching Column */}
-      {isFullscreen ? (
-        activeGame?.is_analyzed && (
-          <aside className="hidden h-dvh w-[340px] shrink-0 flex-col overflow-y-auto border-l border-[var(--border-subtle)] bg-[var(--bg-panel)] xl:flex">
-            {coach}
-          </aside>
-        )
-      ) : (
-        <aside className="flex w-full shrink-0 flex-col border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] lg:h-full lg:w-[34%] lg:min-w-[310px] lg:overflow-hidden lg:border-l lg:border-t-0 xl:w-[370px] 2xl:w-[420px]">
-          <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-            <MoveListPanel
-              compact
-              hideSpoilersForPly={
-                isRecallLocked && activeCriticalMoment
-                  ? activeCriticalMoment.ply
-                  : null
-              }
-              game={activeGame}
-              currentPly={clampedPly}
-              isAnalyzing={analysisJob !== null}
-              onSelectPly={goToPly}
-              onAnalyzeGame={() => analyze?.()}
-              onOpenLinkedAccounts={() => showSettings(true)}
-              onOpenPastePgn={() => setPastePgnOpen(true)}
-            />
-            {coach}
+      <aside aria-label="Study panel" className={isFullscreen
+        ? `hidden h-dvh w-[340px] shrink-0 flex-col border-l border-line bg-surface ${activeGame?.is_analyzed ? "xl:flex" : ""}`
+        : "flex w-full shrink-0 flex-col border-t border-line bg-surface lg:w-[380px] lg:border-l lg:border-t-0"}>
+        <div hidden={isFullscreen}>
+          <div role="tablist" aria-label="Study panels" className="flex gap-1 border-b border-line bg-elevated p-2">
+            {studyTabs.map((tab, index) => (
+              <button
+                key={tab}
+                ref={(element) => { studyTabRefs.current[tab] = element; }}
+                type="button"
+                role="tab"
+                id={`${studyId}-${tab}-tab`}
+                aria-selected={studyTab === tab}
+                aria-controls={`${studyId}-${tab}-panel`}
+                tabIndex={studyTab === tab ? 0 : -1}
+                onClick={() => selectStudyTab(tab)}
+                onKeyDown={(event) => handleStudyKeys(event, index)}
+                className="min-h-10 min-w-0 flex-1 rounded-lg border border-transparent px-2 text-sm font-semibold text-ink-secondary hover:bg-interactive aria-selected:border-line-strong aria-selected:bg-surface aria-selected:text-ink"
+              >
+                {tab}
+              </button>
+            ))}
           </div>
-          <LocalEnginePanel
-            fen={displayedPosition.fen}
-            userElo={analysisElo}
-            isRecallLocked={isRecallLocked}
-            stockfishEnabled={localStockfishEnabled}
-            onToggleStockfish={() => setLocalStockfishEnabled((v) => !v)}
-            stockfishState={browserStockfish.state}
-            stockfishTierId={browserStockfish.tierId}
-            stockfishWarning={browserStockfish.warning}
-            maiaEnabled={localMaiaEnabled}
-            onToggleMaia={() => setLocalMaiaEnabled((v) => !v)}
-            maiaState={browserMaia3.state}
-            maiaTierId={browserMaia3.tierId}
-            maiaWarning={browserMaia3.warning}
-            maiaCalibrationStatus={maiaCalibration.status}
-            maiaCalibrationProgress={maiaCalibration.progress}
-            maiaCalibrationError={maiaCalibration.error}
-            onAllowHeavyDownloads={() =>
-              updateEnginePrefs({ allowHeavyDownloads: true })
-            }
-            onOpenSettings={() => showSettings()}
-          />
+        </div>
+        <div className="min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <div role={isFullscreen ? undefined : "tabpanel"} id={`${studyId}-Coach-panel`}
+            aria-labelledby={isFullscreen ? undefined : `${studyId}-Coach-tab`}
+            hidden={!isFullscreen && studyTab !== "Coach"} tabIndex={isFullscreen ? undefined : 0}>
+            {!activeGame && (scratchpad ?? moveList)}
+            {coach}
+            {awaitingAnalysis && (
+              <div className="space-y-3 p-4 text-sm text-ink-secondary">
+                <p>Analyze with Stockfish 19 to find key moments, or open the Moves tab to step through the game.</p>
+                <button type="button" onClick={analyze} disabled={analysisJob !== null}
+                  className="min-h-10 rounded-lg bg-success px-3 font-semibold text-success-ink disabled:opacity-50">
+                  {analysisJob ? "Analyzing..." : ANALYZE_ACTION_LABEL}
+                </button>
+              </div>
+            )}
+          </div>
+          <div role="tabpanel" id={`${studyId}-Engines-panel`} aria-labelledby={`${studyId}-Engines-tab`}
+            hidden={isFullscreen || studyTab !== "Engines"} tabIndex={0}>
+            <LocalEnginePanel
+              fen={displayedPosition.fen}
+              userElo={analysisElo}
+              isRecallLocked={isRecallLocked}
+              stockfishEnabled={localStockfishEnabled}
+              onToggleStockfish={() => setLocalStockfishEnabled((v) => !v)}
+              stockfishState={browserStockfish.state}
+              stockfishTierId={browserStockfish.tierId}
+              stockfishWarning={browserStockfish.warning}
+              maiaEnabled={localMaiaEnabled}
+              onToggleMaia={() => setLocalMaiaEnabled((v) => !v)}
+              maiaState={browserMaia3.state}
+              maiaTierId={browserMaia3.tierId}
+              maiaWarning={browserMaia3.warning}
+              maiaCalibrationStatus={maiaCalibration.status}
+              maiaCalibrationProgress={maiaCalibration.progress}
+              maiaCalibrationError={maiaCalibration.error}
+              onAllowHeavyDownloads={() =>
+                updateEnginePrefs({ allowHeavyDownloads: true })
+              }
+              onOpenSettings={() => showSettings()}
+            />
+          </div>
+          <div role="tabpanel" id={`${studyId}-Moves-panel`} aria-labelledby={`${studyId}-Moves-tab`}
+            hidden={isFullscreen || studyTab !== "Moves"} tabIndex={0}>
+            {activeGame ? moveList : scratchpad ?? <p className="p-4 text-sm text-ink-secondary">No game loaded.</p>}
+          </div>
+        </div>
+        <div hidden={isFullscreen} className="shrink-0">
           <WhatIfChat
             activeThread={activeWhatIfThread}
             hasActiveGame={activeGame !== null}
@@ -278,8 +360,8 @@ export function AnalysisWorkspace({ game, controls, account }: {
             variationPlayback={variationPlayback}
             onSelectVariationMove={handleSelectWhatIfVariation}
           />
-        </aside>
-      )}
+        </div>
+      </aside>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /** Play AI pre-match setup (opponent, color, Elo slider, training goals) and saved-match resume prompt; zero AI tokens. */
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AlertTriangle, ArrowRight, Bot, CheckCircle2, Cpu, Loader2, Swords } from "lucide-react";
 import { startSparring } from "../api/client";
 import { PLAY_AI_NAV_LABEL } from "../config/brand";
@@ -21,13 +21,16 @@ interface SetupProps {
   playMatch: (match: SavedMatch) => void;
 }
 
-const panel = "rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 sm:p-6";
+const panel = "min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-6";
 
 export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps) {
   const previous = coaches.find(c => c.id === saved?.settings.coach_id);
   const [selected, select] = useState(previous?.id ?? coaches.find(c => c.category === "bot")?.id);
   const coach = coaches.find(c => c.id === selected) ?? coaches[0];
-  const [elo, setElo] = useState(clampElo(saved?.settings.bot_elo ?? defaultElo));
+  const [committedElo, setCommittedElo] = useState(clampElo(saved?.settings.bot_elo ?? defaultElo));
+  const [eloDraft, setEloDraft] = useState(String(committedElo));
+  const elo = eloDraft.trim() === "" ? committedElo : clampElo(Number(eloDraft));
+  const eloId = useId();
   const [side, setSide] = useState<Side>(saved?.settings.user_color ?? "white");
   const {
     prefs: enginePrefs,
@@ -51,8 +54,15 @@ export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps
     engineQuota,
   );
 
+  function commitElo(value: number) {
+    const clamped = clampElo(value);
+    setCommittedElo(clamped);
+    setEloDraft(String(clamped));
+  }
+
   async function start() {
     if (starting || !coach) return;
+    commitElo(elo);
     setStarting(true);
     setError(null);
     updateEnginePrefs({ sparringEngine: engineChoice });
@@ -94,10 +104,10 @@ export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps
   }
 
   return (
-    <section className="flex-1 overflow-y-auto p-4 sm:p-7" aria-label={PLAY_AI_NAV_LABEL}>
-      <div className="mx-auto max-w-4xl space-y-5">
-        <header>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
+    <section className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-7" aria-label={PLAY_AI_NAV_LABEL}>
+      <div className="mx-auto max-w-5xl space-y-5">
+        <header className="mx-auto max-w-lg text-center">
+          <h1 className="flex items-center justify-center gap-2 text-2xl font-bold">
             <Swords className="h-6 w-6 text-emerald-800 dark:text-emerald-400" /> {PLAY_AI_NAV_LABEL}
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -118,7 +128,7 @@ export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps
             )}
           </div>
         )}
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           <section className={panel}>
             <h2 className="mb-4 text-lg font-semibold">Opponent</h2>
             <div className="grid gap-3">
@@ -128,7 +138,7 @@ export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps
                   <button key={entry.id} type="button" aria-pressed={active} disabled={starting}
                     onClick={() => {
                       select(entry.id);
-                      setElo(clampElo(entry.engine_config.default_elo));
+                      commitElo(entry.engine_config.default_elo);
                       setLiveTakeBack(entry.category === "ai_coach");
                     }}
                     className={`flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition ${active
@@ -228,17 +238,26 @@ export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps
                 </div>
               )}
             </div>
-            <label className="block text-sm">
-              <span className="flex justify-between font-semibold">Opponent Elo <output>{elo}</output></span>
-              <input className="mt-2 block w-full" type="range" name="opponentElo" min={600} max={2400} step={100}
-                value={elo} onChange={event => setElo(Number(event.target.value))} disabled={starting} />
-              <span className="flex justify-between text-xs text-[var(--text-secondary)]"><span>600</span><span>2400</span></span>
-            </label>
+            <div className="rounded-xl border border-line bg-elevated p-3 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={`${eloId}-slider`} className="font-semibold">Opponent Elo</label>
+                <label htmlFor={`${eloId}-number`} className="sr-only">Opponent Elo value</label>
+                <input id={`${eloId}-number`} className="min-h-9 w-24 rounded-lg border border-line-strong bg-surface px-2 tabular-nums"
+                  type="number" inputMode="numeric" min={600} max={2400} step={100}
+                  value={eloDraft} onChange={event => setEloDraft(event.target.value)}
+                  onBlur={() => commitElo(elo)} onKeyDown={event => {
+                    if (event.key === "Enter") commitElo(elo);
+                  }} disabled={starting} />
+              </div>
+              <input id={`${eloId}-slider`} className="mt-2 block w-full accent-action" type="range" name="opponentElo" min={600} max={2400} step={100}
+                value={elo} onChange={event => commitElo(Number(event.target.value))} disabled={starting} />
+              <div className="flex justify-between text-xs tabular-nums text-ink-secondary"><span>600</span><span>2400</span></div>
+            </div>
             <MatchOptions {...{ liveTakeBack, setLiveTakeBack, targetOpenings, setTargetOpenings }} disabled={starting} />
             {error && <p role="alert" className="text-sm text-rose-900 dark:text-rose-300">{error}</p>}
             <div>
               <button type="button" onClick={() => void start()} disabled={starting}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white transition hover:bg-emerald-900 disabled:opacity-60 dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300">
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-success px-4 text-sm font-bold text-success-ink transition hover:brightness-95 disabled:opacity-60">
                 {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Swords className="h-4 w-4" />}
                 {starting ? "Starting…" : saved ? "Start new match" : "Start Match"}
               </button>

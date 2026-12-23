@@ -6,7 +6,7 @@ export interface DrawShape {
   brush: "green" | "blue" | "red" | "yellow";
 }
 
-export type Promotion = "q" | "r" | "b" | "n";
+type Promotion = "q" | "r" | "b" | "n";
 export type SubmitMove = (from: Key, to: Key, promotion?: Promotion) => void;
 
 export function requiresPromotion(fen: string, from: Key, to: Key) {

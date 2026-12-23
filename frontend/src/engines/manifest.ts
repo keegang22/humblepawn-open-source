@@ -1,6 +1,6 @@
 // Strict runtime validator and TypeScript contract for R2-hosted engine manifest.json.
 
-export type EngineFamily = "stockfish" | "maia3";
+type EngineFamily = "stockfish" | "maia3";
 
 export type StockfishTierId =
   | "stockfish-19-lite-single"
@@ -46,7 +46,7 @@ export interface EngineTierEntry {
   assets: EngineAssetEntry[];
 }
 
-export interface OrtRuntimeManifest {
+interface OrtRuntimeManifest {
   version: string;
   baseUrl: string;
   license: string;

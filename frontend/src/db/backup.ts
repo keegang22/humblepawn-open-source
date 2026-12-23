@@ -18,9 +18,9 @@ const PBKDF2_ITERATIONS = 600_000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 
-export type ChessBackupPayload = LegacyBackup;
+type ChessBackupPayload = LegacyBackup;
 
-export interface EncryptedChessVaultEnvelope {
+interface EncryptedChessVaultEnvelope {
   format: 'chessvault';
   schemaVersion: 1 | 2;
   exportedAt: string;
@@ -33,8 +33,6 @@ export interface EncryptedChessVaultEnvelope {
   ivB64: string;
   ciphertextB64: string;
 }
-
-export type BackupDocument = HistoryBackup | LegacyBackup | EncryptedChessVaultEnvelope;
 
 export interface ImportBackupSummary {
   gamesMerged: number;
@@ -163,7 +161,7 @@ export async function buildBackupPayload(): Promise<ChessBackupPayload> {
   };
 }
 
-export async function buildHistoryBackupPayload(options?: {
+async function buildHistoryBackupPayload(options?: {
   isSignedIn?: boolean;
 }): Promise<HistoryBackup> {
   const deviceId = await getOrCreateDeviceId();
@@ -348,7 +346,7 @@ function isEncryptedEnvelope(doc: unknown): doc is EncryptedChessVaultEnvelope {
   return obj.format === 'chessvault' && typeof obj.ciphertextB64 === 'string';
 }
 
-export async function parseBackupText(
+async function parseBackupText(
   rawText: string,
   passphrase?: string,
 ): Promise<HistoryFile> {

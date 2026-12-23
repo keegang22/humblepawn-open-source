@@ -62,7 +62,7 @@ export function LocalEnginePanel({
     <section
       aria-label="Browser engines"
       data-testid="local-engine-panel"
-      className="shrink-0 space-y-2 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-xs"
+      className="shrink-0 space-y-3 bg-surface p-3 text-xs sm:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">

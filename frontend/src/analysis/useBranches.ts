@@ -1,11 +1,11 @@
 /** Ephemeral variation playback, exploration snapshots, single-move coaching requests, and keyed What-If threads. */
-import { useCallback, useState, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import { explainMove, submitWhatIf } from "../api/client";
 import type { WhatIfThreadState } from "../components/WhatIfChat";
 import type {
   BoardStateRef,
   CitedVariation,
-  CriticalMomentRecord,
+  CoachingVariationOrigin,
   WhatIfResponse,
 } from "../types/api";
 import {
@@ -17,11 +17,14 @@ import type { Account } from "../workspace/useAccount";
 import type { GameAnalysis } from "../workspace/useGameAnalysis";
 import type { WorkspaceControls } from "../workspace/useWorkspace";
 import type { MaiaCalibrationProviders } from "./useMaiaCalibration";
+import { continueExploration, type ScratchpadPly } from "./scratchpad";
+import { coachingStateAt, moveCoachingKey, type MoveCoachingState } from "./moveCoaching";
 
 interface ExplorationStep {
   position: ReplayedPosition;
   san: string | null;
   whatIfKey: string | null;
+  scratchpadPly?: ScratchpadPly;
 }
 
 interface Exploration {
@@ -35,17 +38,22 @@ export function useBranches(
   controls: WorkspaceControls,
   maiaProvidersRef?: RefObject<MaiaCalibrationProviders | null>,
 ) {
-  const { activeGame, setActiveGame } = game;
+  const { activeGame, currentPly, setActiveGame } = game;
   const { byokHeaders, recordUsageSpend, refreshSettings } = account;
   const { setStatusToast } = controls;
   const [exploration, setExploration] = useState<Exploration | null>(null);
+  const scratchpadMoves = useMemo(() => {
+    if (activeGame || !exploration) return [];
+    return exploration.steps.flatMap((step) => step.scratchpadPly ? [step.scratchpadPly] : []);
+  }, [activeGame, exploration]);
   // Clickable variation playback state (never mutates mainline currentPly)
   const [variationPlayback, setVariationPlayback] =
     useState<VariationPlaybackState | null>(null);
 
   // Coaching generation state
-  const [isExplaining, setIsExplaining] = useState(false);
-  const [explainError, setExplainError] = useState<string | null>(null);
+  const [coachingStates, setCoachingStates] = useState<Record<string, MoveCoachingState>>({});
+  const pendingCoaching = useRef(new Set<string>());
+  const activeCoaching = coachingStateAt(coachingStates, activeGame, currentPly);
 
   // What-If interactive sandbox threads keyed by gameId::fenBefore::candidateUci
   const [whatIfThreads, setWhatIfThreads] = useState<
@@ -81,30 +89,24 @@ export function useBranches(
       candidateUci: string,
       candidateSan: string,
       afterSnapshot: ReplayedPosition,
+      scratchpadPly?: ScratchpadPly,
     ) => {
       const { fen: fenBefore, ply: basePly } = basePosition;
       const gameKey = activeGame?.game_id ?? "no-game";
       const threadKey = `${gameKey}::${fenBefore}::${candidateUci}`;
       setVariationPlayback(null);
       setWhatIfViewState("after");
-      setExploration((prev) => {
-        const index = explorationPly + 1;
-        const continuesLine = prev?.steps[explorationPly]?.position.fen === fenBefore;
-        if (continuesLine && prev.steps[index]?.position.fen === afterSnapshot.fen) {
-          return { ...prev, index };
-        }
-        const steps = continuesLine
-          ? prev.steps.slice(0, index)
-          : [{ position: basePosition, san: null, whatIfKey: null }];
-        return {
-          index: steps.length,
-          steps: [...steps, {
-            position: afterSnapshot,
-            san: candidateSan,
-            whatIfKey: activeGame ? threadKey : null,
-          }],
-        };
-      });
+      setExploration((prev) => continueExploration<ExplorationStep>(
+        prev?.steps ?? [],
+        explorationPly,
+        { position: basePosition, san: null, whatIfKey: null },
+        {
+          position: afterSnapshot,
+          san: candidateSan,
+          whatIfKey: activeGame ? threadKey : null,
+          scratchpadPly,
+        },
+      ));
       if (!activeGame) return;
       setWhatIfThreads((prev) => {
         if (prev[threadKey]) return prev;
@@ -132,10 +134,14 @@ export function useBranches(
 
   const handleExplainMove = useCallback(
     async (ply: number, forceRefresh = false) => {
-      if (!activeGame) return;
+      const key = moveCoachingKey(activeGame, ply);
+      if (!activeGame || !key || pendingCoaching.current.has(key)) return;
       const targetGameId = activeGame.game_id;
-      setIsExplaining(true);
-      setExplainError(null);
+      const critical = activeGame.critical_moments.some((moment) => moment.ply === ply);
+      pendingCoaching.current.add(key);
+      setCoachingStates((prev) => ({
+        ...prev, [key]: { ...prev[key], pending: true, error: undefined },
+      }));
       try {
         const maiaCalibration = maiaProvidersRef?.current
           ? await maiaProvidersRef.current.getExplainPayload(ply).catch(() => null)
@@ -150,9 +156,13 @@ export function useBranches(
           byokHeaders,
         );
         recordUsageSpend(res.usage);
-        setActiveGame((prev) => {
-          // Ignore stale coaching reply if the user switched games mid-request.
-          if (!prev || prev.game_id !== targetGameId) return prev;
+        if (res.game_id !== targetGameId || res.ply !== ply) {
+          throw new Error("The coaching response did not match the requested move.");
+        }
+        if (!critical) {
+          setCoachingStates((prev) => ({ ...prev, [key]: { pending: false, explanation: res.explanation } }));
+        } else setActiveGame((prev) => {
+          if (!prev || moveCoachingKey(prev, ply) !== key) return prev;
           return {
             ...prev,
             critical_moments: prev.critical_moments.map((cm) =>
@@ -170,13 +180,11 @@ export function useBranches(
         });
         void refreshSettings();
       } catch (err) {
-        setExplainError(
-          err instanceof Error
-            ? err.message
-            : "Failed to generate coaching explanation.",
-        );
+        const error = err instanceof Error ? err.message : "Failed to generate coaching explanation.";
+        setCoachingStates((prev) => ({ ...prev, [key]: { ...prev[key], pending: false, error } }));
       } finally {
-        setIsExplaining(false);
+        pendingCoaching.current.delete(key);
+        setCoachingStates((prev) => ({ ...prev, [key]: { ...prev[key], pending: false } }));
       }
     },
     [activeGame, byokHeaders, maiaProvidersRef, recordUsageSpend, refreshSettings, setActiveGame],
@@ -184,7 +192,7 @@ export function useBranches(
 
   const handleSelectCoachingVariation = useCallback(
     (
-      moment: CriticalMomentRecord,
+      moment: CoachingVariationOrigin,
       variation: CitedVariation,
       variationIndex: number,
       stepIndex: number,
@@ -393,7 +401,11 @@ export function useBranches(
     explorePosition: exploreStep?.position ?? null,
     exploreLastSan: exploreStep?.san ?? null,
     explorationPly, explorationMaxPly: exploration ? exploration.steps.length - 1 : 0,
+    scratchpadMoves,
     goToExplorationPly, clearExploration, variationPlayback, setVariationPlayback,
-    isExplaining, explainError, setExplainError, handleExplainMove,
+    isExplaining: activeCoaching?.pending ?? false,
+    explainError: activeCoaching?.error ?? null,
+    ordinaryCoaching: activeCoaching?.explanation ?? null,
+    handleExplainMove,
   };
 }

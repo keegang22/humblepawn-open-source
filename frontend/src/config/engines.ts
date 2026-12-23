@@ -3,10 +3,10 @@
 
 import type { Maia3TierChoice, StockfishTierChoice } from "../engines/manifest.ts";
 
-export const DEFAULT_ENGINE_CDN_BASE_URL = "https://assets.humblepawn.org";
+const DEFAULT_ENGINE_CDN_BASE_URL = "https://assets.humblepawn.org";
 export const ENGINE_CACHE_PREFIX = "humblepawn-engines-v";
 export const HEAVY_TIER_THRESHOLD_BYTES = 25 * 1024 * 1024;
-export const ENGINE_PREFS_STORAGE_KEY = "humblepawn_engine_prefs_v1";
+const ENGINE_PREFS_STORAGE_KEY = "humblepawn_engine_prefs_v1";
 
 function readViteEngineCdnBaseUrl(): string | undefined {
   try {
@@ -17,7 +17,7 @@ function readViteEngineCdnBaseUrl(): string | undefined {
   }
 }
 
-export function normalizeCdnBaseUrl(rawUrl: string | undefined): string {
+function normalizeCdnBaseUrl(rawUrl: string | undefined): string {
   const trimmed = (rawUrl ?? "").trim();
   const base = trimmed.length > 0 ? trimmed : DEFAULT_ENGINE_CDN_BASE_URL;
   return base.replace(/\/+$/, "");
@@ -44,7 +44,7 @@ export interface EnginePreferences {
   sparringEngine: SparringEngineChoice;
 }
 
-export const DEFAULT_ENGINE_PREFERENCES: EnginePreferences = {
+const DEFAULT_ENGINE_PREFERENCES: EnginePreferences = {
   stockfishTier: "lite",
   maiaTier: "5m",
   allowHeavyDownloads: false,

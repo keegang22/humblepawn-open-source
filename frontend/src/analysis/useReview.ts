@@ -1,6 +1,7 @@
 /** Coordinates authoritative chess.js timeline replay, persisted board orientation, Active Recall locking, and legal move routing. */
 import { useCallback, useMemo, useState, type RefObject } from "react";
 import { Chess } from "chess.js";
+import { recordScratchpadPly } from "./scratchpad";
 import type { Square as Key } from "chess.js";
 import type { BoardStateRef, CriticalMomentRecord, Side } from "../types/api";
 import {
@@ -33,7 +34,7 @@ export function useReview(
   const branches = useBranches(game, account, controls, maiaProvidersRef);
   const {
     openWhatIfForMove, explorePosition, explorationPly, explorationMaxPly,
-    goToExplorationPly, clearExploration, variationPlayback, setVariationPlayback, setExplainError,
+    goToExplorationPly, clearExploration, variationPlayback, setVariationPlayback,
   } = branches;
   const [orientation, changeOrientation] = useState<Side>(() => {
     const saved = preference("orientation");
@@ -123,12 +124,11 @@ export function useReview(
     (targetPly: number) => {
       setVariationPlayback(null);
       clearExploration();
-      setExplainError(null);
       setRecallNote("");
       setRecallViewState("before");
       setCurrentPly(Math.max(0, Math.min(maxPly, targetPly)));
     },
-    [maxPly, setCurrentPly, clearExploration, setVariationPlayback, setExplainError],
+    [maxPly, setCurrentPly, clearExploration, setVariationPlayback],
   );
 
   const boardPly = variationPlayback ? variationPlayback.stepIndex + 1
@@ -195,8 +195,9 @@ export function useReview(
           return;
         }
 
+        const scratchpadPly = activeGame ? undefined : recordScratchpadPly(moveResult, displayedPosition.ply + 1);
         const afterSnapshot: ReplayedPosition = {
-          ply: displayedPosition.ply,
+          ply: scratchpadPly?.ply ?? displayedPosition.ply,
           fen: board.fen(),
           turn: board.turn() === "w" ? "white" : "black",
           lastMove: [from, to],
@@ -210,6 +211,7 @@ export function useReview(
           candidateUci,
           candidateSan,
           afterSnapshot,
+          scratchpadPly,
         );
       } catch {
         setStatusToast("This move is illegal in the displayed position.");

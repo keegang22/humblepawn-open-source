@@ -438,6 +438,10 @@ export interface PlySummary extends DecisionMetrics {
   clock_seconds: number | null;
 }
 
+export type CoachingVariationOrigin = Pick<
+  CriticalMomentRecord, "game_id" | "ply" | "fen_before" | "fen_after"
+>;
+
 export interface CriticalMomentRecord {
   game_id: string;
   ply: number;
@@ -972,6 +976,8 @@ export interface AuthUser {
   tos_version: string;
   privacy_version: string;
   tos_accepted_at: string;
+  terms_version: string;
+  terms_accepted_at: string;
   created_at: string;
 }
 
@@ -988,7 +994,7 @@ export interface RegisterRequest {
   username: string;
   password: string;
   altcha: string;
-  accepted_tos: boolean;
+  terms_accepted: boolean;
 }
 
 export interface LoginRequest {
@@ -1129,4 +1135,33 @@ export interface SparringMoveResponse {
   game_over: boolean;
   result: string;
   termination: string | null;
+}
+
+export interface ArchiveSelection {
+  chesscom_username: string | null;
+  lichess_username: string | null;
+  count: number | null;
+  time_controls: TimeControlCategory[];
+  from_date: string | null;
+  to_date: string | null;
+}
+
+export interface ArchiveCounts {
+  fetched: number;
+  analyzed: number;
+  skipped: number;
+  failed: number;
+}
+
+export interface ArchiveJob extends ArchiveCounts {
+  id: string;
+  selection: ArchiveSelection;
+  running: boolean;
+}
+
+export interface ArchiveStatus {
+  source: RemoteGameSource;
+  message: string;
+  count?: number;
+  failed?: boolean;
 }
