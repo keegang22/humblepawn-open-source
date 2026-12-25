@@ -50,6 +50,7 @@ import type {
   ResetPasswordRequest,
   WalletKeysResponse,
   WalletKeyUpsertRequest,
+  WebsiteEngineAnalysis,
   WhatIfRequest,
   WhatIfResponse,
 } from "../types/api";
@@ -226,6 +227,14 @@ export function fetchGameDetail(
     `/api/games/${encodeURIComponent(gameId)}`,
     { signal },
   );
+}
+
+export function fetchEngineAnalysisStatus(signal: AbortSignal): Promise<{ enabled: boolean }> {
+  return requestJson("/api/engine-analysis/status", { signal });
+}
+
+export function analyzeEngineMove(gameId: string, ply: number, signal: AbortSignal): Promise<WebsiteEngineAnalysis> {
+  return requestJson("/api/engine-analysis", { method: "POST", body: JSON.stringify({ game_id: gameId, ply }), signal });
 }
 
 export interface AnalyzeStreamHandlers {

@@ -325,6 +325,22 @@ export interface HealthResponse {
   stockfish_version: string;
 }
 
+export interface WebsiteEngineAnalysis {
+  game_id: string;
+  ply: number;
+  played_san: string;
+  tier: "RULES_ONLY" | "OBJECTIVE_ONLY" | "FULL_DETERMINISTIC";
+  ranking_verdict: "UNRESOLVED" | "UNAVAILABLE" | "PRACTICALLY_CLOSE" |
+    "STABLE_SEARCH_PREFERENCE" | "PROVEN_OUTCOME_DIFFERENCE";
+  capabilities: Record<string, "AVAILABLE" | "UNAVAILABLE">;
+  degradations: string[];
+  sections: {
+    section: "summary" | "mechanism" | "recognition_question" | "variations" | "uncertainty";
+    heading: string | null;
+    text: string;
+  }[];
+}
+
 export interface SettingsUpdateRequest {
   chesscom_username?: string | null;
   lichess_username?: string | null;

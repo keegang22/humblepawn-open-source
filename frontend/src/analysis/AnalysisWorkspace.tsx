@@ -1,6 +1,7 @@
 /** Main analysis tab layout wiring board review, eval bar/graph, move list, coach card, local engines, and What-If chat. */
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { RotateCcw } from "lucide-react";
+import { analyzeEngineMove, fetchEngineAnalysisStatus } from "../api/client";
 import { ChessBoardView } from "../components/ChessBoardView";
 import { CoachSidebar } from "../components/CoachSidebar";
 import { EvalBar } from "../components/EvalBar";
@@ -10,6 +11,7 @@ import { LocalEnginePanel } from "../components/LocalEnginePanel";
 import { MoveListPanel, ScratchpadMoveList } from "../components/MoveListPanel";
 import { WhatIfChat } from "../components/WhatIfChat";
 import { ANALYZE_ACTION_LABEL } from "../config/brand";
+import type { WebsiteEngineAnalysis } from "../types/api";
 import type { Account } from "../workspace/useAccount";
 import type { GameAnalysis } from "../workspace/useGameAnalysis";
 import type { WorkspaceControls } from "../workspace/useWorkspace";
@@ -22,6 +24,79 @@ import { useReview } from "./useReview";
 const studyTabs = ["Coach", "Engines", "Moves"] as const;
 type StudyTab = (typeof studyTabs)[number];
 
+const engineTiers: Record<WebsiteEngineAnalysis["tier"], string> = {
+  RULES_ONLY: "Rules only",
+  OBJECTIVE_ONLY: "Objective analysis",
+  FULL_DETERMINISTIC: "Full deterministic analysis",
+};
+
+const rankingMessages: Record<WebsiteEngineAnalysis["ranking_verdict"], string> = {
+  UNAVAILABLE: "Move preference is unavailable.",
+  UNRESOLVED: "The evidence did not establish a move preference.",
+  PRACTICALLY_CLOSE: "The examined moves were practically close.",
+  STABLE_SEARCH_PREFERENCE: "Repeated searches established a preference among the examined moves.",
+  PROVEN_OUTCOME_DIFFERENCE: "Exact evidence established an outcome difference.",
+};
+
+function VerifiedMoveAnalysis({ gameId, ply, san }: { gameId: string; ply: number; san: string }) {
+  const [result, setResult] = useState<WebsiteEngineAnalysis | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+
+  async function analyze() {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setPending(true);
+    setError(null);
+    try {
+      const next = await analyzeEngineMove(gameId, ply, controller.signal);
+      if (next.game_id !== gameId || next.ply !== ply || next.played_san !== san) {
+        throw new Error("The position changed. Reopen the game and try again.");
+      }
+      if (!controller.signal.aborted) setResult(next);
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : "Engine analysis is temporarily unavailable.");
+      }
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setPending(false);
+    }
+  }
+
+  return (
+    <section aria-label="Verified move analysis" className="mx-3 my-3 space-y-3 rounded-xl border border-line bg-elevated p-4 text-sm text-ink">
+      <h3 className="font-semibold">Verified move analysis</h3>
+      <p className="text-ink-secondary">Position before {san}</p>
+      {!result && (
+        <button type="button" onClick={() => void analyze()} disabled={pending}
+          className="min-h-10 rounded-lg border border-line-strong px-3 font-semibold hover:bg-interactive disabled:opacity-50">
+          {pending ? "Analyzing move…" : "Analyze this move"}
+        </button>
+      )}
+      {error && <p role="alert" className="text-ink">{error}</p>}
+      {result && (
+        <div role="status" className="space-y-3">
+          <p className="text-ink-secondary">{engineTiers[result.tier]}</p>
+          {result.capabilities.stockfish === "UNAVAILABLE" && <p>Stockfish analysis is unavailable.</p>}
+          {result.capabilities.maia3 === "UNAVAILABLE" && <p>Maia-3 policy is unavailable.</p>}
+          <p>{rankingMessages[result.ranking_verdict]}</p>
+          {result.sections.length === 0 && <p>No verified explanation was available for this move.</p>}
+          {result.sections.map((section, index) => (
+            <div key={`${section.section}-${index}`}>
+              {section.heading && <h4 className="font-semibold">{section.heading}</h4>}
+              <p>{section.text}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function AnalysisWorkspace({ game, controls, account }: {
   game: GameAnalysis;
   controls: WorkspaceControls;
@@ -32,6 +107,16 @@ export function AnalysisWorkspace({ game, controls, account }: {
   const studyId = useId();
   const studyTabRefs = useRef<Partial<Record<StudyTab, HTMLButtonElement | null>>>({});
   const gameId = activeGame?.game_id ?? null;
+  const [engineAnalysisEnabled, setEngineAnalysisEnabled] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchEngineAnalysisStatus(controller.signal).then(({ enabled }) => {
+      if (!controller.signal.aborted) setEngineAnalysisEnabled(enabled);
+    }).catch(() => {
+      if (!controller.signal.aborted) setEngineAnalysisEnabled(false);
+    });
+    return () => controller.abort();
+  }, []);
   const awaitingAnalysis = activeGame !== null && !activeGame.is_analyzed;
   const [studySelection, setStudySelection] = useState<{ gameId: typeof gameId; tab: StudyTab } | null>(null);
   const studyTab = studySelection?.gameId === gameId
@@ -76,6 +161,8 @@ export function AnalysisWorkspace({ game, controls, account }: {
     handleUserMove, clampedPly, boardPly, boardMaxPly, orientation, whatIfSubmittingKey, whatIfViewState,
     setWhatIfViewState, handleWhatIfDraftChange, handleSubmitWhatIf, handleSelectWhatIfVariation,
   } = review;
+  const engineMove = engineAnalysisEnabled && !isRecallLocked && !variationPlayback && !explorePosition
+    ? activeGame?.plies.find(({ ply }) => ply === clampedPly) : undefined;
   const {
     evalBarWinPctWhite, evalBarSource, semanticArrows, analysisElo,
     localStockfishEnabled, setLocalStockfishEnabled, browserStockfish,
@@ -304,6 +391,10 @@ export function AnalysisWorkspace({ game, controls, account }: {
             hidden={!isFullscreen && studyTab !== "Coach"} tabIndex={isFullscreen ? undefined : 0}>
             {!activeGame && (scratchpad ?? moveList)}
             {coach}
+            {gameId && engineMove && (isFullscreen || studyTab === "Coach") && (
+              <VerifiedMoveAnalysis key={`${gameId}:${engineMove.ply}`} gameId={gameId}
+                ply={engineMove.ply} san={engineMove.played_san} />
+            )}
             {awaitingAnalysis && (
               <div className="space-y-3 p-4 text-sm text-ink-secondary">
                 <p>Analyze with Stockfish 19 to find key moments, or open the Moves tab to step through the game.</p>
