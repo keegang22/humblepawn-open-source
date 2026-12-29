@@ -1,0 +1,235 @@
+{
+  "$defs": {
+    "EvidenceTag": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "horizon_plies": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Horizon Plies"
+        },
+        "quantifier": {
+          "$ref": "#/$defs/Quantifier"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanatoryRelation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "source",
+        "scope",
+        "status",
+        "quantifier"
+      ],
+      "title": "EvidenceTag",
+      "type": "object"
+    },
+    "ExplanatoryRelation": {
+      "enum": [
+        "DIRECT_BOARD_CHANGE",
+        "LEGALITY_CHANGE",
+        "CONDITIONAL_CONSEQUENCE",
+        "RESOURCE_ENABLED",
+        "RESOURCE_PREVENTED",
+        "RESOURCE_COST_CHANGED",
+        "SEARCH_SUPPORTED_MECHANISM",
+        "EXACT_OUTCOME_DIFFERENCE",
+        "UNESTABLISHED_ATTRIBUTION"
+      ],
+      "title": "ExplanatoryRelation",
+      "type": "string"
+    },
+    "Quantifier": {
+      "enum": [
+        "EXISTS",
+        "FOR_ALL",
+        "EXACTLY_ONE",
+        "AT_LEAST_ONE",
+        "SOME_EXAMINED",
+        "POLICY_EXPECTATION"
+      ],
+      "title": "Quantifier",
+      "type": "string"
+    },
+    "Scope": {
+      "enum": [
+        "CURRENT_POSITION",
+        "SPECIFIC_ACTION",
+        "SPECIFIC_CONTINUATION",
+        "EXAMINED_CONTINUATIONS",
+        "ALL_LEGAL_RESPONSES",
+        "POLICY_WEIGHTED_CONTINUATIONS",
+        "DECLARED_HORIZON",
+        "SPECIFIC_PLAYER_HISTORY"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "Source": {
+      "enum": [
+        "GAME_RECORD",
+        "CHESS_RULES",
+        "EXACT_TABLEBASE",
+        "EXHAUSTIVE_PROOF",
+        "STOCKFISH_SEARCH",
+        "HUMAN_POLICY_MODEL",
+        "PLAYER_SELF_REPORT",
+        "SYMBOLIC_DETECTOR",
+        "EDUCATIONAL_RULE",
+        "UNAVAILABLE"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "VERIFIED",
+        "SEARCH_SUPPORTED",
+        "SEARCH_STABLE",
+        "MODEL_PREDICTED",
+        "CONDITIONAL",
+        "HYPOTHESIZED",
+        "REFUTED",
+        "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "best_overall_value": {
+      "title": "Best Overall Value",
+      "type": "number"
+    },
+    "best_qualifying_value": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Best Qualifying Value"
+    },
+    "candidate_restricted_notice": {
+      "title": "Candidate Restricted Notice",
+      "type": "string"
+    },
+    "candidate_set_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Candidate Set Ids",
+      "type": "array"
+    },
+    "cost_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Cost Id",
+      "type": "string"
+    },
+    "cost_value": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Cost Value"
+    },
+    "decision_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "evidence_tag": {
+      "$ref": "#/$defs/EvidenceTag"
+    },
+    "goal_predicate_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Goal Predicate Id",
+      "type": "string"
+    },
+    "metric_unit": {
+      "enum": [
+        "EXPECTED_SCORE",
+        "CENTIPAWNS"
+      ],
+      "title": "Metric Unit",
+      "type": "string"
+    },
+    "qualifying_subset_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Qualifying Subset Ids",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "cost_id",
+    "decision_id",
+    "goal_predicate_id",
+    "candidate_set_ids",
+    "qualifying_subset_ids",
+    "metric_unit",
+    "best_overall_value",
+    "best_qualifying_value",
+    "cost_value",
+    "candidate_restricted_notice",
+    "evidence_tag"
+  ],
+  "title": "ResourceCost",
+  "type": "object"
+}

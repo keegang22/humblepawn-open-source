@@ -1,0 +1,181 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "analysis_cutoff_ply": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Analysis Cutoff Ply"
+    },
+    "black_rating": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Black Rating"
+    },
+    "clocks_ms_by_ply": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Clocks Ms By Ply",
+      "type": "object"
+    },
+    "game_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Game Id",
+      "type": "string"
+    },
+    "headers": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Headers",
+      "type": "object"
+    },
+    "is_ephemeral": {
+      "title": "Is Ephemeral",
+      "type": "boolean"
+    },
+    "parsed_time_control": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Parsed Time Control"
+    },
+    "rating_system": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Rating System"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_format": {
+      "enum": [
+        "PGN",
+        "FEN"
+      ],
+      "title": "Source Format",
+      "type": "string"
+    },
+    "starting_fen": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Starting Fen",
+      "type": "string"
+    },
+    "termination_header": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Termination Header"
+    },
+    "time_control_raw": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Time Control Raw"
+    },
+    "untrusted_comments_by_ply": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Untrusted Comments By Ply",
+      "type": "object"
+    },
+    "variant": {
+      "const": "standard",
+      "title": "Variant",
+      "type": "string"
+    },
+    "white_rating": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "White Rating"
+    }
+  },
+  "required": [
+    "game_id",
+    "source_format",
+    "variant",
+    "starting_fen",
+    "headers",
+    "white_rating",
+    "black_rating",
+    "rating_system",
+    "time_control_raw",
+    "parsed_time_control",
+    "termination_header",
+    "clocks_ms_by_ply",
+    "untrusted_comments_by_ply",
+    "is_ephemeral",
+    "analysis_cutoff_ply"
+  ],
+  "title": "GameContext",
+  "type": "object"
+}

@@ -1,0 +1,93 @@
+{
+  "$defs": {
+    "FalsificationOutcome": {
+      "enum": [
+        "SURVIVED",
+        "REFUTED",
+        "REQUIRES_QUALIFICATION",
+        "INSUFFICIENT_SEARCH",
+        "NOT_APPLICABLE"
+      ],
+      "title": "FalsificationOutcome",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "comparison_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Comparison Id",
+      "type": "string"
+    },
+    "counterexamples_found": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Counterexamples Found",
+      "type": "array"
+    },
+    "distinguishing_fact_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Distinguishing Fact Ids",
+      "type": "array"
+    },
+    "falsification_outcome": {
+      "$ref": "#/$defs/FalsificationOutcome"
+    },
+    "hypothesis_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Hypothesis Id",
+      "type": "string"
+    },
+    "mechanism_chain": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Mechanism Chain",
+      "type": "array"
+    },
+    "proposed_mechanism": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Proposed Mechanism",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "score_components": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Score Components",
+      "type": "object"
+    },
+    "supporting_fact_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supporting Fact Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "hypothesis_id",
+    "comparison_id",
+    "proposed_mechanism",
+    "mechanism_chain",
+    "supporting_fact_ids",
+    "distinguishing_fact_ids",
+    "falsification_outcome",
+    "counterexamples_found",
+    "score_components"
+  ],
+  "title": "ExplanationHypothesis",
+  "type": "object"
+}

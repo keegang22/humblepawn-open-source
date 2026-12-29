@@ -1,10 +1,18 @@
 # HumblePawn corresponding source
 
-This repository contains the browser client source for HumblePawn V0.26 and the Maia-3 conversion tools. The browser client corresponds to HumblePawn commit `3c839e362018f1a322d7dc33861ab55b3d363441`. The [previous published source](https://github.com/keegang22/humblepawn-open-source/tree/fe07e52) preserves the earlier browser release. The social share image is served by the website. This checkout excludes the backend, account data and model binaries.
+This repository contains the HumblePawn browser client, website backend, chess analysis engine and Maia-3 conversion tools. The source matches HumblePawn development commit `66b7f8c`, which can be newer than the running website. The [previous published source](https://github.com/keegang22/humblepawn-open-source/tree/5093b0f) preserves the earlier browser release. The social share image is served by the website. Account data, credentials, deployment settings, the test suite and model binaries are not included.
+
+## Engine and backend
+
+The analysis engine in `src/chess_coach/` and the website backend in `backend/app/` are distributed under [AGPL version 3](AGPL-3.0.txt), with their settings, schemas, benchmarks, build files and scripts. Copyright 2026 HumblePawn contributors. Provided without warranty. Third-party components keep their own licenses. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+- Build the website with `docker build .`. It needs a PostgreSQL `DATABASE_URL`, `JWT_SECRET_KEY` and `BYOK_ENCRYPTION_KEYS` at run time.
+- Build the engine service with `docker build -f Dockerfile.engine --target runtime-cpu .`. See [ENGINE_DEPLOYMENT.md](docs/ENGINE_DEPLOYMENT.md).
+- `artifacts/lock.json` pins every downloaded engine and model file by SHA-256. Maia-3 checkpoints come from CSSLab and are not redistributed here.
 
 ## Browser release
 
-The combined browser client in `frontend/` is distributed under [GPL version 3](GPL-3.0.txt), with the Maia worker and model release under [AGPL version 3](AGPL-3.0.txt). Copyright 2026 HumblePawn contributors. Provided without warranty. Third-party components retain their own notices and licenses. This grant covers this published client, not the service or trademarks.
+The combined browser client in `frontend/` is distributed under [GPL version 3](GPL-3.0.txt), with the Maia worker and model release under [AGPL version 3](AGPL-3.0.txt). Copyright 2026 HumblePawn contributors. Provided without warranty. Third-party components retain their own notices and licenses. This grant does not cover trademarks.
 
 From `frontend/`, run `npm ci` and `npm run build`. The build was verified with Node 26.15.1 and npm 11.21.3. Run `npm run test:engines` for the browser engine unit tests. The client expects the HumblePawn HTTP API at the same origin. Dependency terms are in [NOTICES.md](NOTICES.md), the [Tailwind CSS license](frontend/public/TAILWINDCSS-LICENSE.txt) and the [ONNX Runtime license](ONNX-Runtime-LICENSE.txt). The [earlier Chessground browser release](https://github.com/keegang22/humblepawn-open-source/tree/341130002b8a5a1089f774616dc22c87bc61a1f1) remains available.
 

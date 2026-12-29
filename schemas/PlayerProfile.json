@@ -1,0 +1,81 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "is_hypothetical_rating": {
+      "title": "Is Hypothetical Rating",
+      "type": "boolean"
+    },
+    "longitudinal_consent": {
+      "title": "Longitudinal Consent",
+      "type": "boolean"
+    },
+    "preferred_detail_level": {
+      "enum": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "title": "Preferred Detail Level",
+      "type": "integer"
+    },
+    "preferred_style_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Preferred Style Id",
+      "type": "string"
+    },
+    "profile_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Profile Hash",
+      "type": "string"
+    },
+    "profile_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Profile Id",
+      "type": "string"
+    },
+    "rating": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Rating"
+    },
+    "rating_system": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Rating System"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "profile_id",
+    "profile_hash",
+    "rating",
+    "rating_system",
+    "is_hypothetical_rating",
+    "preferred_detail_level",
+    "preferred_style_id",
+    "longitudinal_consent"
+  ],
+  "title": "PlayerProfile",
+  "type": "object"
+}

@@ -1,7 +1,7 @@
 /** Main analysis tab layout wiring board review, eval bar/graph, move list, coach card, local engines, and What-If chat. */
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { RotateCcw } from "lucide-react";
-import { analyzeEngineMove, fetchEngineAnalysisStatus } from "../api/client";
+import { MoveDiagonal2, RotateCcw } from "lucide-react";
+import { fetchEngineAnalysisStatus } from "../api/client";
 import { ChessBoardView } from "../components/ChessBoardView";
 import { CoachSidebar } from "../components/CoachSidebar";
 import { EvalBar } from "../components/EvalBar";
@@ -11,11 +11,12 @@ import { LocalEnginePanel } from "../components/LocalEnginePanel";
 import { MoveListPanel, ScratchpadMoveList } from "../components/MoveListPanel";
 import { WhatIfChat } from "../components/WhatIfChat";
 import { ANALYZE_ACTION_LABEL } from "../config/brand";
-import type { WebsiteEngineAnalysis } from "../types/api";
 import type { Account } from "../workspace/useAccount";
 import type { GameAnalysis } from "../workspace/useGameAnalysis";
 import type { WorkspaceControls } from "../workspace/useWorkspace";
 import { BoardControls, BoardHeader } from "./BoardControls";
+import { EngineEvidenceDetails, useEngineEvidence } from "./engineEvidence";
+import { useBoardSize } from "./useBoardSize";
 import { useBoardKeys } from "./useBoardKeys";
 import { useEvaluation } from "./useEvaluation";
 import { useMaiaCalibration, type MaiaCalibrationProviders } from "./useMaiaCalibration";
@@ -23,79 +24,6 @@ import { useReview } from "./useReview";
 
 const studyTabs = ["Coach", "Engines", "Moves"] as const;
 type StudyTab = (typeof studyTabs)[number];
-
-const engineTiers: Record<WebsiteEngineAnalysis["tier"], string> = {
-  RULES_ONLY: "Rules only",
-  OBJECTIVE_ONLY: "Objective analysis",
-  FULL_DETERMINISTIC: "Full deterministic analysis",
-};
-
-const rankingMessages: Record<WebsiteEngineAnalysis["ranking_verdict"], string> = {
-  UNAVAILABLE: "Move preference is unavailable.",
-  UNRESOLVED: "The evidence did not establish a move preference.",
-  PRACTICALLY_CLOSE: "The examined moves were practically close.",
-  STABLE_SEARCH_PREFERENCE: "Repeated searches established a preference among the examined moves.",
-  PROVEN_OUTCOME_DIFFERENCE: "Exact evidence established an outcome difference.",
-};
-
-function VerifiedMoveAnalysis({ gameId, ply, san }: { gameId: string; ply: number; san: string }) {
-  const [result, setResult] = useState<WebsiteEngineAnalysis | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
-
-  async function analyze() {
-    if (request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setPending(true);
-    setError(null);
-    try {
-      const next = await analyzeEngineMove(gameId, ply, controller.signal);
-      if (next.game_id !== gameId || next.ply !== ply || next.played_san !== san) {
-        throw new Error("The position changed. Reopen the game and try again.");
-      }
-      if (!controller.signal.aborted) setResult(next);
-    } catch (failure) {
-      if (!controller.signal.aborted) {
-        setError(failure instanceof Error ? failure.message : "Engine analysis is temporarily unavailable.");
-      }
-    } finally {
-      request.current = null;
-      if (!controller.signal.aborted) setPending(false);
-    }
-  }
-
-  return (
-    <section aria-label="Verified move analysis" className="mx-3 my-3 space-y-3 rounded-xl border border-line bg-elevated p-4 text-sm text-ink">
-      <h3 className="font-semibold">Verified move analysis</h3>
-      <p className="text-ink-secondary">Position before {san}</p>
-      {!result && (
-        <button type="button" onClick={() => void analyze()} disabled={pending}
-          className="min-h-10 rounded-lg border border-line-strong px-3 font-semibold hover:bg-interactive disabled:opacity-50">
-          {pending ? "Analyzing move…" : "Analyze this move"}
-        </button>
-      )}
-      {error && <p role="alert" className="text-ink">{error}</p>}
-      {result && (
-        <div role="status" className="space-y-3">
-          <p className="text-ink-secondary">{engineTiers[result.tier]}</p>
-          {result.capabilities.stockfish === "UNAVAILABLE" && <p>Stockfish analysis is unavailable.</p>}
-          {result.capabilities.maia3 === "UNAVAILABLE" && <p>Maia-3 policy is unavailable.</p>}
-          <p>{rankingMessages[result.ranking_verdict]}</p>
-          {result.sections.length === 0 && <p>No verified explanation was available for this move.</p>}
-          {result.sections.map((section, index) => (
-            <div key={`${section.section}-${index}`}>
-              {section.heading && <h4 className="font-semibold">{section.heading}</h4>}
-              <p>{section.text}</p>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
 
 export function AnalysisWorkspace({ game, controls, account }: {
   game: GameAnalysis;
@@ -163,6 +91,8 @@ export function AnalysisWorkspace({ game, controls, account }: {
   } = review;
   const engineMove = engineAnalysisEnabled && !isRecallLocked && !variationPlayback && !explorePosition
     ? activeGame?.plies.find(({ ply }) => ply === clampedPly) : undefined;
+  const engine = useEngineEvidence(gameId, engineMove);
+  const board = useBoardSize(isFullscreen);
   const {
     evalBarWinPctWhite, evalBarSource, semanticArrows, analysisElo,
     localStockfishEnabled, setLocalStockfishEnabled, browserStockfish,
@@ -215,6 +145,7 @@ export function AnalysisWorkspace({ game, controls, account }: {
       onSelectPly={goToPly}
       variationPlayback={variationPlayback}
       onSelectVariationMove={handleSelectCoachingVariation}
+      engine={engine}
     />
   );
   const analyze = activeGame ? () => {
@@ -245,22 +176,22 @@ export function AnalysisWorkspace({ game, controls, account }: {
     }`}>
       {/* Center Board Column */}
       <div
+        ref={board.columnRef}
         className={`flex min-w-0 shrink-0 flex-col items-center ${
           isFullscreen
             ? "h-dvh flex-1 overflow-y-auto p-3"
-            : "p-2.5 sm:p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+            : "p-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
         }`}
       >
         <div
-          className={`flex w-full shrink-0 flex-col gap-2 ${
-            isFullscreen ? "my-auto max-w-[920px]" : "max-w-[680px]"
-          }`}
+          ref={board.contentRef}
+          className={`flex w-full max-w-full shrink-0 flex-col gap-1.5 ${isFullscreen ? "my-auto" : ""}`}
+          style={board.size === null ? undefined : { width: Math.max(560, board.size + 60) }}
         >
           <EngineDownloadBanner />
-          <BoardHeader review={review} controls={controls} />
 
           {/* Top Player Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-1 px-1 text-xs sm:pl-10">
+          <BoardHeader review={review} controls={controls}>
             <div className="flex min-w-0 items-center gap-2">
               <span
                 className={`h-3 w-3 rounded-xs border ${
@@ -298,17 +229,17 @@ export function AnalysisWorkspace({ game, controls, account }: {
                 {activeGame ? `Exploring ${exploreLastSan ?? ""} · Reset` : "Reset"}
               </button>
             ) : null}
-          </div>
+          </BoardHeader>
 
           {/* Eval Bar + Board */}
-          <div className="flex items-stretch justify-center gap-2">
+          <div ref={board.boardRef} className="flex items-stretch justify-center gap-2">
             <EvalBar
               winPctWhite={evalBarWinPctWhite}
               orientation={orientation}
               hidden={isRecallLocked}
               source={evalBarSource}
             />
-            <div className={isFullscreen ? "min-w-0" : "aspect-square min-w-0 flex-1"}>
+            <div className="relative min-w-0" style={{ width: board.size ?? "100%" }}>
               <ChessBoardView
                 fen={displayedPosition.fen}
                 orientation={orientation}
@@ -318,14 +249,22 @@ export function AnalysisWorkspace({ game, controls, account }: {
                 legalDests={displayedPosition.legalDests}
                 autoShapes={semanticArrows}
                 onUserMove={handleUserMove}
-                fullscreen={isFullscreen}
-                fitContainer={!isFullscreen}
+                fitContainer
               />
+              <button
+                type="button"
+                {...board.handleProps}
+                aria-label="Resize board"
+                title="Drag to resize the board. Double-click to fit the window."
+                className="absolute -right-4 -bottom-1 z-10 inline-flex size-4 cursor-nwse-resize touch-none items-center justify-center rounded border border-line-strong bg-elevated text-ink-secondary hover:bg-interactive hover:text-ink"
+              >
+                <MoveDiagonal2 className="size-3" aria-hidden="true" />
+              </button>
             </div>
           </div>
 
           {/* Bottom Player Bar */}
-          <div className="flex items-center justify-between px-1 text-xs sm:pl-10">
+          <div ref={board.lastRowRef} className="flex items-center justify-between px-1 text-xs sm:pl-10">
             <div className="flex min-w-0 items-center gap-2">
               <span
                 className={`h-3 w-3 rounded-xs border ${
@@ -391,9 +330,19 @@ export function AnalysisWorkspace({ game, controls, account }: {
             hidden={!isFullscreen && studyTab !== "Coach"} tabIndex={isFullscreen ? undefined : 0}>
             {!activeGame && (scratchpad ?? moveList)}
             {coach}
-            {gameId && engineMove && (isFullscreen || studyTab === "Coach") && (
-              <VerifiedMoveAnalysis key={`${gameId}:${engineMove.ply}`} gameId={gameId}
-                ply={engineMove.ply} san={engineMove.played_san} />
+            {awaitingAnalysis && engine && (
+              <section aria-label="Verified move analysis" className="mx-3 my-3 space-y-3 rounded-xl border border-line bg-elevated p-3 text-ink">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold">{engine.san}</h2>
+                  {!engine.result && (
+                    <button type="button" onClick={engine.run} disabled={engine.pending}
+                      className="min-h-9 rounded-lg bg-blue-700 px-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-55 dark:bg-blue-600 dark:hover:bg-blue-500">
+                      {engine.pending ? "Analyzing…" : "Analyze with AI"}
+                    </button>
+                  )}
+                </div>
+                <EngineEvidenceDetails engine={engine} />
+              </section>
             )}
             {awaitingAnalysis && (
               <div className="space-y-3 p-4 text-sm text-ink-secondary">

@@ -1,0 +1,362 @@
+{
+  "$defs": {
+    "EvidenceTag": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "horizon_plies": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Horizon Plies"
+        },
+        "quantifier": {
+          "$ref": "#/$defs/Quantifier"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanatoryRelation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "source",
+        "scope",
+        "status",
+        "quantifier"
+      ],
+      "title": "EvidenceTag",
+      "type": "object"
+    },
+    "ExplanatoryRelation": {
+      "enum": [
+        "DIRECT_BOARD_CHANGE",
+        "LEGALITY_CHANGE",
+        "CONDITIONAL_CONSEQUENCE",
+        "RESOURCE_ENABLED",
+        "RESOURCE_PREVENTED",
+        "RESOURCE_COST_CHANGED",
+        "SEARCH_SUPPORTED_MECHANISM",
+        "EXACT_OUTCOME_DIFFERENCE",
+        "UNESTABLISHED_ATTRIBUTION"
+      ],
+      "title": "ExplanatoryRelation",
+      "type": "string"
+    },
+    "Quantifier": {
+      "enum": [
+        "EXISTS",
+        "FOR_ALL",
+        "EXACTLY_ONE",
+        "AT_LEAST_ONE",
+        "SOME_EXAMINED",
+        "POLICY_EXPECTATION"
+      ],
+      "title": "Quantifier",
+      "type": "string"
+    },
+    "Scope": {
+      "enum": [
+        "CURRENT_POSITION",
+        "SPECIFIC_ACTION",
+        "SPECIFIC_CONTINUATION",
+        "EXAMINED_CONTINUATIONS",
+        "ALL_LEGAL_RESPONSES",
+        "POLICY_WEIGHTED_CONTINUATIONS",
+        "DECLARED_HORIZON",
+        "SPECIFIC_PLAYER_HISTORY"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "Source": {
+      "enum": [
+        "GAME_RECORD",
+        "CHESS_RULES",
+        "EXACT_TABLEBASE",
+        "EXHAUSTIVE_PROOF",
+        "STOCKFISH_SEARCH",
+        "HUMAN_POLICY_MODEL",
+        "PLAYER_SELF_REPORT",
+        "SYMBOLIC_DETECTOR",
+        "EDUCATIONAL_RULE",
+        "UNAVAILABLE"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "VERIFIED",
+        "SEARCH_SUPPORTED",
+        "SEARCH_STABLE",
+        "MODEL_PREDICTED",
+        "CONDITIONAL",
+        "HYPOTHESIZED",
+        "REFUTED",
+        "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "WDLDistribution": {
+      "additionalProperties": false,
+      "properties": {
+        "draw_permille": {
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Draw Permille",
+          "type": "integer"
+        },
+        "loss_permille": {
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Loss Permille",
+          "type": "integer"
+        },
+        "perspective": {
+          "enum": [
+            "WHITE",
+            "BLACK",
+            "DECISION_MAKER"
+          ],
+          "title": "Perspective",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "win_permille": {
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Win Permille",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "win_permille",
+        "draw_permille",
+        "loss_permille",
+        "perspective",
+        "source"
+      ],
+      "title": "WDLDistribution",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "calibrated_legal_probs": {
+      "anyOf": [
+        {
+          "patternProperties": {
+            "^[a-h][1-8][a-h][1-8][qrbn]?$": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Calibrated Legal Probs"
+    },
+    "calibration_temperature": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Calibration Temperature"
+    },
+    "checkpoint_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Checkpoint Sha256",
+      "type": "string"
+    },
+    "evidence_tag": {
+      "$ref": "#/$defs/EvidenceTag"
+    },
+    "history_frames_used": {
+      "maximum": 8,
+      "minimum": 0,
+      "title": "History Frames Used",
+      "type": "integer"
+    },
+    "history_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "History Id",
+      "type": "string"
+    },
+    "is_hypothetical_elo": {
+      "title": "Is Hypothetical Elo",
+      "type": "boolean"
+    },
+    "model_variant": {
+      "enum": [
+        "maia3-5m",
+        "maia3-23m",
+        "maia3-79m"
+      ],
+      "title": "Model Variant",
+      "type": "string"
+    },
+    "oppo_elo": {
+      "title": "Oppo Elo",
+      "type": "integer"
+    },
+    "policy_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Policy Id",
+      "type": "string"
+    },
+    "raw_legal_log_probs": {
+      "patternProperties": {
+        "^[a-h][1-8][a-h][1-8][qrbn]?$": {
+          "type": "number"
+        }
+      },
+      "title": "Raw Legal Log Probs",
+      "type": "object"
+    },
+    "raw_legal_probs": {
+      "patternProperties": {
+        "^[a-h][1-8][a-h][1-8][qrbn]?$": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "title": "Raw Legal Probs",
+      "type": "object"
+    },
+    "sampled_move_uci": {
+      "anyOf": [
+        {
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Sampled Move Uci"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "self_elo": {
+      "title": "Self Elo",
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "AVAILABLE",
+        "UNAVAILABLE"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "temperature_adjusted_probs": {
+      "anyOf": [
+        {
+          "patternProperties": {
+            "^[a-h][1-8][a-h][1-8][qrbn]?$": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Temperature Adjusted Probs"
+    },
+    "value_head_wdl": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WDLDistribution"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "policy_id",
+    "history_id",
+    "model_variant",
+    "checkpoint_sha256",
+    "self_elo",
+    "oppo_elo",
+    "is_hypothetical_elo",
+    "history_frames_used",
+    "raw_legal_probs",
+    "raw_legal_log_probs",
+    "calibrated_legal_probs",
+    "calibration_temperature",
+    "temperature_adjusted_probs",
+    "sampled_move_uci",
+    "value_head_wdl",
+    "status",
+    "evidence_tag"
+  ],
+  "title": "HumanPolicy",
+  "type": "object"
+}

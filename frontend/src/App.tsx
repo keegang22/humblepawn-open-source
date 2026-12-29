@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useState } from "react";
+import { Heart } from "lucide-react";
 import { PrimaryNavigation, WorkspaceFooter } from "./components/GamesDrawer";
 import { Navbar } from "./components/Navbar";
 import { APP_NAME, GUIDE_PATH, HOME_DESCRIPTION, HOME_HEADING, PGN_PATH, PUZZLES_PATH } from "./config/brand";
@@ -77,15 +78,25 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
   return (
     <div className={`flex h-dvh w-full flex-col bg-canvas text-ink ${isFullscreen ? "overflow-hidden" : "min-h-[32rem]"}`}>
       {!isFullscreen && (
-        <header className="sticky top-0 z-30 grid h-12 shrink-0 grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-line bg-surface px-2 sm:px-4 lg:h-14 lg:grid-cols-[1fr_auto_1fr] lg:gap-3">
-          <span className="whitespace-nowrap text-sm font-bold sm:text-base">{APP_NAME}</span>
+        <header className="sticky top-0 z-30 grid h-12 shrink-0 grid-cols-[auto_1fr_auto] items-center gap-2 border-b border-line bg-surface px-2 sm:px-4 lg:grid-cols-[1fr_auto_1fr] lg:gap-3">
+          <div className="flex items-center gap-1.5">
+            <span className="brand-name whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg">{APP_NAME}</span>
+            <button
+              type="button"
+              aria-label="Support the Project"
+              title="Support the Project"
+              onClick={() => setSupportOpen(true)}
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#BE185D] text-white transition hover:bg-[#9D174D]"
+            >
+              <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
           <PrimaryNavigation activeAppTab={activeTab} onSelectAppTab={setActiveTab} />
           <Navbar
             authUser={authUser}
             onOpenAuth={handleOpenAuth}
             onSelectStats={() => setActiveTab("stats")}
             onOpenSettings={() => showSettings()}
-            onOpenSupport={() => setSupportOpen(true)}
             onLogout={() => void handleLogout()}
             wallet={wallet}
             serverWalletKeys={serverWalletKeys}
@@ -143,7 +154,7 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
         </div>
       )}
       <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-        <div className={activeTab === "analysis" ? "flex min-h-0 min-w-0 flex-1 flex-col xl:flex-row" : "hidden"}>
+        <div className={activeTab === "analysis" ? "flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row" : "hidden"}>
           <Navigation controls={controls} account={account} library={library} game={game} />
           <div className="flex min-h-0 min-w-0 flex-1">
             <AnalysisWorkspace key={game.activeGame?.game_id ?? "empty"} controls={controls} account={account} game={game} />
@@ -153,6 +164,7 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
           {(viewedStats || activeTab === "stats") && (
           <LeakDashboard
             visible={activeTab === "stats"}
+            isSignedIn={Boolean(authUser)}
             key={authUser?.user_id ?? "guest"}
             settings={settings}
             wallet={wallet}

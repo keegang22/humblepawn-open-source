@@ -1,0 +1,135 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "bound": {
+      "enum": [
+        "EXACT",
+        "LOWERBOUND",
+        "UPPERBOUND"
+      ],
+      "title": "Bound",
+      "type": "string"
+    },
+    "depth": {
+      "minimum": 0,
+      "title": "Depth",
+      "type": "integer"
+    },
+    "event_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Event Id",
+      "type": "string"
+    },
+    "is_coherent_complete_iteration": {
+      "title": "Is Coherent Complete Iteration",
+      "type": "boolean"
+    },
+    "multipv_index": {
+      "exclusiveMinimum": 0,
+      "title": "Multipv Index",
+      "type": "integer"
+    },
+    "nodes": {
+      "minimum": 0,
+      "title": "Nodes",
+      "type": "integer"
+    },
+    "pv_uci": {
+      "items": {
+        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+        "type": "string"
+      },
+      "title": "Pv Uci",
+      "type": "array"
+    },
+    "raw_score_type": {
+      "enum": [
+        "cp",
+        "mate"
+      ],
+      "title": "Raw Score Type",
+      "type": "string"
+    },
+    "raw_score_value": {
+      "title": "Raw Score Value",
+      "type": "integer"
+    },
+    "raw_wdl": {
+      "anyOf": [
+        {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Raw Wdl"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "search_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Search Id",
+      "type": "string"
+    },
+    "seldepth": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Seldepth"
+    },
+    "time_ms": {
+      "minimum": 0,
+      "title": "Time Ms",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "event_id",
+    "search_id",
+    "multipv_index",
+    "depth",
+    "seldepth",
+    "nodes",
+    "time_ms",
+    "raw_score_type",
+    "raw_score_value",
+    "bound",
+    "raw_wdl",
+    "pv_uci",
+    "is_coherent_complete_iteration"
+  ],
+  "title": "SearchEvent",
+  "type": "object"
+}

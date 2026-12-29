@@ -1,0 +1,197 @@
+{
+  "$defs": {
+    "PositionState": {
+      "additionalProperties": false,
+      "properties": {
+        "canonical_fide_key": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "enum": [
+                "WHITE",
+                "BLACK"
+              ],
+              "type": "string"
+            },
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "title": "Canonical Fide Key",
+          "type": "array"
+        },
+        "fen_legal_ep": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Fen Legal Ep",
+          "type": "string"
+        },
+        "fen_standard": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Fen Standard",
+          "type": "string"
+        },
+        "fullmove_number": {
+          "exclusiveMinimum": 0,
+          "title": "Fullmove Number",
+          "type": "integer"
+        },
+        "halfmove_clock": {
+          "minimum": 0,
+          "title": "Halfmove Clock",
+          "type": "integer"
+        },
+        "is_check": {
+          "title": "Is Check",
+          "type": "boolean"
+        },
+        "legal_moves_uci": {
+          "items": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "title": "Legal Moves Uci",
+          "type": "array"
+        },
+        "material_score_sf": {
+          "title": "Material Score Sf",
+          "type": "integer"
+        },
+        "position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Position Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "turn": {
+          "enum": [
+            "WHITE",
+            "BLACK"
+          ],
+          "title": "Turn",
+          "type": "string"
+        }
+      },
+      "required": [
+        "position_id",
+        "fen_standard",
+        "fen_legal_ep",
+        "canonical_fide_key",
+        "turn",
+        "halfmove_clock",
+        "fullmove_number",
+        "legal_moves_uci",
+        "is_check",
+        "material_score_sf"
+      ],
+      "title": "PositionState",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "canonical_key_counts": {
+      "additionalProperties": {
+        "exclusiveMinimum": 0,
+        "type": "integer"
+      },
+      "title": "Canonical Key Counts",
+      "type": "object"
+    },
+    "current_occurrence_count": {
+      "exclusiveMinimum": 0,
+      "title": "Current Occurrence Count",
+      "type": "integer"
+    },
+    "current_position": {
+      "$ref": "#/$defs/PositionState"
+    },
+    "history_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "History Id",
+      "type": "string"
+    },
+    "irreversible_reset_ply": {
+      "minimum": 0,
+      "title": "Irreversible Reset Ply",
+      "type": "integer"
+    },
+    "moves_san": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Moves San",
+      "type": "array"
+    },
+    "moves_uci": {
+      "items": {
+        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+        "type": "string"
+      },
+      "title": "Moves Uci",
+      "type": "array"
+    },
+    "ply_index": {
+      "minimum": 0,
+      "title": "Ply Index",
+      "type": "integer"
+    },
+    "prior_8_fens": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Prior 8 Fens",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "starting_fen": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Starting Fen",
+      "type": "string"
+    }
+  },
+  "required": [
+    "history_id",
+    "starting_fen",
+    "moves_uci",
+    "moves_san",
+    "canonical_key_counts",
+    "current_position",
+    "current_occurrence_count",
+    "irreversible_reset_ply",
+    "ply_index",
+    "prior_8_fens"
+  ],
+  "title": "PositionHistory",
+  "type": "object"
+}

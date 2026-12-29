@@ -2,15 +2,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchRemoteChessComGames,
-  fetchRemoteLichessGames,
   importGame,
   listGames,
+  saveLichessGames,
 } from "../api/client";
+import { fetchRecentLichessGames, lichessPreview } from "../api/lichess";
 import { saveChessHistory } from "../storage/chessHistory";
 import type { GameListItem, RemoteGamePreview } from "../types/api";
 import type { Account } from "./useAccount";
 
-export function saveRemoteGame(game: RemoteGamePreview, username: string, signal?: AbortSignal) {
+export async function saveRemoteGame(game: RemoteGamePreview, username: string, signal?: AbortSignal) {
+  if (game.lichess_row) {
+    const result = await saveLichessGames(username, [game.lichess_row], signal);
+    const gameId = result.game_ids[game.game_id];
+    if (!gameId) throw new Error("This Lichess game could not be saved. It may have no moves or belong to another account.");
+    return { game_id: gameId, white: game.white, black: game.black, already_existed: !result.imported };
+  }
   return importGame({
     pgn: game.pgn, source: game.source, username,
     user_color: game.user_color, game_id: game.game_id,
@@ -80,20 +87,25 @@ export function useLibrary(account: Account, setStatusToast: (message: string) =
     setSyncing(true);
     let count = 0;
     const errors: string[] = [];
-    const sources = [
-      [chesscom, fetchRemoteChessComGames],
-      [lichess, fetchRemoteLichessGames],
-    ] as const;
-
-    for (const [name, fetchGames] of sources) {
-      if (!name || signal.aborted) continue;
-      try {
-        const result = await fetchGames(name, 10, signal);
+    const syncs = [
+      chesscom && (async () => {
+        const result = await fetchRemoteChessComGames(chesscom, 10, signal);
         for (const game of result.games) {
           if (signal.aborted) break;
-          const saved = await saveRemoteGame(game, name, signal);
+          const saved = await saveRemoteGame(game, chesscom, signal);
           if (!saved.already_existed) count++;
         }
+      }),
+      lichess && (async () => {
+        const rows = await fetchRecentLichessGames(lichess, 10, signal);
+        if (rows.length) count += (await saveLichessGames(lichess, rows, signal)).imported;
+      }),
+    ];
+
+    for (const sync of syncs) {
+      if (!sync || signal.aborted) continue;
+      try {
+        await sync();
       } catch (error) {
         if (!signal.aborted) errors.push(error instanceof Error ? error.message : "Could not sync games.");
       }
@@ -119,11 +131,8 @@ export function useLibrary(account: Account, setStatusToast: (message: string) =
     ): Promise<RemoteGamePreview[]> => {
       setDrawerError(null);
       try {
-        const res =
-          platform === "chesscom"
-            ? await fetchRemoteChessComGames(username, 20)
-            : await fetchRemoteLichessGames(username, 20);
-        return res.games;
+        if (platform === "chesscom") return (await fetchRemoteChessComGames(username, 20)).games;
+        return (await fetchRecentLichessGames(username, 20)).map(row => lichessPreview(row, username));
       } catch (err) {
         const message =
           err instanceof Error

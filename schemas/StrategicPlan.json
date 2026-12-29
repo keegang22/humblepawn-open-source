@@ -1,0 +1,244 @@
+{
+  "$defs": {
+    "EvidenceTag": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "horizon_plies": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Horizon Plies"
+        },
+        "quantifier": {
+          "$ref": "#/$defs/Quantifier"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanatoryRelation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "source",
+        "scope",
+        "status",
+        "quantifier"
+      ],
+      "title": "EvidenceTag",
+      "type": "object"
+    },
+    "ExplanatoryRelation": {
+      "enum": [
+        "DIRECT_BOARD_CHANGE",
+        "LEGALITY_CHANGE",
+        "CONDITIONAL_CONSEQUENCE",
+        "RESOURCE_ENABLED",
+        "RESOURCE_PREVENTED",
+        "RESOURCE_COST_CHANGED",
+        "SEARCH_SUPPORTED_MECHANISM",
+        "EXACT_OUTCOME_DIFFERENCE",
+        "UNESTABLISHED_ATTRIBUTION"
+      ],
+      "title": "ExplanatoryRelation",
+      "type": "string"
+    },
+    "Quantifier": {
+      "enum": [
+        "EXISTS",
+        "FOR_ALL",
+        "EXACTLY_ONE",
+        "AT_LEAST_ONE",
+        "SOME_EXAMINED",
+        "POLICY_EXPECTATION"
+      ],
+      "title": "Quantifier",
+      "type": "string"
+    },
+    "Scope": {
+      "enum": [
+        "CURRENT_POSITION",
+        "SPECIFIC_ACTION",
+        "SPECIFIC_CONTINUATION",
+        "EXAMINED_CONTINUATIONS",
+        "ALL_LEGAL_RESPONSES",
+        "POLICY_WEIGHTED_CONTINUATIONS",
+        "DECLARED_HORIZON",
+        "SPECIFIC_PLAYER_HISTORY"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "Source": {
+      "enum": [
+        "GAME_RECORD",
+        "CHESS_RULES",
+        "EXACT_TABLEBASE",
+        "EXHAUSTIVE_PROOF",
+        "STOCKFISH_SEARCH",
+        "HUMAN_POLICY_MODEL",
+        "PLAYER_SELF_REPORT",
+        "SYMBOLIC_DETECTOR",
+        "EDUCATIONAL_RULE",
+        "UNAVAILABLE"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "VERIFIED",
+        "SEARCH_SUPPORTED",
+        "SEARCH_STABLE",
+        "MODEL_PREDICTED",
+        "CONDITIONAL",
+        "HYPOTHESIZED",
+        "REFUTED",
+        "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "alternative_preparation_uci": {
+      "items": {
+        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+        "type": "string"
+      },
+      "title": "Alternative Preparation Uci",
+      "type": "array"
+    },
+    "candidate_preparation_uci": {
+      "items": {
+        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+        "type": "string"
+      },
+      "title": "Candidate Preparation Uci",
+      "type": "array"
+    },
+    "defensive_interruptions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Defensive Interruptions",
+      "type": "array"
+    },
+    "enabling_conditions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Enabling Conditions",
+      "type": "array"
+    },
+    "evidence_limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Limitations",
+      "type": "array"
+    },
+    "evidence_tag": {
+      "$ref": "#/$defs/EvidenceTag"
+    },
+    "execution_sequence_uci": {
+      "items": {
+        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+        "type": "string"
+      },
+      "title": "Execution Sequence Uci",
+      "type": "array"
+    },
+    "missing_conditions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Missing Conditions",
+      "type": "array"
+    },
+    "objective": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Objective",
+      "type": "string"
+    },
+    "plan_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "recovery_options": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Recovery Options",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "supporting_variation_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supporting Variation Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "plan_id",
+    "objective",
+    "enabling_conditions",
+    "missing_conditions",
+    "candidate_preparation_uci",
+    "alternative_preparation_uci",
+    "execution_sequence_uci",
+    "defensive_interruptions",
+    "recovery_options",
+    "supporting_variation_ids",
+    "evidence_limitations",
+    "evidence_tag"
+  ],
+  "title": "StrategicPlan",
+  "type": "object"
+}

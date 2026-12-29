@@ -1,0 +1,228 @@
+{
+  "$defs": {
+    "EvidenceTag": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "horizon_plies": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Horizon Plies"
+        },
+        "quantifier": {
+          "$ref": "#/$defs/Quantifier"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanatoryRelation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "source",
+        "scope",
+        "status",
+        "quantifier"
+      ],
+      "title": "EvidenceTag",
+      "type": "object"
+    },
+    "ExplanatoryRelation": {
+      "enum": [
+        "DIRECT_BOARD_CHANGE",
+        "LEGALITY_CHANGE",
+        "CONDITIONAL_CONSEQUENCE",
+        "RESOURCE_ENABLED",
+        "RESOURCE_PREVENTED",
+        "RESOURCE_COST_CHANGED",
+        "SEARCH_SUPPORTED_MECHANISM",
+        "EXACT_OUTCOME_DIFFERENCE",
+        "UNESTABLISHED_ATTRIBUTION"
+      ],
+      "title": "ExplanatoryRelation",
+      "type": "string"
+    },
+    "Quantifier": {
+      "enum": [
+        "EXISTS",
+        "FOR_ALL",
+        "EXACTLY_ONE",
+        "AT_LEAST_ONE",
+        "SOME_EXAMINED",
+        "POLICY_EXPECTATION"
+      ],
+      "title": "Quantifier",
+      "type": "string"
+    },
+    "Scope": {
+      "enum": [
+        "CURRENT_POSITION",
+        "SPECIFIC_ACTION",
+        "SPECIFIC_CONTINUATION",
+        "EXAMINED_CONTINUATIONS",
+        "ALL_LEGAL_RESPONSES",
+        "POLICY_WEIGHTED_CONTINUATIONS",
+        "DECLARED_HORIZON",
+        "SPECIFIC_PLAYER_HISTORY"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "Source": {
+      "enum": [
+        "GAME_RECORD",
+        "CHESS_RULES",
+        "EXACT_TABLEBASE",
+        "EXHAUSTIVE_PROOF",
+        "STOCKFISH_SEARCH",
+        "HUMAN_POLICY_MODEL",
+        "PLAYER_SELF_REPORT",
+        "SYMBOLIC_DETECTOR",
+        "EDUCATIONAL_RULE",
+        "UNAVAILABLE"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "VERIFIED",
+        "SEARCH_SUPPORTED",
+        "SEARCH_STABLE",
+        "MODEL_PREDICTED",
+        "CONDITIONAL",
+        "HYPOTHESIZED",
+        "REFUTED",
+        "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "actor_square": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Actor Square",
+      "type": "string"
+    },
+    "attack_predicate_level": {
+      "maximum": 9,
+      "minimum": 1,
+      "title": "Attack Predicate Level",
+      "type": "integer"
+    },
+    "branch_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Branch Id",
+      "type": "string"
+    },
+    "concept_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Concept Id",
+      "type": "string"
+    },
+    "evidence_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Evidence Id",
+      "type": "string"
+    },
+    "evidence_tag": {
+      "$ref": "#/$defs/EvidenceTag"
+    },
+    "position_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Position Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "see_net_material": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "See Net Material"
+    },
+    "tactically_validated_branch_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Tactically Validated Branch Id"
+    },
+    "target_squares": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Target Squares",
+      "type": "array"
+    }
+  },
+  "required": [
+    "evidence_id",
+    "concept_id",
+    "position_id",
+    "branch_id",
+    "actor_square",
+    "target_squares",
+    "attack_predicate_level",
+    "see_net_material",
+    "tactically_validated_branch_id",
+    "evidence_tag"
+  ],
+  "title": "TacticalEvidence",
+  "type": "object"
+}

@@ -1,0 +1,107 @@
+{
+  "$defs": {
+    "Quantifier": {
+      "enum": [
+        "EXISTS",
+        "FOR_ALL",
+        "EXACTLY_ONE",
+        "AT_LEAST_ONE",
+        "SOME_EXAMINED",
+        "POLICY_EXPECTATION"
+      ],
+      "title": "Quantifier",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "authorized_connectives": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Authorized Connectives",
+      "type": "array"
+    },
+    "authorized_quantifier": {
+      "$ref": "#/$defs/Quantifier"
+    },
+    "certificate_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Certificate Id"
+    },
+    "claim_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "dependency_fingerprint": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Dependency Fingerprint",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "slot_values": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "title": "Slot Values",
+      "type": "object"
+    },
+    "supporting_fact_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supporting Fact Ids",
+      "type": "array"
+    },
+    "supporting_relation_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supporting Relation Ids",
+      "type": "array"
+    },
+    "template_key": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Template Key",
+      "type": "string"
+    }
+  },
+  "required": [
+    "claim_id",
+    "template_key",
+    "slot_values",
+    "authorized_connectives",
+    "authorized_quantifier",
+    "supporting_fact_ids",
+    "supporting_relation_ids",
+    "certificate_id",
+    "dependency_fingerprint"
+  ],
+  "title": "ApprovedClaim",
+  "type": "object"
+}

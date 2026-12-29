@@ -1,0 +1,99 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "action_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Action Id",
+      "type": "string"
+    },
+    "adversarial_safety_certified": {
+      "const": false,
+      "default": false,
+      "title": "Adversarial Safety Certified",
+      "type": "boolean"
+    },
+    "entropy_bits": {
+      "minimum": 0,
+      "title": "Entropy Bits",
+      "type": "number"
+    },
+    "is_zero_prob": {
+      "title": "Is Zero Prob",
+      "type": "boolean"
+    },
+    "omitted_probability_mass": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Omitted Probability Mass",
+      "type": "number"
+    },
+    "pv_variation_entropy_bits": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Pv Variation Entropy Bits"
+    },
+    "retained_reply_count": {
+      "minimum": 0,
+      "title": "Retained Reply Count",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "surprisal_bits": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Surprisal Bits"
+    },
+    "v_h1_lower": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "V H1 Lower",
+      "type": "number"
+    },
+    "v_h1_point_retained": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "V H1 Point Retained",
+      "type": "number"
+    },
+    "v_h1_upper": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "V H1 Upper",
+      "type": "number"
+    }
+  },
+  "required": [
+    "action_id",
+    "retained_reply_count",
+    "omitted_probability_mass",
+    "v_h1_lower",
+    "v_h1_upper",
+    "v_h1_point_retained",
+    "entropy_bits",
+    "surprisal_bits",
+    "is_zero_prob",
+    "pv_variation_entropy_bits"
+  ],
+  "title": "PracticalValue",
+  "type": "object"
+}

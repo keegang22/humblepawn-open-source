@@ -6,6 +6,7 @@ import { StatsControls } from "../stats/StatsControls";
 import { UsageSummary } from "../stats/UsageSummary";
 import { useStats, type StatsProps } from "../stats/useStats";
 import type { LeaksAnalyticsResponse } from "../types/api";
+import { LongitudinalPanel } from "./LongitudinalPanel";
 
 function Summary({ data }: { data: LeaksAnalyticsResponse }) {
   const accuracy = data.overall_avg_accuracy;
@@ -66,6 +67,13 @@ export function LeakDashboard(props: StatsProps) {
                   <button type="button" className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
                     onClick={props.onBackToAnalysis}>Go to {ANALYSIS_NAV_LABEL}</button>
                 </section>
+              )}
+              {props.isSignedIn && (
+                <LongitudinalPanel
+                  visible={props.visible}
+                  refreshKey={analytics.total_games_analyzed}
+                  onOpenSettings={props.onOpenSettings}
+                />
               )}
               <UsageSummary usage={analytics.model_usage} />
             </>

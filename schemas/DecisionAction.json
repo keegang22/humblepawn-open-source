@@ -1,0 +1,81 @@
+{
+  "$defs": {
+    "DecisionActionKind": {
+      "enum": [
+        "PLAY_MOVE",
+        "CLAIM_DRAW_NOW",
+        "CLAIM_DRAW_BY_INTENDED_MOVE"
+      ],
+      "title": "DecisionActionKind",
+      "type": "string"
+    },
+    "DrawClaimReason": {
+      "enum": [
+        "THREEFOLD_REPETITION",
+        "FIFTY_MOVE_RULE"
+      ],
+      "title": "DrawClaimReason",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "action_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Action Id",
+      "type": "string"
+    },
+    "claim_reason": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DrawClaimReason"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "kind": {
+      "$ref": "#/$defs/DecisionActionKind"
+    },
+    "move_san": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Move San"
+    },
+    "move_uci": {
+      "anyOf": [
+        {
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Move Uci"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "action_id",
+    "kind",
+    "move_uci",
+    "move_san",
+    "claim_reason"
+  ],
+  "title": "DecisionAction",
+  "type": "object"
+}

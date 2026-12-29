@@ -1,0 +1,57 @@
+# All node, memory and proof ceilings require M8 hardware calibration.
+provisional_uncalibrated: true
+profiles:
+  fast:
+    provisional_uncalibrated: true
+    baseline_nodes: 20000
+    confirmation_nodes: 50000
+    max_nodes_per_game: 3000000
+    multipv: 3
+    threads: 1
+    hash_mb: 64
+    isolated_hash_reset: true
+    proof_max_plies: 0
+    maia_models: [maia3-5m]
+    device: cpu
+  balanced:
+    provisional_uncalibrated: true
+    baseline_nodes: 80000
+    confirmation_nodes: 200000
+    max_nodes_per_game: 15000000
+    multipv: 5
+    threads: 1
+    hash_mb: 128
+    isolated_hash_reset: true
+    proof_max_plies: 4
+    maia_models: [maia3-5m, maia3-23m]
+    device: cpu
+  deep:
+    provisional_uncalibrated: true
+    baseline_nodes: 250000
+    confirmation_nodes: 1000000
+    max_nodes_per_game: 60000000
+    multipv: 6
+    threads: 1
+    hash_mb: 256
+    isolated_hash_reset: true
+    proof_max_plies: 6
+    maia_models: [maia3-23m, maia3-79m]
+    device: cpu
+  maximum:
+    provisional_uncalibrated: true
+    baseline_nodes: 1000000
+    confirmation_nodes: 3000000
+    max_nodes_per_game: 200000000
+    multipv: 8
+    threads: 1
+    hash_mb: 512
+    isolated_hash_reset: true
+    proof_max_plies: 8
+    maia_models: [maia3-79m]
+    device: cpu
+experimental_features:
+  pv_entropy: {enabled_by_default: false}
+  v_hk: {enabled_by_default: false}
+  voi_scheduler: {enabled_by_default: false}
+  binprop_motifs: {enabled_by_default: false}
+  residual_style: {enabled_by_default: false}

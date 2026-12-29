@@ -1,0 +1,91 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "acceptance_policy_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Acceptance Policy Id",
+      "type": "string"
+    },
+    "confirmed_acceptable_uci": {
+      "items": {
+        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+        "type": "string"
+      },
+      "title": "Confirmed Acceptable Uci",
+      "type": "array"
+    },
+    "confirmed_unacceptable_uci": {
+      "items": {
+        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+        "type": "string"
+      },
+      "title": "Confirmed Unacceptable Uci",
+      "type": "array"
+    },
+    "f_good_lower": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "F Good Lower",
+      "type": "number"
+    },
+    "f_good_upper": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "F Good Upper",
+      "type": "number"
+    },
+    "mass_acceptable": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Mass Acceptable",
+      "type": "number"
+    },
+    "mass_unacceptable": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Mass Unacceptable",
+      "type": "number"
+    },
+    "mass_unclassified": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Mass Unclassified",
+      "type": "number"
+    },
+    "reference_action_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Reference Action Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "unclassified_uci": {
+      "items": {
+        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+        "type": "string"
+      },
+      "title": "Unclassified Uci",
+      "type": "array"
+    }
+  },
+  "required": [
+    "confirmed_acceptable_uci",
+    "confirmed_unacceptable_uci",
+    "unclassified_uci",
+    "f_good_lower",
+    "f_good_upper",
+    "mass_acceptable",
+    "mass_unacceptable",
+    "mass_unclassified",
+    "reference_action_id",
+    "acceptance_policy_id"
+  ],
+  "title": "PolicyCoverage",
+  "type": "object"
+}

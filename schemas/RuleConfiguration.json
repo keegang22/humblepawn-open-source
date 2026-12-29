@@ -1,0 +1,51 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "allow_fifty_move_claim": {
+      "title": "Allow Fifty Move Claim",
+      "type": "boolean"
+    },
+    "allow_threefold_claim": {
+      "title": "Allow Threefold Claim",
+      "type": "boolean"
+    },
+    "enforce_75_move_auto": {
+      "title": "Enforce 75 Move Auto",
+      "type": "boolean"
+    },
+    "enforce_fivefold_auto": {
+      "title": "Enforce Fivefold Auto",
+      "type": "boolean"
+    },
+    "halfmove_clock_trustworthy": {
+      "title": "Halfmove Clock Trustworthy",
+      "type": "boolean"
+    },
+    "history_complete": {
+      "title": "History Complete",
+      "type": "boolean"
+    },
+    "ruleset": {
+      "const": "FIDE_2023",
+      "title": "Ruleset",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "ruleset",
+    "allow_threefold_claim",
+    "allow_fifty_move_claim",
+    "enforce_fivefold_auto",
+    "enforce_75_move_auto",
+    "halfmove_clock_trustworthy",
+    "history_complete"
+  ],
+  "title": "RuleConfiguration",
+  "type": "object"
+}

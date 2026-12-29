@@ -1,0 +1,119 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "action_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Action Id",
+      "type": "string"
+    },
+    "action_scope": {
+      "enum": [
+        "BOARD_MOVE_ONLY",
+        "COMPLETE_DECISION"
+      ],
+      "title": "Action Scope",
+      "type": "string"
+    },
+    "r_cp_signed": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "R Cp Signed"
+    },
+    "r_e_signed": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "R E Signed"
+    },
+    "r_lower": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "R Lower"
+    },
+    "r_upper": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "R Upper"
+    },
+    "ranking_contradiction_detected": {
+      "title": "Ranking Contradiction Detected",
+      "type": "boolean"
+    },
+    "reference_action_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Reference Action Id"
+    },
+    "regret_kind": {
+      "enum": [
+        "PROVEN_OUTCOME",
+        "ESTIMATED_ENGINE",
+        "CANDIDATE_RESTRICTED",
+        "UNRESOLVED"
+      ],
+      "title": "Regret Kind",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "witness_action_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Witness Action Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "action_id",
+    "action_scope",
+    "regret_kind",
+    "reference_action_id",
+    "r_e_signed",
+    "r_cp_signed",
+    "r_lower",
+    "r_upper",
+    "ranking_contradiction_detected",
+    "witness_action_ids"
+  ],
+  "title": "RegretBounds",
+  "type": "object"
+}

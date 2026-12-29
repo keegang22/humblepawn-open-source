@@ -1,0 +1,353 @@
+{
+  "$defs": {
+    "EvalType": {
+      "enum": [
+        "TERMINAL_CHECKMATE",
+        "TERMINAL_STALEMATE",
+        "TERMINAL_RULE_DRAW",
+        "AVAILABLE_DRAW_CLAIM",
+        "EXACT_TABLEBASE_RESULT",
+        "CONDITIONAL_TABLEBASE_RESULT",
+        "PROVEN_BOUNDED_MATE",
+        "ENGINE_MATE_ESTIMATE",
+        "ENGINE_FINITE_EVALUATION",
+        "ENGINE_BOUND",
+        "ENGINE_TABLEBASE_ENCODING",
+        "INCOMPLETE",
+        "UNKNOWN"
+      ],
+      "title": "EvalType",
+      "type": "string"
+    },
+    "EvidenceTag": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "horizon_plies": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Horizon Plies"
+        },
+        "quantifier": {
+          "$ref": "#/$defs/Quantifier"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanatoryRelation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "source",
+        "scope",
+        "status",
+        "quantifier"
+      ],
+      "title": "EvidenceTag",
+      "type": "object"
+    },
+    "ExplanatoryRelation": {
+      "enum": [
+        "DIRECT_BOARD_CHANGE",
+        "LEGALITY_CHANGE",
+        "CONDITIONAL_CONSEQUENCE",
+        "RESOURCE_ENABLED",
+        "RESOURCE_PREVENTED",
+        "RESOURCE_COST_CHANGED",
+        "SEARCH_SUPPORTED_MECHANISM",
+        "EXACT_OUTCOME_DIFFERENCE",
+        "UNESTABLISHED_ATTRIBUTION"
+      ],
+      "title": "ExplanatoryRelation",
+      "type": "string"
+    },
+    "Quantifier": {
+      "enum": [
+        "EXISTS",
+        "FOR_ALL",
+        "EXACTLY_ONE",
+        "AT_LEAST_ONE",
+        "SOME_EXAMINED",
+        "POLICY_EXPECTATION"
+      ],
+      "title": "Quantifier",
+      "type": "string"
+    },
+    "Scope": {
+      "enum": [
+        "CURRENT_POSITION",
+        "SPECIFIC_ACTION",
+        "SPECIFIC_CONTINUATION",
+        "EXAMINED_CONTINUATIONS",
+        "ALL_LEGAL_RESPONSES",
+        "POLICY_WEIGHTED_CONTINUATIONS",
+        "DECLARED_HORIZON",
+        "SPECIFIC_PLAYER_HISTORY"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "Source": {
+      "enum": [
+        "GAME_RECORD",
+        "CHESS_RULES",
+        "EXACT_TABLEBASE",
+        "EXHAUSTIVE_PROOF",
+        "STOCKFISH_SEARCH",
+        "HUMAN_POLICY_MODEL",
+        "PLAYER_SELF_REPORT",
+        "SYMBOLIC_DETECTOR",
+        "EDUCATIONAL_RULE",
+        "UNAVAILABLE"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "VERIFIED",
+        "SEARCH_SUPPORTED",
+        "SEARCH_STABLE",
+        "MODEL_PREDICTED",
+        "CONDITIONAL",
+        "HYPOTHESIZED",
+        "REFUTED",
+        "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "WDLDistribution": {
+      "additionalProperties": false,
+      "properties": {
+        "draw_permille": {
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Draw Permille",
+          "type": "integer"
+        },
+        "loss_permille": {
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Loss Permille",
+          "type": "integer"
+        },
+        "perspective": {
+          "enum": [
+            "WHITE",
+            "BLACK",
+            "DECISION_MAKER"
+          ],
+          "title": "Perspective",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "win_permille": {
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Win Permille",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "win_permille",
+        "draw_permille",
+        "loss_permille",
+        "perspective",
+        "source"
+      ],
+      "title": "WDLDistribution",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "bound_type": {
+      "anyOf": [
+        {
+          "enum": [
+            "EXACT",
+            "LOWERBOUND",
+            "UPPERBOUND"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Bound Type"
+    },
+    "cp": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Cp"
+    },
+    "eval_type": {
+      "$ref": "#/$defs/EvalType"
+    },
+    "evidence_tag": {
+      "$ref": "#/$defs/EvidenceTag"
+    },
+    "expected_score": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Expected Score"
+    },
+    "mate_delivering": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Mate Delivering"
+    },
+    "mate_in_moves": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Mate In Moves"
+    },
+    "perspective": {
+      "enum": [
+        "WHITE",
+        "BLACK",
+        "DECISION_MAKER"
+      ],
+      "title": "Perspective",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tb_dtz": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Tb Dtz"
+    },
+    "tb_rounding_ambiguous": {
+      "default": false,
+      "title": "Tb Rounding Ambiguous",
+      "type": "boolean"
+    },
+    "tb_wdl": {
+      "anyOf": [
+        {
+          "enum": [
+            -2,
+            -1,
+            0,
+            1,
+            2
+          ],
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Tb Wdl"
+    },
+    "wdl": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WDLDistribution"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "eval_type",
+    "perspective",
+    "cp",
+    "mate_in_moves",
+    "mate_delivering",
+    "wdl",
+    "expected_score",
+    "tb_wdl",
+    "tb_dtz",
+    "bound_type",
+    "evidence_tag"
+  ],
+  "title": "EvaluationScore",
+  "type": "object"
+}

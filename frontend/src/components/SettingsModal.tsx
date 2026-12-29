@@ -29,6 +29,7 @@ import { AuthChallenge, type AuthModalMode } from "./AuthModal";
 import { EngineCacheSettingsSection } from "./EngineCacheSettingsSection";
 import { LocalStorageBackupSection } from "./LocalStorageBackupSection";
 import { ModalFrame } from "./ModalFrame";
+import { PlayerModelSettingsSection } from "./PlayerModelSettingsSection";
 
 export type ThemePreference = "dark" | "light";
 const SETTINGS_TABS = [
@@ -712,6 +713,9 @@ function SettingsModalDialog({
                 </button>
               </div>
             </form>
+
+            {/* Longitudinal Pattern Tracking (Opt-In) */}
+            <PlayerModelSettingsSection />
 
             {/* Permanent Account Deletion */}
             <form

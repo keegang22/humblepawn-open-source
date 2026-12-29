@@ -1,0 +1,21 @@
+# All thresholds below are engineering defaults pending M8 calibration.
+provisional_uncalibrated: true
+practical_tolerance_e: 0.03
+subtle_floor_e: 0.015
+stable_subtle_cp: [10, 30]
+max_confirmation_gap_drift_e: 0.02
+retained_reply_mass: 0.90
+top_replies: 8
+preserve_omitted_mass: true
+objective_loss_e_bands: [0.12, 0.25]
+outcome_expected_score_bands: [0.30, 0.70]
+findability_mass_bands: [0.10, 0.50]
+severity:
+  objective_deterioration: Compare stable signed expected-score loss with practical tolerance.
+  outcome_transition: Record a categorical shift only when both outcomes are established.
+  tactical_consequence: Require a validated tactical continuation and identify its scope.
+  conversion_difficulty: Flag narrow winning continuations using confirmed alternatives.
+  defensive_difficulty: Flag positions where only one examined defense preserves the outcome.
+  human_findability: Report the acceptable-move mass interval when a policy is available.
+  educational_significance: Include stable subtle shifts with a verified teaching concept.
+missing_axis: UNKNOWN

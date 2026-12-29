@@ -1,0 +1,264 @@
+{
+  "$defs": {
+    "AttributionStatus": {
+      "enum": [
+        "EXACT_OUTCOME_EXPLANATION",
+        "SUPPORTED_CONTRIBUTING_MECHANISM",
+        "ILLUSTRATIVE_DIFFERENCE",
+        "UNESTABLISHED"
+      ],
+      "title": "AttributionStatus",
+      "type": "string"
+    },
+    "MechanismStatus": {
+      "enum": [
+        "VERIFIED_BOARD_DIFFERENCE",
+        "VERIFIED_CONDITIONAL_LINE",
+        "SEARCH_SUPPORTED_MECHANISM",
+        "PROVEN_BOUNDED_CONSEQUENCE",
+        "UNESTABLISHED"
+      ],
+      "title": "MechanismStatus",
+      "type": "string"
+    },
+    "PermittedClaimStrength": {
+      "additionalProperties": false,
+      "properties": {
+        "attribution_status": {
+          "$ref": "#/$defs/AttributionStatus"
+        },
+        "mechanism_status": {
+          "$ref": "#/$defs/MechanismStatus"
+        },
+        "ranking_verdict": {
+          "$ref": "#/$defs/RankingVerdict"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ranking_verdict",
+        "mechanism_status",
+        "attribution_status"
+      ],
+      "title": "PermittedClaimStrength",
+      "type": "object"
+    },
+    "RankingVerdict": {
+      "enum": [
+        "PROVEN_OUTCOME_DIFFERENCE",
+        "STABLE_SEARCH_PREFERENCE",
+        "PRACTICALLY_CLOSE",
+        "UNRESOLVED",
+        "UNAVAILABLE"
+      ],
+      "title": "RankingVerdict",
+      "type": "string"
+    },
+    "Scope": {
+      "enum": [
+        "CURRENT_POSITION",
+        "SPECIFIC_ACTION",
+        "SPECIFIC_CONTINUATION",
+        "EXAMINED_CONTINUATIONS",
+        "ALL_LEGAL_RESPONSES",
+        "POLICY_WEIGHTED_CONTINUATIONS",
+        "DECLARED_HORIZON",
+        "SPECIFIC_PLAYER_HISTORY"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "VERIFIED",
+        "SEARCH_SUPPORTED",
+        "SEARCH_STABLE",
+        "MODEL_PREDICTED",
+        "CONDITIONAL",
+        "HYPOTHESIZED",
+        "REFUTED",
+        "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "alternative_defense_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Alternative Defense Ids",
+      "type": "array"
+    },
+    "candidate_A": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Candidate A",
+      "type": "string"
+    },
+    "candidate_B": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Candidate B",
+      "type": "string"
+    },
+    "certificate_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Certificate Id",
+      "type": "string"
+    },
+    "comparison_scope": {
+      "$ref": "#/$defs/Scope"
+    },
+    "compensation_evidence": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Compensation Evidence",
+      "type": "array"
+    },
+    "counterexample_searches": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Counterexample Searches",
+      "type": "array"
+    },
+    "counterexamples_found": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Counterexamples Found",
+      "type": "array"
+    },
+    "decision_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "dependency_fingerprint": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Dependency Fingerprint",
+      "type": "string"
+    },
+    "distinguishing_fact_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Distinguishing Fact Ids",
+      "type": "array"
+    },
+    "engine_search_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Engine Search Ids",
+      "type": "array"
+    },
+    "evidence_limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Limitations",
+      "type": "array"
+    },
+    "history_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "History Id",
+      "type": "string"
+    },
+    "opponent_response_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Opponent Response Ids",
+      "type": "array"
+    },
+    "permitted_claim_strength": {
+      "$ref": "#/$defs/PermittedClaimStrength"
+    },
+    "proof_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Proof Ids",
+      "type": "array"
+    },
+    "proposed_mechanism": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Proposed Mechanism",
+      "type": "string"
+    },
+    "root_position_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Root Position Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "supporting_fact_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supporting Fact Ids",
+      "type": "array"
+    },
+    "supporting_variation_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supporting Variation Ids",
+      "type": "array"
+    },
+    "target_predicate": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Target Predicate",
+      "type": "string"
+    },
+    "verification_status": {
+      "$ref": "#/$defs/Status"
+    }
+  },
+  "required": [
+    "certificate_id",
+    "root_position_id",
+    "history_id",
+    "decision_id",
+    "candidate_A",
+    "candidate_B",
+    "comparison_scope",
+    "target_predicate",
+    "proposed_mechanism",
+    "supporting_fact_ids",
+    "distinguishing_fact_ids",
+    "supporting_variation_ids",
+    "opponent_response_ids",
+    "alternative_defense_ids",
+    "counterexample_searches",
+    "counterexamples_found",
+    "compensation_evidence",
+    "proof_ids",
+    "engine_search_ids",
+    "evidence_limitations",
+    "permitted_claim_strength",
+    "verification_status",
+    "dependency_fingerprint"
+  ],
+  "title": "ExplanationCertificate",
+  "type": "object"
+}

@@ -1,0 +1,432 @@
+{
+  "$defs": {
+    "ProviderAttemptAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "billable_output_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Billable Output Tokens"
+        },
+        "cached_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cached Tokens"
+        },
+        "cost_cap_exceeded": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Cap Exceeded"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cost Usd"
+        },
+        "input_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Input Tokens"
+        },
+        "model": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Model",
+          "type": "string"
+        },
+        "outcome": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Outcome",
+          "type": "string"
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Output Tokens"
+        },
+        "provider": {
+          "enum": [
+            "openai",
+            "gemini"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "rate_version": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Rate Version",
+          "type": "string"
+        },
+        "reasoning_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoning Tokens"
+        },
+        "rejection_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rejection Reason"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "token_cap_exceeded": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Token Cap Exceeded"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "rate_version",
+        "outcome",
+        "rejection_reason",
+        "input_tokens",
+        "cached_tokens",
+        "output_tokens",
+        "reasoning_tokens",
+        "billable_output_tokens",
+        "cost_usd"
+      ],
+      "title": "ProviderAttemptAudit",
+      "type": "object"
+    },
+    "PublicationAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "approved_claim_ids": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Approved Claim Ids",
+          "type": "array"
+        },
+        "attempted_plan_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Attempted Plan Digest",
+          "type": "string"
+        },
+        "evidence_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Evidence Digest",
+          "type": "string"
+        },
+        "fallback_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fallback Reason"
+        },
+        "final_clause_audit_passed": {
+          "title": "Final Clause Audit Passed",
+          "type": "boolean"
+        },
+        "known_cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Known Cost Usd"
+        },
+        "plan_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Plan Digest",
+          "type": "string"
+        },
+        "provider_attempts": {
+          "items": {
+            "$ref": "#/$defs/ProviderAttemptAudit"
+          },
+          "title": "Provider Attempts",
+          "type": "array"
+        },
+        "published_provider": {
+          "anyOf": [
+            {
+              "enum": [
+                "deterministic",
+                "openai",
+                "gemini"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Published Provider"
+        },
+        "requested_provider": {
+          "title": "Requested Provider",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "selected_clause_audit_passed": {
+          "title": "Selected Clause Audit Passed",
+          "type": "boolean"
+        },
+        "total_cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Total Cost Usd"
+        }
+      },
+      "required": [
+        "evidence_digest",
+        "plan_digest",
+        "attempted_plan_digest",
+        "approved_claim_ids",
+        "requested_provider",
+        "published_provider",
+        "provider_attempts",
+        "known_cost_usd",
+        "total_cost_usd",
+        "selected_clause_audit_passed",
+        "final_clause_audit_passed",
+        "fallback_reason"
+      ],
+      "title": "PublicationAudit",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "abstentions": {
+      "minimum": 0,
+      "title": "Abstentions",
+      "type": "integer"
+    },
+    "artifact_digests": {
+      "additionalProperties": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "title": "Artifact Digests",
+      "type": "object"
+    },
+    "audit_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Audit Id",
+      "type": "string"
+    },
+    "degradations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Degradations",
+      "type": "array"
+    },
+    "dependency_fingerprint": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Dependency Fingerprint",
+      "type": "string"
+    },
+    "engine_versions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Engine Versions",
+      "type": "object"
+    },
+    "latency_ms": {
+      "minimum": 0,
+      "title": "Latency Ms",
+      "type": "number"
+    },
+    "llm_cost_usd": {
+      "minimum": 0,
+      "title": "Llm Cost Usd",
+      "type": "number"
+    },
+    "llm_tokens_cached": {
+      "minimum": 0,
+      "title": "Llm Tokens Cached",
+      "type": "integer"
+    },
+    "llm_tokens_in": {
+      "minimum": 0,
+      "title": "Llm Tokens In",
+      "type": "integer"
+    },
+    "llm_tokens_out": {
+      "minimum": 0,
+      "title": "Llm Tokens Out",
+      "type": "integer"
+    },
+    "llm_tokens_reasoning": {
+      "minimum": 0,
+      "title": "Llm Tokens Reasoning",
+      "type": "integer"
+    },
+    "maia_batches": {
+      "minimum": 0,
+      "title": "Maia Batches",
+      "type": "integer"
+    },
+    "nodes_spent": {
+      "minimum": 0,
+      "title": "Nodes Spent",
+      "type": "integer"
+    },
+    "profile_name": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Profile Name",
+      "type": "string"
+    },
+    "publication": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PublicationAudit"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "request_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "timestamp_utc": {
+      "format": "date-time",
+      "title": "Timestamp Utc",
+      "type": "string"
+    },
+    "verification_failures": {
+      "minimum": 0,
+      "title": "Verification Failures",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "audit_id",
+    "timestamp_utc",
+    "request_id",
+    "dependency_fingerprint",
+    "engine_versions",
+    "artifact_digests",
+    "profile_name",
+    "nodes_spent",
+    "maia_batches",
+    "llm_tokens_in",
+    "llm_tokens_cached",
+    "llm_tokens_out",
+    "llm_tokens_reasoning",
+    "llm_cost_usd",
+    "latency_ms",
+    "verification_failures",
+    "abstentions",
+    "degradations"
+  ],
+  "title": "AnalysisAuditLog",
+  "type": "object"
+}

@@ -1,0 +1,85 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "allowed_wording": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Wording",
+      "type": "array"
+    },
+    "boundary_conditions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Boundary Conditions",
+      "type": "array"
+    },
+    "concept_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Concept Id",
+      "type": "string"
+    },
+    "family": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Family",
+      "type": "string"
+    },
+    "forbidden_wording": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Forbidden Wording",
+      "type": "array"
+    },
+    "formal_definition": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Formal Definition",
+      "type": "string"
+    },
+    "implementation_status": {
+      "enum": [
+        "ACTIVE",
+        "REGISTERED_ONLY",
+        "EXPERIMENTAL"
+      ],
+      "title": "Implementation Status",
+      "type": "string"
+    },
+    "recognition_cues": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Recognition Cues",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "version": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "concept_id",
+    "version",
+    "family",
+    "formal_definition",
+    "recognition_cues",
+    "boundary_conditions",
+    "allowed_wording",
+    "forbidden_wording",
+    "implementation_status"
+  ],
+  "title": "TeachingConcept",
+  "type": "object"
+}

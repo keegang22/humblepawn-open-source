@@ -1,0 +1,93 @@
+{
+  "$defs": {
+    "StabilityClass": {
+      "enum": [
+        "PROVEN_SUPERIOR",
+        "SEARCH_PREFERRED",
+        "WITHIN_PRACTICAL_TOLERANCE",
+        "UNSTABLE",
+        "INSUFFICIENT_EVIDENCE"
+      ],
+      "title": "StabilityClass",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "budget_sensitivity_delta_e": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Budget Sensitivity Delta E"
+    },
+    "candidate_set_stable": {
+      "title": "Candidate Set Stable",
+      "type": "boolean"
+    },
+    "decision_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "direct_gap_to_ref_e": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Direct Gap To Ref E"
+    },
+    "outcome_stable": {
+      "title": "Outcome Stable",
+      "type": "boolean"
+    },
+    "pv_head_stable": {
+      "title": "Pv Head Stable",
+      "type": "boolean"
+    },
+    "ranking_stable": {
+      "title": "Ranking Stable",
+      "type": "boolean"
+    },
+    "refutation_persistent": {
+      "title": "Refutation Persistent",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "signed_gap_stable": {
+      "title": "Signed Gap Stable",
+      "type": "boolean"
+    },
+    "stability_class": {
+      "$ref": "#/$defs/StabilityClass"
+    }
+  },
+  "required": [
+    "decision_id",
+    "stability_class",
+    "ranking_stable",
+    "signed_gap_stable",
+    "outcome_stable",
+    "pv_head_stable",
+    "refutation_persistent",
+    "candidate_set_stable",
+    "budget_sensitivity_delta_e",
+    "direct_gap_to_ref_e"
+  ],
+  "title": "SearchStability",
+  "type": "object"
+}

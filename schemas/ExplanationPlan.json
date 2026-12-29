@@ -1,0 +1,118 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "analysis_revision": {
+      "minimum": 0,
+      "title": "Analysis Revision",
+      "type": "integer"
+    },
+    "detail_level": {
+      "enum": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "title": "Detail Level",
+      "type": "integer"
+    },
+    "evidence_set_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Evidence Set Hash",
+      "type": "string"
+    },
+    "game_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Game Id",
+      "type": "string"
+    },
+    "ordered_claim_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Ordered Claim Ids",
+      "type": "array"
+    },
+    "ordered_sections": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Ordered Sections",
+      "type": "array"
+    },
+    "plan_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "player_profile_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Player Profile Hash",
+      "type": "string"
+    },
+    "position_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Position Id",
+      "type": "string"
+    },
+    "priority_score": {
+      "title": "Priority Score",
+      "type": "number"
+    },
+    "recognition_question_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Recognition Question Id"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "style_id": {
+      "title": "Style Id",
+      "type": "string"
+    },
+    "uncertainty_notices": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Uncertainty Notices",
+      "type": "array"
+    },
+    "variation_ids_to_display": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Variation Ids To Display",
+      "type": "array"
+    }
+  },
+  "required": [
+    "plan_id",
+    "game_id",
+    "position_id",
+    "analysis_revision",
+    "player_profile_hash",
+    "evidence_set_hash",
+    "detail_level",
+    "style_id",
+    "ordered_sections",
+    "ordered_claim_ids",
+    "variation_ids_to_display",
+    "recognition_question_id",
+    "uncertainty_notices",
+    "priority_score"
+  ],
+  "title": "ExplanationPlan",
+  "type": "object"
+}

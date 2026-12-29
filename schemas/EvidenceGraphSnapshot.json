@@ -1,0 +1,3540 @@
+{
+  "$defs": {
+    "AdjudicationEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluation": {
+          "$ref": "#/$defs/EvaluationScore"
+        },
+        "history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "History Id",
+          "type": "string"
+        },
+        "root_side": {
+          "enum": [
+            "WHITE",
+            "BLACK"
+          ],
+          "title": "Root Side",
+          "type": "string"
+        },
+        "rule_config": {
+          "$ref": "#/$defs/RuleConfiguration"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "tablebase_manifest_digest": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tablebase Manifest Digest"
+        },
+        "utility_bounds": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Utility Bounds",
+          "type": "array"
+        }
+      },
+      "required": [
+        "history_id",
+        "rule_config",
+        "root_side",
+        "tablebase_manifest_digest",
+        "evaluation",
+        "utility_bounds"
+      ],
+      "title": "AdjudicationEvidence",
+      "type": "object"
+    },
+    "AnalysisBranch": {
+      "additionalProperties": false,
+      "properties": {
+        "branch_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "continuation_san": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Continuation San",
+          "type": "array"
+        },
+        "continuation_uci": {
+          "items": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "title": "Continuation Uci",
+          "type": "array"
+        },
+        "decision_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Decision Id",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Source"
+        },
+        "replayed_legally": {
+          "title": "Replayed Legally",
+          "type": "boolean"
+        },
+        "root_action": {
+          "$ref": "#/$defs/DecisionAction"
+        },
+        "root_history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root History Id",
+          "type": "string"
+        },
+        "root_position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root Position Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "terminal_position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Terminal Position Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "branch_id",
+        "root_position_id",
+        "root_history_id",
+        "decision_id",
+        "root_action",
+        "continuation_uci",
+        "continuation_san",
+        "terminal_position_id",
+        "provenance",
+        "replayed_legally"
+      ],
+      "title": "AnalysisBranch",
+      "type": "object"
+    },
+    "ApprovedClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "authorized_connectives": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Authorized Connectives",
+          "type": "array"
+        },
+        "authorized_quantifier": {
+          "$ref": "#/$defs/Quantifier"
+        },
+        "certificate_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Certificate Id"
+        },
+        "claim_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "dependency_fingerprint": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Dependency Fingerprint",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "slot_values": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "title": "Slot Values",
+          "type": "object"
+        },
+        "supporting_fact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supporting Fact Ids",
+          "type": "array"
+        },
+        "supporting_relation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supporting Relation Ids",
+          "type": "array"
+        },
+        "template_key": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Template Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim_id",
+        "template_key",
+        "slot_values",
+        "authorized_connectives",
+        "authorized_quantifier",
+        "supporting_fact_ids",
+        "supporting_relation_ids",
+        "certificate_id",
+        "dependency_fingerprint"
+      ],
+      "title": "ApprovedClaim",
+      "type": "object"
+    },
+    "AttributionStatus": {
+      "enum": [
+        "EXACT_OUTCOME_EXPLANATION",
+        "SUPPORTED_CONTRIBUTING_MECHANISM",
+        "ILLUSTRATIVE_DIFFERENCE",
+        "UNESTABLISHED"
+      ],
+      "title": "AttributionStatus",
+      "type": "string"
+    },
+    "ComparisonBudgetEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "node_cap": {
+          "minimum": 0,
+          "title": "Node Cap",
+          "type": "integer"
+        },
+        "root_history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root History Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "root_history_id",
+        "node_cap"
+      ],
+      "title": "ComparisonBudgetEvidence",
+      "type": "object"
+    },
+    "CounterfactualComparison": {
+      "additionalProperties": false,
+      "properties": {
+        "alt_response_tests": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Alt Response Tests",
+          "type": "array"
+        },
+        "candidate_a_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Candidate A Id",
+          "type": "string"
+        },
+        "candidate_b_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Candidate B Id",
+          "type": "string"
+        },
+        "comparison_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Comparison Id",
+          "type": "string"
+        },
+        "compensation_items": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Compensation Items",
+          "type": "array"
+        },
+        "decision_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Decision Id",
+          "type": "string"
+        },
+        "immediate_diffs": {
+          "items": {
+            "$ref": "#/$defs/FeatureDifference"
+          },
+          "title": "Immediate Diffs",
+          "type": "array"
+        },
+        "minimal_controls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Minimal Controls",
+          "type": "array"
+        },
+        "nearby_negative_examples": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Nearby Negative Examples",
+          "type": "array"
+        },
+        "root_history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root History Id",
+          "type": "string"
+        },
+        "root_position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root Position Id",
+          "type": "string"
+        },
+        "same_response_tests": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Same Response Tests",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "uncertainty_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Uncertainty Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "comparison_id",
+        "root_position_id",
+        "root_history_id",
+        "decision_id",
+        "candidate_a_id",
+        "candidate_b_id",
+        "immediate_diffs",
+        "same_response_tests",
+        "alt_response_tests",
+        "minimal_controls",
+        "nearby_negative_examples",
+        "compensation_items",
+        "uncertainty_notes"
+      ],
+      "title": "CounterfactualComparison",
+      "type": "object"
+    },
+    "DecisionAction": {
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Action Id",
+          "type": "string"
+        },
+        "claim_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DrawClaimReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/DecisionActionKind"
+        },
+        "move_san": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Move San"
+        },
+        "move_uci": {
+          "anyOf": [
+            {
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Move Uci"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action_id",
+        "kind",
+        "move_uci",
+        "move_san",
+        "claim_reason"
+      ],
+      "title": "DecisionAction",
+      "type": "object"
+    },
+    "DecisionActionKind": {
+      "enum": [
+        "PLAY_MOVE",
+        "CLAIM_DRAW_NOW",
+        "CLAIM_DRAW_BY_INTENDED_MOVE"
+      ],
+      "title": "DecisionActionKind",
+      "type": "string"
+    },
+    "DecisionDependency": {
+      "additionalProperties": false,
+      "properties": {
+        "dependency_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Dependency Id",
+          "type": "string"
+        },
+        "earliest_intervention_decision_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Earliest Intervention Decision Id",
+          "type": "string"
+        },
+        "edge_kind": {
+          "enum": [
+            "VULNERABILITY_CREATED",
+            "REPAIR_AVAILABLE",
+            "MISSED_REPAIR",
+            "OPPONENT_EXPLOITED",
+            "FORCED_CONTINUATION",
+            "INDEPENDENT_LATER_MISTAKE",
+            "FINAL_CONSEQUENCE"
+          ],
+          "title": "Edge Kind",
+          "type": "string"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "from_decision_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "From Decision Id",
+          "type": "string"
+        },
+        "game_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "to_decision_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "To Decision Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dependency_id",
+        "game_id",
+        "from_decision_id",
+        "to_decision_id",
+        "edge_kind",
+        "earliest_intervention_decision_id",
+        "evidence_tag"
+      ],
+      "title": "DecisionDependency",
+      "type": "object"
+    },
+    "DecisionObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "decision_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Decision Id",
+          "type": "string"
+        },
+        "history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "History Id",
+          "type": "string"
+        },
+        "legal_action_count": {
+          "minimum": 0,
+          "title": "Legal Action Count",
+          "type": "integer"
+        },
+        "objective_loss": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Objective Loss"
+        },
+        "rule_config": {
+          "$ref": "#/$defs/RuleConfiguration"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "history_id",
+        "rule_config",
+        "legal_action_count",
+        "objective_loss"
+      ],
+      "title": "DecisionObservation",
+      "type": "object"
+    },
+    "DrawClaimReason": {
+      "enum": [
+        "THREEFOLD_REPETITION",
+        "FIFTY_MOVE_RULE"
+      ],
+      "title": "DrawClaimReason",
+      "type": "string"
+    },
+    "EngineConfiguration": {
+      "additionalProperties": false,
+      "properties": {
+        "binary_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Binary Sha256",
+          "type": "string"
+        },
+        "engine_name": {
+          "const": "Stockfish",
+          "title": "Engine Name",
+          "type": "string"
+        },
+        "engine_version": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Engine Version",
+          "type": "string"
+        },
+        "git_commit": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Git Commit",
+          "type": "string"
+        },
+        "hash_mb": {
+          "exclusiveMinimum": 0,
+          "title": "Hash Mb",
+          "type": "integer"
+        },
+        "isolated_hash_reset": {
+          "const": true,
+          "default": true,
+          "title": "Isolated Hash Reset",
+          "type": "boolean"
+        },
+        "nnue_name": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Nnue Name",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "syzygy_max_pieces": {
+          "minimum": 0,
+          "title": "Syzygy Max Pieces",
+          "type": "integer"
+        },
+        "syzygy_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Syzygy Path"
+        },
+        "threads": {
+          "const": 1,
+          "default": 1,
+          "title": "Threads",
+          "type": "integer"
+        },
+        "uci_show_wdl": {
+          "const": true,
+          "default": true,
+          "title": "Uci Show Wdl",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "engine_name",
+        "engine_version",
+        "git_commit",
+        "binary_sha256",
+        "nnue_name",
+        "hash_mb",
+        "syzygy_path",
+        "syzygy_max_pieces"
+      ],
+      "title": "EngineConfiguration",
+      "type": "object"
+    },
+    "EvalType": {
+      "enum": [
+        "TERMINAL_CHECKMATE",
+        "TERMINAL_STALEMATE",
+        "TERMINAL_RULE_DRAW",
+        "AVAILABLE_DRAW_CLAIM",
+        "EXACT_TABLEBASE_RESULT",
+        "CONDITIONAL_TABLEBASE_RESULT",
+        "PROVEN_BOUNDED_MATE",
+        "ENGINE_MATE_ESTIMATE",
+        "ENGINE_FINITE_EVALUATION",
+        "ENGINE_BOUND",
+        "ENGINE_TABLEBASE_ENCODING",
+        "INCOMPLETE",
+        "UNKNOWN"
+      ],
+      "title": "EvalType",
+      "type": "string"
+    },
+    "EvaluationScore": {
+      "additionalProperties": false,
+      "properties": {
+        "bound_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "EXACT",
+                "LOWERBOUND",
+                "UPPERBOUND"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bound Type"
+        },
+        "cp": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cp"
+        },
+        "eval_type": {
+          "$ref": "#/$defs/EvalType"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "expected_score": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expected Score"
+        },
+        "mate_delivering": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mate Delivering"
+        },
+        "mate_in_moves": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mate In Moves"
+        },
+        "perspective": {
+          "enum": [
+            "WHITE",
+            "BLACK",
+            "DECISION_MAKER"
+          ],
+          "title": "Perspective",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "tb_dtz": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tb Dtz"
+        },
+        "tb_rounding_ambiguous": {
+          "default": false,
+          "title": "Tb Rounding Ambiguous",
+          "type": "boolean"
+        },
+        "tb_wdl": {
+          "anyOf": [
+            {
+              "enum": [
+                -2,
+                -1,
+                0,
+                1,
+                2
+              ],
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tb Wdl"
+        },
+        "wdl": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WDLDistribution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "eval_type",
+        "perspective",
+        "cp",
+        "mate_in_moves",
+        "mate_delivering",
+        "wdl",
+        "expected_score",
+        "tb_wdl",
+        "tb_dtz",
+        "bound_type",
+        "evidence_tag"
+      ],
+      "title": "EvaluationScore",
+      "type": "object"
+    },
+    "EvidenceEdgeType": {
+      "enum": [
+        "SUPPORTS",
+        "CONTRADICTS",
+        "ENABLES",
+        "PREVENTS",
+        "REQUIRES",
+        "RESTRICTS",
+        "ATTACKS",
+        "DEFENDS",
+        "COMPENSATES_FOR",
+        "DIFFERENTIATES_FROM",
+        "RESULTS_IN",
+        "CONDITIONAL_ON"
+      ],
+      "title": "EvidenceEdgeType",
+      "type": "string"
+    },
+    "EvidenceFact": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_config_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Analysis Config Hash",
+          "type": "string"
+        },
+        "branch_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "decision_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Decision Id",
+          "type": "string"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "fact_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Fact Id",
+          "type": "string"
+        },
+        "history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "History Id",
+          "type": "string"
+        },
+        "moves_uci": {
+          "items": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "title": "Moves Uci",
+          "type": "array"
+        },
+        "numeric_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Numeric Value"
+        },
+        "perspective": {
+          "enum": [
+            "WHITE",
+            "BLACK",
+            "DECISION_MAKER"
+          ],
+          "title": "Perspective",
+          "type": "string"
+        },
+        "pieces": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Pieces",
+          "type": "array"
+        },
+        "ply": {
+          "minimum": 0,
+          "title": "Ply",
+          "type": "integer"
+        },
+        "position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Position Id",
+          "type": "string"
+        },
+        "predicate": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Predicate",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "squares": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Squares",
+          "type": "array"
+        },
+        "supporting_artifact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supporting Artifact Ids",
+          "type": "array"
+        },
+        "uncertainty_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Uncertainty Note"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unit"
+        },
+        "verification_state": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "fact_id",
+        "position_id",
+        "history_id",
+        "branch_id",
+        "decision_id",
+        "perspective",
+        "ply",
+        "pieces",
+        "squares",
+        "moves_uci",
+        "predicate",
+        "numeric_value",
+        "unit",
+        "supporting_artifact_ids",
+        "analysis_config_hash",
+        "uncertainty_note",
+        "evidence_tag",
+        "verification_state"
+      ],
+      "title": "EvidenceFact",
+      "type": "object"
+    },
+    "EvidenceNode": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PositionHistory"
+            },
+            {
+              "$ref": "#/$defs/AnalysisBranch"
+            },
+            {
+              "$ref": "#/$defs/RuleConfiguration"
+            },
+            {
+              "$ref": "#/$defs/SearchBudgetEvidence"
+            },
+            {
+              "$ref": "#/$defs/ComparisonBudgetEvidence"
+            },
+            {
+              "$ref": "#/$defs/SearchResult"
+            },
+            {
+              "$ref": "#/$defs/SearchEvent"
+            },
+            {
+              "$ref": "#/$defs/AdjudicationEvidence"
+            },
+            {
+              "$ref": "#/$defs/HumanPolicy"
+            },
+            {
+              "$ref": "#/$defs/ReplyEvidence"
+            },
+            {
+              "$ref": "#/$defs/CounterfactualComparison"
+            },
+            {
+              "$ref": "#/$defs/FeatureDifference"
+            },
+            {
+              "$ref": "#/$defs/ResourceAccess"
+            },
+            {
+              "$ref": "#/$defs/ThreatEvidence"
+            },
+            {
+              "$ref": "#/$defs/PositionalFeature"
+            },
+            {
+              "$ref": "#/$defs/StrategicPlan"
+            },
+            {
+              "$ref": "#/$defs/TacticalEvidence"
+            },
+            {
+              "$ref": "#/$defs/ExplanationHypothesis"
+            },
+            {
+              "$ref": "#/$defs/ProofCertificate"
+            },
+            {
+              "$ref": "#/$defs/EvidenceFact"
+            },
+            {
+              "$ref": "#/$defs/EvidenceRelationship"
+            },
+            {
+              "$ref": "#/$defs/ExplanationCertificate"
+            },
+            {
+              "$ref": "#/$defs/ApprovedClaim"
+            },
+            {
+              "$ref": "#/$defs/DecisionObservation"
+            },
+            {
+              "$ref": "#/$defs/DecisionDependency"
+            },
+            {
+              "$ref": "#/$defs/ProbeObservation"
+            },
+            {
+              "$ref": "#/$defs/ObjectiveClaim"
+            },
+            {
+              "$ref": "#/$defs/VerificationResult"
+            }
+          ],
+          "title": "Artifact"
+        },
+        "dependency_fingerprint": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Dependency Fingerprint",
+          "type": "string"
+        },
+        "node_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "provenance": {
+          "enum": [
+            "REPLAY",
+            "RULE_CONFIG",
+            "SEARCH_BUDGET",
+            "STOCKFISH_SEARCH",
+            "ADJUDICATION",
+            "HUMAN_POLICY_MODEL",
+            "REPLY_COVERAGE",
+            "DERIVED"
+          ],
+          "title": "Provenance",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "support_groups": {
+          "items": {
+            "items": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Support Groups",
+          "type": "array"
+        }
+      },
+      "required": [
+        "node_id",
+        "dependency_fingerprint",
+        "provenance",
+        "artifact",
+        "support_groups"
+      ],
+      "title": "EvidenceNode",
+      "type": "object"
+    },
+    "EvidenceRelationship": {
+      "additionalProperties": false,
+      "properties": {
+        "edge_type": {
+          "$ref": "#/$defs/EvidenceEdgeType"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "explanatory_relation": {
+          "$ref": "#/$defs/ExplanatoryRelation"
+        },
+        "from_fact_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "From Fact Id",
+          "type": "string"
+        },
+        "relation_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Relation Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "supporting_certificate_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Supporting Certificate Id"
+        },
+        "to_fact_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "To Fact Id",
+          "type": "string"
+        },
+        "verification_state": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "relation_id",
+        "from_fact_id",
+        "to_fact_id",
+        "edge_type",
+        "explanatory_relation",
+        "supporting_certificate_id",
+        "evidence_tag",
+        "verification_state"
+      ],
+      "title": "EvidenceRelationship",
+      "type": "object"
+    },
+    "EvidenceTag": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "horizon_plies": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Horizon Plies"
+        },
+        "quantifier": {
+          "$ref": "#/$defs/Quantifier"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanatoryRelation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "source",
+        "scope",
+        "status",
+        "quantifier"
+      ],
+      "title": "EvidenceTag",
+      "type": "object"
+    },
+    "ExplanationCertificate": {
+      "additionalProperties": false,
+      "properties": {
+        "alternative_defense_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Alternative Defense Ids",
+          "type": "array"
+        },
+        "candidate_A": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Candidate A",
+          "type": "string"
+        },
+        "candidate_B": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Candidate B",
+          "type": "string"
+        },
+        "certificate_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Certificate Id",
+          "type": "string"
+        },
+        "comparison_scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "compensation_evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Compensation Evidence",
+          "type": "array"
+        },
+        "counterexample_searches": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Counterexample Searches",
+          "type": "array"
+        },
+        "counterexamples_found": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Counterexamples Found",
+          "type": "array"
+        },
+        "decision_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Decision Id",
+          "type": "string"
+        },
+        "dependency_fingerprint": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Dependency Fingerprint",
+          "type": "string"
+        },
+        "distinguishing_fact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Distinguishing Fact Ids",
+          "type": "array"
+        },
+        "engine_search_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Engine Search Ids",
+          "type": "array"
+        },
+        "evidence_limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Limitations",
+          "type": "array"
+        },
+        "history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "History Id",
+          "type": "string"
+        },
+        "opponent_response_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Opponent Response Ids",
+          "type": "array"
+        },
+        "permitted_claim_strength": {
+          "$ref": "#/$defs/PermittedClaimStrength"
+        },
+        "proof_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Proof Ids",
+          "type": "array"
+        },
+        "proposed_mechanism": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Proposed Mechanism",
+          "type": "string"
+        },
+        "root_position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root Position Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "supporting_fact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supporting Fact Ids",
+          "type": "array"
+        },
+        "supporting_variation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supporting Variation Ids",
+          "type": "array"
+        },
+        "target_predicate": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Target Predicate",
+          "type": "string"
+        },
+        "verification_status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "certificate_id",
+        "root_position_id",
+        "history_id",
+        "decision_id",
+        "candidate_A",
+        "candidate_B",
+        "comparison_scope",
+        "target_predicate",
+        "proposed_mechanism",
+        "supporting_fact_ids",
+        "distinguishing_fact_ids",
+        "supporting_variation_ids",
+        "opponent_response_ids",
+        "alternative_defense_ids",
+        "counterexample_searches",
+        "counterexamples_found",
+        "compensation_evidence",
+        "proof_ids",
+        "engine_search_ids",
+        "evidence_limitations",
+        "permitted_claim_strength",
+        "verification_status",
+        "dependency_fingerprint"
+      ],
+      "title": "ExplanationCertificate",
+      "type": "object"
+    },
+    "ExplanationHypothesis": {
+      "additionalProperties": false,
+      "properties": {
+        "comparison_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Comparison Id",
+          "type": "string"
+        },
+        "counterexamples_found": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Counterexamples Found",
+          "type": "array"
+        },
+        "distinguishing_fact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Distinguishing Fact Ids",
+          "type": "array"
+        },
+        "falsification_outcome": {
+          "$ref": "#/$defs/FalsificationOutcome"
+        },
+        "hypothesis_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Hypothesis Id",
+          "type": "string"
+        },
+        "mechanism_chain": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Mechanism Chain",
+          "type": "array"
+        },
+        "proposed_mechanism": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Proposed Mechanism",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "score_components": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Score Components",
+          "type": "object"
+        },
+        "supporting_fact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supporting Fact Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "hypothesis_id",
+        "comparison_id",
+        "proposed_mechanism",
+        "mechanism_chain",
+        "supporting_fact_ids",
+        "distinguishing_fact_ids",
+        "falsification_outcome",
+        "counterexamples_found",
+        "score_components"
+      ],
+      "title": "ExplanationHypothesis",
+      "type": "object"
+    },
+    "ExplanatoryRelation": {
+      "enum": [
+        "DIRECT_BOARD_CHANGE",
+        "LEGALITY_CHANGE",
+        "CONDITIONAL_CONSEQUENCE",
+        "RESOURCE_ENABLED",
+        "RESOURCE_PREVENTED",
+        "RESOURCE_COST_CHANGED",
+        "SEARCH_SUPPORTED_MECHANISM",
+        "EXACT_OUTCOME_DIFFERENCE",
+        "UNESTABLISHED_ATTRIBUTION"
+      ],
+      "title": "ExplanatoryRelation",
+      "type": "string"
+    },
+    "FalsificationOutcome": {
+      "enum": [
+        "SURVIVED",
+        "REFUTED",
+        "REQUIRES_QUALIFICATION",
+        "INSUFFICIENT_SEARCH",
+        "NOT_APPLICABLE"
+      ],
+      "title": "FalsificationOutcome",
+      "type": "string"
+    },
+    "FeatureDifference": {
+      "additionalProperties": false,
+      "properties": {
+        "a_preserves_b_loses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "A Preserves B Loses",
+          "type": "array"
+        },
+        "action_a_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Action A Id",
+          "type": "string"
+        },
+        "action_b_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Action B Id",
+          "type": "string"
+        },
+        "b_preserves_a_loses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "B Preserves A Loses",
+          "type": "array"
+        },
+        "diff_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Diff Id",
+          "type": "string"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "feature_kind": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Feature Kind",
+          "type": "string"
+        },
+        "legality_matrix": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          },
+          "title": "Legality Matrix",
+          "type": "object"
+        },
+        "ranking_blind": {
+          "const": true,
+          "default": true,
+          "title": "Ranking Blind",
+          "type": "boolean"
+        },
+        "root_position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root Position Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "diff_id",
+        "root_position_id",
+        "action_a_id",
+        "action_b_id",
+        "feature_kind",
+        "a_preserves_b_loses",
+        "b_preserves_a_loses",
+        "legality_matrix",
+        "evidence_tag"
+      ],
+      "title": "FeatureDifference",
+      "type": "object"
+    },
+    "HumanPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "calibrated_legal_probs": {
+          "anyOf": [
+            {
+              "patternProperties": {
+                "^[a-h][1-8][a-h][1-8][qrbn]?$": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Calibrated Legal Probs"
+        },
+        "calibration_temperature": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Calibration Temperature"
+        },
+        "checkpoint_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Checkpoint Sha256",
+          "type": "string"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "history_frames_used": {
+          "maximum": 8,
+          "minimum": 0,
+          "title": "History Frames Used",
+          "type": "integer"
+        },
+        "history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "History Id",
+          "type": "string"
+        },
+        "is_hypothetical_elo": {
+          "title": "Is Hypothetical Elo",
+          "type": "boolean"
+        },
+        "model_variant": {
+          "enum": [
+            "maia3-5m",
+            "maia3-23m",
+            "maia3-79m"
+          ],
+          "title": "Model Variant",
+          "type": "string"
+        },
+        "oppo_elo": {
+          "title": "Oppo Elo",
+          "type": "integer"
+        },
+        "policy_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Policy Id",
+          "type": "string"
+        },
+        "raw_legal_log_probs": {
+          "patternProperties": {
+            "^[a-h][1-8][a-h][1-8][qrbn]?$": {
+              "type": "number"
+            }
+          },
+          "title": "Raw Legal Log Probs",
+          "type": "object"
+        },
+        "raw_legal_probs": {
+          "patternProperties": {
+            "^[a-h][1-8][a-h][1-8][qrbn]?$": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "title": "Raw Legal Probs",
+          "type": "object"
+        },
+        "sampled_move_uci": {
+          "anyOf": [
+            {
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sampled Move Uci"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "self_elo": {
+          "title": "Self Elo",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "AVAILABLE",
+            "UNAVAILABLE"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "temperature_adjusted_probs": {
+          "anyOf": [
+            {
+              "patternProperties": {
+                "^[a-h][1-8][a-h][1-8][qrbn]?$": {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Temperature Adjusted Probs"
+        },
+        "value_head_wdl": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WDLDistribution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "policy_id",
+        "history_id",
+        "model_variant",
+        "checkpoint_sha256",
+        "self_elo",
+        "oppo_elo",
+        "is_hypothetical_elo",
+        "history_frames_used",
+        "raw_legal_probs",
+        "raw_legal_log_probs",
+        "calibrated_legal_probs",
+        "calibration_temperature",
+        "temperature_adjusted_probs",
+        "sampled_move_uci",
+        "value_head_wdl",
+        "status",
+        "evidence_tag"
+      ],
+      "title": "HumanPolicy",
+      "type": "object"
+    },
+    "MechanismStatus": {
+      "enum": [
+        "VERIFIED_BOARD_DIFFERENCE",
+        "VERIFIED_CONDITIONAL_LINE",
+        "SEARCH_SUPPORTED_MECHANISM",
+        "PROVEN_BOUNDED_CONSEQUENCE",
+        "UNESTABLISHED"
+      ],
+      "title": "MechanismStatus",
+      "type": "string"
+    },
+    "ObjectiveClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "horizon_plies": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Horizon Plies"
+        },
+        "kind": {
+          "enum": [
+            "FORCED_MATE",
+            "FORCED_WIN",
+            "UNIQUE_OPTIMAL",
+            "OPTIMAL"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "played_uci": {
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+          "title": "Played Uci",
+          "type": "string"
+        },
+        "root_history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root History Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim_id",
+        "root_history_id",
+        "kind",
+        "played_uci"
+      ],
+      "title": "ObjectiveClaim",
+      "type": "object"
+    },
+    "PermittedClaimStrength": {
+      "additionalProperties": false,
+      "properties": {
+        "attribution_status": {
+          "$ref": "#/$defs/AttributionStatus"
+        },
+        "mechanism_status": {
+          "$ref": "#/$defs/MechanismStatus"
+        },
+        "ranking_verdict": {
+          "$ref": "#/$defs/RankingVerdict"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ranking_verdict",
+        "mechanism_status",
+        "attribution_status"
+      ],
+      "title": "PermittedClaimStrength",
+      "type": "object"
+    },
+    "PositionHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "canonical_key_counts": {
+          "additionalProperties": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Canonical Key Counts",
+          "type": "object"
+        },
+        "current_occurrence_count": {
+          "exclusiveMinimum": 0,
+          "title": "Current Occurrence Count",
+          "type": "integer"
+        },
+        "current_position": {
+          "$ref": "#/$defs/PositionState"
+        },
+        "history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "History Id",
+          "type": "string"
+        },
+        "irreversible_reset_ply": {
+          "minimum": 0,
+          "title": "Irreversible Reset Ply",
+          "type": "integer"
+        },
+        "moves_san": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Moves San",
+          "type": "array"
+        },
+        "moves_uci": {
+          "items": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "title": "Moves Uci",
+          "type": "array"
+        },
+        "ply_index": {
+          "minimum": 0,
+          "title": "Ply Index",
+          "type": "integer"
+        },
+        "prior_8_fens": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Prior 8 Fens",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "starting_fen": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Starting Fen",
+          "type": "string"
+        }
+      },
+      "required": [
+        "history_id",
+        "starting_fen",
+        "moves_uci",
+        "moves_san",
+        "canonical_key_counts",
+        "current_position",
+        "current_occurrence_count",
+        "irreversible_reset_ply",
+        "ply_index",
+        "prior_8_fens"
+      ],
+      "title": "PositionHistory",
+      "type": "object"
+    },
+    "PositionState": {
+      "additionalProperties": false,
+      "properties": {
+        "canonical_fide_key": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "enum": [
+                "WHITE",
+                "BLACK"
+              ],
+              "type": "string"
+            },
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "title": "Canonical Fide Key",
+          "type": "array"
+        },
+        "fen_legal_ep": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Fen Legal Ep",
+          "type": "string"
+        },
+        "fen_standard": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Fen Standard",
+          "type": "string"
+        },
+        "fullmove_number": {
+          "exclusiveMinimum": 0,
+          "title": "Fullmove Number",
+          "type": "integer"
+        },
+        "halfmove_clock": {
+          "minimum": 0,
+          "title": "Halfmove Clock",
+          "type": "integer"
+        },
+        "is_check": {
+          "title": "Is Check",
+          "type": "boolean"
+        },
+        "legal_moves_uci": {
+          "items": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "title": "Legal Moves Uci",
+          "type": "array"
+        },
+        "material_score_sf": {
+          "title": "Material Score Sf",
+          "type": "integer"
+        },
+        "position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Position Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "turn": {
+          "enum": [
+            "WHITE",
+            "BLACK"
+          ],
+          "title": "Turn",
+          "type": "string"
+        }
+      },
+      "required": [
+        "position_id",
+        "fen_standard",
+        "fen_legal_ep",
+        "canonical_fide_key",
+        "turn",
+        "halfmove_clock",
+        "fullmove_number",
+        "legal_moves_uci",
+        "is_check",
+        "material_score_sf"
+      ],
+      "title": "PositionState",
+      "type": "object"
+    },
+    "PositionalFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "concept_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "feature_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Feature Id",
+          "type": "string"
+        },
+        "numeric_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Numeric Value"
+        },
+        "pieces": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Pieces",
+          "type": "array"
+        },
+        "position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Position Id",
+          "type": "string"
+        },
+        "ranking_blind": {
+          "const": true,
+          "default": true,
+          "title": "Ranking Blind",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "side": {
+          "enum": [
+            "WHITE",
+            "BLACK"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "squares": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Squares",
+          "type": "array"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unit"
+        }
+      },
+      "required": [
+        "feature_id",
+        "concept_id",
+        "position_id",
+        "side",
+        "squares",
+        "pieces",
+        "numeric_value",
+        "unit",
+        "evidence_tag"
+      ],
+      "title": "PositionalFeature",
+      "type": "object"
+    },
+    "PrincipalVariation": {
+      "additionalProperties": false,
+      "properties": {
+        "branch_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "depth": {
+          "minimum": 0,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "evaluation": {
+          "$ref": "#/$defs/EvaluationScore"
+        },
+        "moves_san": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Moves San",
+          "type": "array"
+        },
+        "moves_uci": {
+          "items": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "title": "Moves Uci",
+          "type": "array"
+        },
+        "multipv_rank": {
+          "exclusiveMinimum": 0,
+          "title": "Multipv Rank",
+          "type": "integer"
+        },
+        "nodes": {
+          "minimum": 0,
+          "title": "Nodes",
+          "type": "integer"
+        },
+        "pv_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Pv Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "verified_legal": {
+          "title": "Verified Legal",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "pv_id",
+        "branch_id",
+        "multipv_rank",
+        "depth",
+        "nodes",
+        "moves_uci",
+        "moves_san",
+        "evaluation",
+        "verified_legal"
+      ],
+      "title": "PrincipalVariation",
+      "type": "object"
+    },
+    "ProbeObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Detail",
+          "type": "string"
+        },
+        "hypothesis_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Hypothesis Id",
+          "type": "string"
+        },
+        "observation_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Observation Id",
+          "type": "string"
+        },
+        "paths_uci": {
+          "items": {
+            "items": {
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Paths Uci",
+          "type": "array"
+        },
+        "probe_name": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Probe Name",
+          "type": "string"
+        },
+        "root_history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root History Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "search_ids": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Search Ids",
+          "type": "array"
+        },
+        "target_predicate": {
+          "enum": [
+            "OPPONENT_MATE_THREAT",
+            "MATERIAL_ADVANTAGE",
+            "CONTROLS_SQUARE",
+            "IN_CHECK"
+          ],
+          "title": "Target Predicate",
+          "type": "string"
+        },
+        "target_square": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Square"
+        },
+        "verdict": {
+          "enum": [
+            "PASSED",
+            "COUNTEREXAMPLE_FOUND",
+            "NOT_APPLICABLE",
+            "UNVERIFIED",
+            "BUDGET_TRUNCATED"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "observation_id",
+        "root_history_id",
+        "hypothesis_id",
+        "probe_name",
+        "target_predicate",
+        "target_square",
+        "paths_uci",
+        "verdict",
+        "search_ids",
+        "detail"
+      ],
+      "title": "ProbeObservation",
+      "type": "object"
+    },
+    "ProofCertificate": {
+      "additionalProperties": false,
+      "properties": {
+        "budget_exhausted": {
+          "title": "Budget Exhausted",
+          "type": "boolean"
+        },
+        "horizon_plies": {
+          "minimum": 0,
+          "title": "Horizon Plies",
+          "type": "integer"
+        },
+        "independently_checked": {
+          "default": false,
+          "title": "Independently Checked",
+          "type": "boolean"
+        },
+        "minimality_proven": {
+          "default": false,
+          "title": "Minimality Proven",
+          "type": "boolean"
+        },
+        "nodes_expanded": {
+          "minimum": 0,
+          "title": "Nodes Expanded",
+          "type": "integer"
+        },
+        "proof_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Proof Id",
+          "type": "string"
+        },
+        "proof_tree_nodes": {
+          "additionalProperties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Proof Tree Nodes",
+          "type": "object"
+        },
+        "proving_side": {
+          "enum": [
+            "WHITE",
+            "BLACK"
+          ],
+          "title": "Proving Side",
+          "type": "string"
+        },
+        "root_history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root History Id",
+          "type": "string"
+        },
+        "root_position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root Position Id",
+          "type": "string"
+        },
+        "rule_config": {
+          "$ref": "#/$defs/RuleConfiguration"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target_predicate": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Target Predicate",
+          "type": "string"
+        },
+        "verdict": {
+          "$ref": "#/$defs/ProofVerdict"
+        }
+      },
+      "required": [
+        "proof_id",
+        "root_position_id",
+        "root_history_id",
+        "target_predicate",
+        "proving_side",
+        "horizon_plies",
+        "verdict",
+        "rule_config",
+        "nodes_expanded",
+        "budget_exhausted",
+        "proof_tree_nodes"
+      ],
+      "title": "ProofCertificate",
+      "type": "object"
+    },
+    "ProofVerdict": {
+      "enum": [
+        "PROVED",
+        "DISPROVED_WITHIN_HORIZON",
+        "UNKNOWN"
+      ],
+      "title": "ProofVerdict",
+      "type": "string"
+    },
+    "Quantifier": {
+      "enum": [
+        "EXISTS",
+        "FOR_ALL",
+        "EXACTLY_ONE",
+        "AT_LEAST_ONE",
+        "SOME_EXAMINED",
+        "POLICY_EXPECTATION"
+      ],
+      "title": "Quantifier",
+      "type": "string"
+    },
+    "RankingVerdict": {
+      "enum": [
+        "PROVEN_OUTCOME_DIFFERENCE",
+        "STABLE_SEARCH_PREFERENCE",
+        "PRACTICALLY_CLOSE",
+        "UNRESOLVED",
+        "UNAVAILABLE"
+      ],
+      "title": "RankingVerdict",
+      "type": "string"
+    },
+    "ReplyEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate_history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Candidate History Id",
+          "type": "string"
+        },
+        "coverage": {
+          "enum": [
+            "SYMBOLIC_ONLY",
+            "OBJECTIVE_SEARCH",
+            "EXACT_ADJUDICATION",
+            "BUDGET_EXHAUSTED",
+            "INCOMPLETE_SEARCH",
+            "OBJECTIVE_UNAVAILABLE"
+          ],
+          "title": "Coverage",
+          "type": "string"
+        },
+        "reply_history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Reply History Id",
+          "type": "string"
+        },
+        "reply_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Reply Id",
+          "type": "string"
+        },
+        "reply_uci": {
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+          "title": "Reply Uci",
+          "type": "string"
+        },
+        "rule_config": {
+          "$ref": "#/$defs/RuleConfiguration"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "search_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Search Id"
+        }
+      },
+      "required": [
+        "reply_id",
+        "candidate_history_id",
+        "reply_uci",
+        "reply_history_id",
+        "rule_config",
+        "search_id",
+        "coverage"
+      ],
+      "title": "ReplyEvidence",
+      "type": "object"
+    },
+    "ResourceAccess": {
+      "additionalProperties": false,
+      "properties": {
+        "access_state": {
+          "$ref": "#/$defs/ResourceAccessState"
+        },
+        "blocking_factors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocking Factors",
+          "type": "array"
+        },
+        "branch_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "enabling_conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Enabling Conditions",
+          "type": "array"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "resource_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target_move_uci": {
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+          "title": "Target Move Uci",
+          "type": "string"
+        }
+      },
+      "required": [
+        "resource_id",
+        "branch_id",
+        "target_move_uci",
+        "access_state",
+        "enabling_conditions",
+        "blocking_factors",
+        "evidence_tag"
+      ],
+      "title": "ResourceAccess",
+      "type": "object"
+    },
+    "ResourceAccessState": {
+      "enum": [
+        "IMMEDIATELY_LEGAL",
+        "IMMEDIATELY_ILLEGAL",
+        "PREPARATION_REQUIRED",
+        "EXCHANGE_REQUIRED",
+        "CONCESSION_REQUIRED",
+        "TACTICALLY_UNSOUND",
+        "STRATEGICALLY_PREMATURE",
+        "MOVE_ORDER_ALTERNATIVE"
+      ],
+      "title": "ResourceAccessState",
+      "type": "string"
+    },
+    "RuleConfiguration": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_fifty_move_claim": {
+          "title": "Allow Fifty Move Claim",
+          "type": "boolean"
+        },
+        "allow_threefold_claim": {
+          "title": "Allow Threefold Claim",
+          "type": "boolean"
+        },
+        "enforce_75_move_auto": {
+          "title": "Enforce 75 Move Auto",
+          "type": "boolean"
+        },
+        "enforce_fivefold_auto": {
+          "title": "Enforce Fivefold Auto",
+          "type": "boolean"
+        },
+        "halfmove_clock_trustworthy": {
+          "title": "Halfmove Clock Trustworthy",
+          "type": "boolean"
+        },
+        "history_complete": {
+          "title": "History Complete",
+          "type": "boolean"
+        },
+        "ruleset": {
+          "const": "FIDE_2023",
+          "title": "Ruleset",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ruleset",
+        "allow_threefold_claim",
+        "allow_fifty_move_claim",
+        "enforce_fivefold_auto",
+        "enforce_75_move_auto",
+        "halfmove_clock_trustworthy",
+        "history_complete"
+      ],
+      "title": "RuleConfiguration",
+      "type": "object"
+    },
+    "Scope": {
+      "enum": [
+        "CURRENT_POSITION",
+        "SPECIFIC_ACTION",
+        "SPECIFIC_CONTINUATION",
+        "EXAMINED_CONTINUATIONS",
+        "ALL_LEGAL_RESPONSES",
+        "POLICY_WEIGHTED_CONTINUATIONS",
+        "DECLARED_HORIZON",
+        "SPECIFIC_PLAYER_HISTORY"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "SearchBudgetEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "completed_depth": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Completed Depth"
+        },
+        "history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "History Id",
+          "type": "string"
+        },
+        "multipv": {
+          "exclusiveMinimum": 0,
+          "title": "Multipv",
+          "type": "integer"
+        },
+        "nodes_observed": {
+          "minimum": 0,
+          "title": "Nodes Observed",
+          "type": "integer"
+        },
+        "nodes_requested": {
+          "exclusiveMinimum": 0,
+          "title": "Nodes Requested",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "search_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Search Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "history_id",
+        "search_id",
+        "nodes_requested",
+        "nodes_observed",
+        "completed_depth",
+        "multipv"
+      ],
+      "title": "SearchBudgetEvidence",
+      "type": "object"
+    },
+    "SearchEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "bound": {
+          "enum": [
+            "EXACT",
+            "LOWERBOUND",
+            "UPPERBOUND"
+          ],
+          "title": "Bound",
+          "type": "string"
+        },
+        "depth": {
+          "minimum": 0,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "event_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "is_coherent_complete_iteration": {
+          "title": "Is Coherent Complete Iteration",
+          "type": "boolean"
+        },
+        "multipv_index": {
+          "exclusiveMinimum": 0,
+          "title": "Multipv Index",
+          "type": "integer"
+        },
+        "nodes": {
+          "minimum": 0,
+          "title": "Nodes",
+          "type": "integer"
+        },
+        "pv_uci": {
+          "items": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "title": "Pv Uci",
+          "type": "array"
+        },
+        "raw_score_type": {
+          "enum": [
+            "cp",
+            "mate"
+          ],
+          "title": "Raw Score Type",
+          "type": "string"
+        },
+        "raw_score_value": {
+          "title": "Raw Score Value",
+          "type": "integer"
+        },
+        "raw_wdl": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Raw Wdl"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "search_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Search Id",
+          "type": "string"
+        },
+        "seldepth": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seldepth"
+        },
+        "time_ms": {
+          "minimum": 0,
+          "title": "Time Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_id",
+        "search_id",
+        "multipv_index",
+        "depth",
+        "seldepth",
+        "nodes",
+        "time_ms",
+        "raw_score_type",
+        "raw_score_value",
+        "bound",
+        "raw_wdl",
+        "pv_uci",
+        "is_coherent_complete_iteration"
+      ],
+      "title": "SearchEvent",
+      "type": "object"
+    },
+    "SearchResult": {
+      "additionalProperties": false,
+      "properties": {
+        "engine_config": {
+          "$ref": "#/$defs/EngineConfiguration"
+        },
+        "error_detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error Detail"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/PrincipalVariation"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "multipv_requested": {
+          "exclusiveMinimum": 0,
+          "title": "Multipv Requested",
+          "type": "integer"
+        },
+        "node_budget": {
+          "exclusiveMinimum": 0,
+          "title": "Node Budget",
+          "type": "integer"
+        },
+        "nodes_searched": {
+          "minimum": 0,
+          "title": "Nodes Searched",
+          "type": "integer"
+        },
+        "phase": {
+          "enum": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "title": "Phase",
+          "type": "integer"
+        },
+        "restricted_root_move": {
+          "anyOf": [
+            {
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Restricted Root Move"
+        },
+        "root_history_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root History Id",
+          "type": "string"
+        },
+        "root_position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root Position Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "search_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Search Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "INCOMPLETE",
+            "CRASHED",
+            "BUDGET_EXHAUSTED"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "search_id",
+        "root_history_id",
+        "root_position_id",
+        "restricted_root_move",
+        "engine_config",
+        "node_budget",
+        "nodes_searched",
+        "multipv_requested",
+        "phase",
+        "lines",
+        "status",
+        "error_detail"
+      ],
+      "title": "SearchResult",
+      "type": "object"
+    },
+    "Source": {
+      "enum": [
+        "GAME_RECORD",
+        "CHESS_RULES",
+        "EXACT_TABLEBASE",
+        "EXHAUSTIVE_PROOF",
+        "STOCKFISH_SEARCH",
+        "HUMAN_POLICY_MODEL",
+        "PLAYER_SELF_REPORT",
+        "SYMBOLIC_DETECTOR",
+        "EDUCATIONAL_RULE",
+        "UNAVAILABLE"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "VERIFIED",
+        "SEARCH_SUPPORTED",
+        "SEARCH_STABLE",
+        "MODEL_PREDICTED",
+        "CONDITIONAL",
+        "HYPOTHESIZED",
+        "REFUTED",
+        "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "StrategicPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "alternative_preparation_uci": {
+          "items": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "title": "Alternative Preparation Uci",
+          "type": "array"
+        },
+        "candidate_preparation_uci": {
+          "items": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "title": "Candidate Preparation Uci",
+          "type": "array"
+        },
+        "defensive_interruptions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Defensive Interruptions",
+          "type": "array"
+        },
+        "enabling_conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Enabling Conditions",
+          "type": "array"
+        },
+        "evidence_limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Limitations",
+          "type": "array"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "execution_sequence_uci": {
+          "items": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "type": "string"
+          },
+          "title": "Execution Sequence Uci",
+          "type": "array"
+        },
+        "missing_conditions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Conditions",
+          "type": "array"
+        },
+        "objective": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Objective",
+          "type": "string"
+        },
+        "plan_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "recovery_options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Recovery Options",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "supporting_variation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supporting Variation Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "plan_id",
+        "objective",
+        "enabling_conditions",
+        "missing_conditions",
+        "candidate_preparation_uci",
+        "alternative_preparation_uci",
+        "execution_sequence_uci",
+        "defensive_interruptions",
+        "recovery_options",
+        "supporting_variation_ids",
+        "evidence_limitations",
+        "evidence_tag"
+      ],
+      "title": "StrategicPlan",
+      "type": "object"
+    },
+    "TacticalEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "actor_square": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Actor Square",
+          "type": "string"
+        },
+        "attack_predicate_level": {
+          "maximum": 9,
+          "minimum": 1,
+          "title": "Attack Predicate Level",
+          "type": "integer"
+        },
+        "branch_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Branch Id",
+          "type": "string"
+        },
+        "concept_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "evidence_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Position Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "see_net_material": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "See Net Material"
+        },
+        "tactically_validated_branch_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tactically Validated Branch Id"
+        },
+        "target_squares": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Target Squares",
+          "type": "array"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "concept_id",
+        "position_id",
+        "branch_id",
+        "actor_square",
+        "target_squares",
+        "attack_predicate_level",
+        "see_net_material",
+        "tactically_validated_branch_id",
+        "evidence_tag"
+      ],
+      "title": "TacticalEvidence",
+      "type": "object"
+    },
+    "ThreatEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "addressed_by_action_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Addressed By Action Ids",
+          "type": "array"
+        },
+        "defensive_mechanisms": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Defensive Mechanisms",
+          "type": "object"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Position Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "threat_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Threat Id",
+          "type": "string"
+        },
+        "threat_kind": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Threat Kind",
+          "type": "string"
+        },
+        "threat_move_uci": {
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+          "title": "Threat Move Uci",
+          "type": "string"
+        },
+        "threatening_side": {
+          "enum": [
+            "WHITE",
+            "BLACK"
+          ],
+          "title": "Threatening Side",
+          "type": "string"
+        },
+        "unaddressed_by_action_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unaddressed By Action Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "threat_id",
+        "position_id",
+        "threatening_side",
+        "threat_move_uci",
+        "threat_kind",
+        "addressed_by_action_ids",
+        "unaddressed_by_action_ids",
+        "defensive_mechanisms",
+        "evidence_tag"
+      ],
+      "title": "ThreatEvidence",
+      "type": "object"
+    },
+    "VerificationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "abstained_sections": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Abstained Sections",
+          "type": "array"
+        },
+        "checked_procedures": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Checked Procedures",
+          "type": "array"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "repaired": {
+          "title": "Repaired",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target_artifact_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Target Artifact Id",
+          "type": "string"
+        },
+        "verification_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Verification Id",
+          "type": "string"
+        },
+        "violations": {
+          "items": {
+            "$ref": "#/$defs/VerificationViolation"
+          },
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "verification_id",
+        "target_artifact_id",
+        "passed",
+        "violations",
+        "checked_procedures",
+        "repaired",
+        "abstained_sections"
+      ],
+      "title": "VerificationResult",
+      "type": "object"
+    },
+    "VerificationViolation": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Code",
+          "type": "string"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "offending_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Offending Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "severity": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "detail",
+        "offending_id"
+      ],
+      "title": "VerificationViolation",
+      "type": "object"
+    },
+    "WDLDistribution": {
+      "additionalProperties": false,
+      "properties": {
+        "draw_permille": {
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Draw Permille",
+          "type": "integer"
+        },
+        "loss_permille": {
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Loss Permille",
+          "type": "integer"
+        },
+        "perspective": {
+          "enum": [
+            "WHITE",
+            "BLACK",
+            "DECISION_MAKER"
+          ],
+          "title": "Perspective",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "win_permille": {
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Win Permille",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "win_permille",
+        "draw_permille",
+        "loss_permille",
+        "perspective",
+        "source"
+      ],
+      "title": "WDLDistribution",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "invalidated_node_ids": {
+      "items": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "title": "Invalidated Node Ids",
+      "type": "array"
+    },
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/EvidenceNode"
+      },
+      "title": "Nodes",
+      "type": "array"
+    },
+    "retired_fingerprints": {
+      "items": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "title": "Retired Fingerprints",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "nodes",
+    "invalidated_node_ids",
+    "retired_fingerprints"
+  ],
+  "title": "EvidenceGraphSnapshot",
+  "type": "object"
+}

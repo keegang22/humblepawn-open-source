@@ -1,0 +1,1201 @@
+version: "1.1.0"
+concepts:
+  # =========================================================================
+  # FAMILY 1: TACTICS
+  # =========================================================================
+  - concept_id: mating_threat
+    implementation_status: ACTIVE
+    formal_definition: "Tactics: A legal move that immediately delivers checkmate on the next ply."
+    detection_algorithm: "Enumerate all legal moves for the side to move, push on a fresh board copy, and check board.is_checkmate()."
+    required_history: current_position
+    board_predicates: [legal_move, delivers_checkmate]
+    supporting_evidence: [mating_move_uci, actor_square, target_square]
+    tactical_validation_requirements: "Exhaustively verified by chess rules on a fresh board; defending claims require enumerating legal replies."
+    counterexamples: [check that allows king escape, check that allows legal interposition or capture]
+    allowed_wording: [immediate checkmate threat, legal mate in one]
+    forbidden_wording: [forced mate without enumerating replies, only defense without exhaustive check]
+    positive_negative_tests: [legal queen mate on f7, non-mating check when defender recaptures]
+    supported_evidence_strength: EXACT_OUTCOME_DIFFERENCE
+    computational_cost: O(legal_moves) board push/pop operations
+
+  - concept_id: double_attack
+    implementation_status: ACTIVE
+    formal_definition: "Tactics: A single piece simultaneously attacking two or more distinct enemy pieces or the enemy king."
+    detection_algorithm: "For each piece, collect all distinct enemy targets in board.attacks(sq) that are king, non-pawn pieces, or undefended pawns; emit when count >= 2."
+    required_history: current_position
+    board_predicates: [piece_present, attacks_multiple_enemy_targets]
+    supporting_evidence: [actor_square, target_squares]
+    tactical_validation_requirements: "Geometric observation alone; claiming material win requires verifying opponent replies and counter-threats."
+    counterexamples: [attacker can be legally captured immediately, both targets can be defended simultaneously or met with countercheck]
+    allowed_wording: [simultaneously attacks two targets, double attack]
+    forbidden_wording: [wins material automatically without verifying replies]
+    positive_negative_tests: [queen attacking undefended knight and pawn, single-target attack]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(pieces * attacks) bitboard scans
+
+  - concept_id: absolute_pin
+    implementation_status: ACTIVE
+    formal_definition: "Tactics: A non-king piece restricted by chess rules from moving off a ray because doing so would expose its own king to check."
+    detection_algorithm: "For each non-king piece of the defending color, evaluate board.is_pinned(color, square)."
+    required_history: current_position
+    board_predicates: [non_king_piece, pinned_to_own_king]
+    supporting_evidence: [actor_square, own_king_square]
+    tactical_validation_requirements: "Legal rule fact for moves off the pin ray; pinned piece may still move along the pin ray or capture the pinner."
+    counterexamples: [piece moving along the pin ray, relative pin to a queen rather than king]
+    allowed_wording: [pinned to the king, cannot legally move off the pin line]
+    forbidden_wording: [completely immobilized, automatically lost]
+    positive_negative_tests: [rook pinned to king by bishop or queen, unpinned defender]
+    supported_evidence_strength: LEGALITY_CHANGE
+    computational_cost: O(pieces) bitboard pin checks
+
+  - concept_id: checking_move
+    implementation_status: ACTIVE
+    formal_definition: "Tactics: A legal move that leaves the opponent's king in check."
+    detection_algorithm: "For each legal move, evaluate board.gives_check(move)."
+    required_history: current_position
+    board_predicates: [legal_move, opponent_king_in_check]
+    supporting_evidence: [actor_square, target_square, move_uci]
+    tactical_validation_requirements: "Verified by chess rules; tactical usefulness requires checking opponent legal responses."
+    counterexamples: [spite check that loses the checking piece]
+    allowed_wording: [gives check, checking resource]
+    forbidden_wording: [decisive check without checking responses]
+    positive_negative_tests: [queen capture with check, quiet non-checking move]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(legal_moves) rule checks
+
+  - concept_id: discovered_attack
+    implementation_status: ACTIVE
+    formal_definition: "Tactics: A legal move that vacates a square and opens a previously blocked sliding ray onto an enemy king or non-pawn piece."
+    detection_algorithm: "Compare sliding-piece attacks before and after a legal move; emit when a friendly slider that did not move newly attacks a valuable enemy piece."
+    required_history: current_position
+    board_predicates: [legal_move, newly_exposed_slider_ray_attack]
+    supporting_evidence: [actor_square, target_squares, move_uci]
+    tactical_validation_requirements: "Ray discovery is a board fact; winning material requires reply verification."
+    counterexamples: [vacated square was not blocking any friendly slider, opponent captures the slider]
+    allowed_wording: [opens a discovered attack, unmasks a slider attack]
+    forbidden_wording: [unstoppable tactic without verifying replies]
+    positive_negative_tests: [knight moves uncovering rook attack on queen, ordinary knight move]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(legal_moves * sliders) bitboard diffs
+
+  - concept_id: defended_target_capture
+    implementation_status: ACTIVE
+    formal_definition: "Tactics: A legal capture analyzed with separated geometric attack, legal capture, geometric defense, legal recapture, and heuristic SEE predicates."
+    detection_algorithm: "Enumerate legal captures and inspect legal recaptures on the destination square plus heuristic SEE triage without equating counts to hanging status."
+    required_history: current_position
+    board_predicates: [legal_capture, legal_recapture_check]
+    supporting_evidence: [actor_square, target_squares, legal_recaptures, see_heuristic]
+    tactical_validation_requirements: "Legal capture and recapture counts are board facts; soundness requires continuation validation, never SEE alone."
+    counterexamples: [SEE positive capture refuted by zwischenzug or back-rank mate]
+    allowed_wording: [legal capture, recapturable target, unrecaptured on the destination square]
+    forbidden_wording: [free piece from attacker count alone, proven winning capture from SEE alone]
+    positive_negative_tests: [capture of undefended piece vs capture with pinned defender]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(legal_captures * recaptures)
+
+  - concept_id: skewer
+    implementation_status: ACTIVE
+    formal_definition: "Tactics: A sliding piece attacking a higher-value enemy piece (king, queen, or rook) with a lower-or-equal-value enemy piece directly behind it on the same ray."
+    detection_algorithm: "Trace rays from each bishop, rook, and queen; emit when the first blocker is a high-value enemy piece and the second blocker on the same ray is another enemy piece."
+    required_history: current_position
+    board_predicates: [slider_ray, front_high_value_target, rear_enemy_target]
+    supporting_evidence: [actor_square, target_squares]
+    tactical_validation_requirements: "Geometric skewer alignment only; winning the rear piece requires checking counterplay and interposition."
+    counterexamples: [front piece moves with check and saves the rear piece]
+    allowed_wording: [skewer alignment along the ray, attacks through the front piece]
+    forbidden_wording: [guaranteed win of the rear piece without reply search]
+    positive_negative_tests: [rook skewering king and rook on a rank, single piece on a ray]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(sliders * 8) ray scans
+
+  - concept_id: promotion_threat
+    implementation_status: ACTIVE
+    formal_definition: "Tactics: A legal pawn move reaching the promotion rank."
+    detection_algorithm: "Filter board.legal_moves for moves with move.promotion is not None."
+    required_history: current_position
+    board_predicates: [legal_move, pawn_promotion]
+    supporting_evidence: [actor_square, target_square, promotion_piece]
+    tactical_validation_requirements: "Legality verified directly; surviving promotion requires checking opponent recaptures."
+    counterexamples: [promotion square immediately recaptured with net loss]
+    allowed_wording: [legal pawn promotion, immediate promotion threat]
+    forbidden_wording: [forced winning promotion without checking recapture]
+    positive_negative_tests: [pawn on 7th rank with legal promotion, blocked pawn on 7th]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(legal_moves)
+
+  - concept_id: deflection
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: Forcing or inducing an enemy defender away from a critical defensive duty."
+    detection_algorithm: "Deferred until multi-ply tactical proof graph and duty attribution are implemented."
+    required_history: current_position
+    board_predicates: [defender_duty_present, forcing_redirect_move]
+    supporting_evidence: [deflected_piece_square, abandoned_duty_square]
+    tactical_validation_requirements: "Requires verifying both acceptance and refusal lines."
+    counterexamples: [defender ignores the decoy and maintains defense]
+    allowed_wording: [deflection motif]
+    forbidden_wording: [forced deflection without checking refusal]
+    positive_negative_tests: [queen deflected from back-rank mate defense, ignorable offer]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: decoy
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: Luring an enemy piece onto a vulnerable square."
+    detection_algorithm: "Deferred until multi-ply motif proof classifier is implemented."
+    required_history: current_position
+    board_predicates: [offer_on_target_square, follow_up_tactic_on_target_square]
+    supporting_evidence: [decoy_square, follow_up_line]
+    tactical_validation_requirements: "Requires checking both acceptance and declination lines."
+    counterexamples: [opponent declines the lure safely]
+    allowed_wording: [decoy motif]
+    forbidden_wording: [forced lure without checking declination]
+    positive_negative_tests: [king lured onto fork square, safe declination]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: overloading
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: A single defending piece simultaneously required to guard two incompatible defensive tasks."
+    detection_algorithm: "Deferred until multi-branch duty-conflict prover is implemented."
+    required_history: current_position
+    board_predicates: [single_defender_multiple_duties]
+    supporting_evidence: [overloaded_square, conflicted_targets]
+    tactical_validation_requirements: "Requires showing fulfilling one defense fails the other."
+    counterexamples: [defender can guard both targets from a new square]
+    allowed_wording: [overloaded defender]
+    forbidden_wording: [overloaded from static coverage alone]
+    positive_negative_tests: [queen guarding mate and rook, defender with dual-guard retreat]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: interference
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: Placing a piece on a line to sever coordination between two enemy sliders."
+    detection_algorithm: "Deferred until line-interception tactical prover is implemented."
+    required_history: current_position
+    board_predicates: [interception_square_between_enemy_sliders]
+    supporting_evidence: [interception_square, severed_line]
+    tactical_validation_requirements: "Requires verifying capture of the interfering piece fails."
+    counterexamples: [capturing the interfering piece restores coordination safely]
+    allowed_wording: [line interference]
+    forbidden_wording: [decisive interference without verifying captures]
+    positive_negative_tests: [knight blocking rook-bishop defense, safe capture of blocker]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: clearance
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: Vacating a square, rank, file, or diagonal to enable a stronger friendly piece to use it."
+    detection_algorithm: "Deferred until multi-ply sequence matcher is implemented."
+    required_history: current_position
+    board_predicates: [vacated_square_or_line, follow_up_friendly_access]
+    supporting_evidence: [cleared_square, follow_up_move]
+    tactical_validation_requirements: "Requires verifying follow-up utilization against opponent replies."
+    counterexamples: [opponent seizes the cleared square first]
+    allowed_wording: [square or line clearance]
+    forbidden_wording: [winning clearance without follow-up verification]
+    positive_negative_tests: [pawn push clearing diagonal for queen, unexploited clearance]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: xray_attack
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: Indirect slider pressure acting through an intervening piece along a ray."
+    detection_algorithm: "Deferred until multi-piece ray-pressure validation is implemented."
+    required_history: current_position
+    board_predicates: [slider_ray_through_intervening_piece]
+    supporting_evidence: [slider_square, intervening_square, target_square]
+    tactical_validation_requirements: "Must verify intervening piece can be removed or tactically bypassed."
+    counterexamples: [intervening piece is permanently fixed]
+    allowed_wording: [x-ray alignment]
+    forbidden_wording: [direct attack through blocker]
+    positive_negative_tests: [rook behind enemy rook toward back rank, blocked irrelevant ray]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(sliders * 8) ray scans
+
+  - concept_id: trapped_piece
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: A piece with no safe legal escape squares against an attack or encirclement."
+    detection_algorithm: "Deferred until multi-ply escape-tree verification is implemented."
+    required_history: current_position
+    board_predicates: [piece_attacked_or_enclosed, zero_safe_escapes]
+    supporting_evidence: [trapped_square, escape_refutations]
+    tactical_validation_requirements: "Requires proving every legal escape loses material or permits mate."
+    counterexamples: [piece escapes via tactical counterattack or sacrifice]
+    allowed_wording: [piece lacks safe escape squares in examined lines]
+    forbidden_wording: [trapped from static mobility zero alone without tactical check]
+    positive_negative_tests: [bishop trapped on a7 with b6, bishop with tactical sacrifice escape]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: zwischenzug
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: An in-between forcing move inserted before an expected recapture or reply."
+    detection_algorithm: "Deferred until multi-ply tactical tree comparator is implemented."
+    required_history: current_position
+    board_predicates: [expected_recapture_deferred, forcing_intermediate_move]
+    supporting_evidence: [intermediate_move_uci, deferred_recapture_uci]
+    tactical_validation_requirements: "Requires comparing immediate recapture against the intermediate move."
+    counterexamples: [intermediate move allows opponent to save both pieces]
+    allowed_wording: [in-between move]
+    forbidden_wording: [always better than recapturing]
+    positive_negative_tests: [check before recapture winning tempo, counterproductive check]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: legal_capture
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: A legal move that takes an enemy piece, including en passant."
+    detection_algorithm: "Deferred until captures are published with the recapture and exchange result they need."
+    required_history: current_position
+    board_predicates: [legal_move, captures_enemy_piece]
+    supporting_evidence: [capture_move_uci, captured_square]
+    tactical_validation_requirements: "Material claims require a verified continuation. Static exchange evaluation is an investigative heuristic, not proof."
+    counterexamples: [capture that loses material to a recapture]
+    allowed_wording: [legal capture]
+    forbidden_wording: [wins material without verifying recaptures]
+    positive_negative_tests: [undefended knight taken, capture barred by an absolute pin]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(legal_moves)
+
+  - concept_id: fork
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: One move makes a single piece attack two or more enemy targets so that no single reply saves them all."
+    detection_algorithm: "Deferred until reply enumeration can prove that every defense loses a target."
+    required_history: current_position
+    board_predicates: [single_attacker, multiple_enemy_targets, no_joint_defense]
+    supporting_evidence: [actor_square, target_squares, reply_uci]
+    tactical_validation_requirements: "Requires enumerating every legal reply. Geometry alone supports double_attack, not fork."
+    counterexamples: [forking piece can be captured, one reply saves both targets with check]
+    allowed_wording: [fork after every reply is checked]
+    forbidden_wording: [fork from geometry alone]
+    positive_negative_tests: [knight checks king and attacks queen with no capture available, double attack met by a countercheck]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: legal-reply enumeration plus follow-up search
+
+  - concept_id: relative_pin
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: A piece may legally leave a line, but doing so exposes a more valuable friendly piece behind it to capture."
+    detection_algorithm: "Deferred until reply search can show that moving the piece loses material."
+    required_history: current_position
+    board_predicates: [enemy_slider, front_piece, more_valuable_rear_piece]
+    supporting_evidence: [pinner_square, pinned_square, rear_square]
+    tactical_validation_requirements: "The front piece can move legally, so the cost of moving it must be verified by continuation."
+    counterexamples: [front piece moves with check or a larger threat, rear piece is adequately defended]
+    allowed_wording: [relative pin to the named piece]
+    forbidden_wording: [cannot legally move, pinned to the king]
+    positive_negative_tests: [knight on f6 in front of the queen on d8 facing a bishop on g5, absolute pin to the king]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: O(sliders) rays plus continuation search
+
+  - concept_id: double_check
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: One move puts the king in check from two pieces at once."
+    detection_algorithm: "Deferred until a witness and independent verifier for both checking pieces are implemented."
+    required_history: current_position
+    board_predicates: [two_simultaneous_checkers]
+    supporting_evidence: [checker_squares, king_square]
+    tactical_validation_requirements: "Verified by the rules when exactly two checking pieces are present. The king must then move."
+    counterexamples: [single discovered check]
+    allowed_wording: [check from two pieces, the king must move]
+    forbidden_wording: [double check wins without checking king moves]
+    positive_negative_tests: [discovered check where the moving piece also checks, ordinary discovered check]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) checker mask
+
+  - concept_id: removal_of_defender
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: Capturing, exchanging or driving away a piece that performs a required defensive duty."
+    detection_algorithm: "Deferred until duty attribution and paired continuations are implemented."
+    required_history: current_position
+    board_predicates: [defensive_duty_present, defender_removed]
+    supporting_evidence: [defender_square, duty_square, continuation_uci]
+    tactical_validation_requirements: "Requires showing that the duty held before removal and fails afterward against the best replies tested."
+    counterexamples: [another piece takes over the duty, in-between check restores the defense]
+    allowed_wording: [removes the defender of the named square]
+    forbidden_wording: [removes the only defender without checking alternatives]
+    positive_negative_tests: [capture of the knight guarding h7 before mate, capture where a second defender remains]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: mating_pattern
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: A checkmate whose escape squares are covered in a named, recurring arrangement."
+    detection_algorithm: "Deferred until pattern classification runs on proven mates."
+    required_history: current_position
+    board_predicates: [checkmate_position, named_escape_square_arrangement]
+    supporting_evidence: [mating_move_uci, king_square, covering_squares]
+    tactical_validation_requirements: "Requires an exact checkmate on the board and a full match with the pattern definition. Applies to tactics and king safety."
+    counterexamples: [similar arrangement with one legal escape]
+    allowed_wording: [named mate pattern on a proven mate]
+    forbidden_wording: [mating pattern before checkmate is proven]
+    positive_negative_tests: [back-rank mate with the pawns on their squares, same position with an open escape square]
+    supported_evidence_strength: EXACT_OUTCOME_DIFFERENCE
+    computational_cost: O(1) after mate detection
+
+  - concept_id: perpetual_check
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: A sequence of checks the defender cannot escape, leading to a repetition or another draw."
+    detection_algorithm: "Deferred until a cycle proof over every legal evasion is implemented."
+    required_history: full_game_history
+    board_predicates: [continuous_checks, every_evasion_returns_to_cycle]
+    supporting_evidence: [checking_moves_uci, repeated_position_ids]
+    tactical_validation_requirements: "Requires a proof over all legal evasions with repetition history. A few repeated checks are insufficient."
+    counterexamples: [king escapes the checks after several moves, a check can be blocked by a capture]
+    allowed_wording: [perpetual check proven against every evasion]
+    forbidden_wording: [guaranteed draw after a few checks]
+    positive_negative_tests: [queen checks on two squares with no escape, checks that end when the king reaches shelter]
+    supported_evidence_strength: EXACT_OUTCOME_DIFFERENCE
+    computational_cost: cycle search over checks and evasions
+
+  - concept_id: sacrifice
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: A deliberate material concession for a verified return."
+    detection_algorithm: "Deferred until compensation can be verified on both acceptance and refusal lines."
+    required_history: current_position
+    board_predicates: [material_conceded, verified_return]
+    supporting_evidence: [offered_square, material_delta, continuation_uci]
+    tactical_validation_requirements: "Requires verified compensation against acceptance and refusal. A move that merely loses material is not a sacrifice."
+    counterexamples: [material is recovered at once by exchange, offer is safely declined]
+    allowed_wording: [material offered for the verified return named]
+    forbidden_wording: [sound sacrifice from material loss alone]
+    positive_negative_tests: [bishop taken on h7 followed by a proven mate, piece left undefended by mistake]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: counterplay
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: Threats by the side under pressure that the opponent must answer."
+    detection_algorithm: "Deferred until paired searches can separate real threats from delaying moves."
+    required_history: current_position
+    board_predicates: [defending_side_threat, opponent_response_required]
+    supporting_evidence: [threat_move_uci, target_squares, reply_uci]
+    tactical_validation_requirements: "Requires showing that ignoring the threat changes the result of the examined lines."
+    counterexamples: [threat can be ignored safely, checks run out without a change]
+    allowed_wording: [creates a threat that needs an answer in the lines examined]
+    forbidden_wording: [enough counterplay to hold without verification]
+    positive_negative_tests: [passed pawn race against a kingside attack, spite check]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: stalemate_resource
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Tactics: A defensive idea that leaves its own side without a legal move while not in check."
+    detection_algorithm: "Deferred until the resource is proven against refusals as well as captures."
+    required_history: current_position
+    board_predicates: [no_legal_moves_after_line, king_not_in_check]
+    supporting_evidence: [resource_move_uci, final_position_id]
+    tactical_validation_requirements: "Requires replay to a stalemate and proof that the opponent cannot decline the idea."
+    counterexamples: [opponent declines the offer and keeps a legal move available, king has one free square]
+    allowed_wording: [stalemate reached on the verified line]
+    forbidden_wording: [saves the game without checking refusals]
+    positive_negative_tests: [rook offered with check when capture is stalemate, same offer with a mobile pawn]
+    supported_evidence_strength: EXACT_OUTCOME_DIFFERENCE
+    computational_cost: bounded proof search
+
+  # =========================================================================
+  # FAMILY 2: POSITIONAL PLAY
+  # =========================================================================
+  - concept_id: central_control
+    implementation_status: ACTIVE
+    formal_definition: "Positional Play: Geometric attack coverage of the four core central squares (d4, d5, e4, e5)."
+    detection_algorithm: "Count distinct central squares in {d4, d5, e4, e5} attacked by pieces of each color via board.attackers(color, sq)."
+    required_history: current_position
+    board_predicates: [central_square_attacked]
+    supporting_evidence: [controlled_central_squares, controller_count]
+    tactical_validation_requirements: "Ranking-blind geometric observation only; control does not imply profitable occupation."
+    counterexamples: [central control with king exposed to immediate tactics]
+    allowed_wording: [controls central squares]
+    forbidden_wording: [winning center automatically, profitable occupation guaranteed]
+    positive_negative_tests: [developed knight controlling d4 and e5, undeveloped starting position]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) 4-square attacker checks
+
+  - concept_id: bishop_pair
+    implementation_status: ACTIVE
+    formal_definition: "Positional Play: Possession of at least two friendly bishops covering both light and dark squares while the opponent lacks a bishop pair."
+    detection_algorithm: "Check whether side has bishops on both light and dark square parities while opponent does not."
+    required_history: current_position
+    board_predicates: [has_light_squared_bishop, has_dark_squared_bishop, opponent_lacks_bishop_pair]
+    supporting_evidence: [bishop_squares]
+    tactical_validation_requirements: "Ranking-blind structural fact only; advantage depends on pawn structure and dynamics."
+    counterexamples: [closed position where knights outperform bishops]
+    allowed_wording: [holds the bishop pair]
+    forbidden_wording: [automatically winning because of the bishop pair]
+    positive_negative_tests: [two opposite-color bishops vs bishop and knight, equal bishop pairs]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) bitboard popcount and square parity
+
+  - concept_id: open_file
+    implementation_status: ACTIVE
+    formal_definition: "Positional Play: A vertical file (a-h) containing zero pawns of either color."
+    detection_algorithm: "Intersect each file bitboard mask with white and black pawn bitboards; emit files with zero pawns."
+    required_history: current_position
+    board_predicates: [no_white_pawns_on_file, no_black_pawns_on_file]
+    supporting_evidence: [file_squares, heavy_pieces_on_file]
+    tactical_validation_requirements: "Ranking-blind structural fact; usefulness requires checking entry squares and rook contests."
+    counterexamples: [open file with all entry squares defended]
+    allowed_wording: [open file]
+    forbidden_wording: [decisive file control without checking penetration]
+    positive_negative_tests: [d-file cleared of pawns, closed center]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) 8 file bitboard intersections
+
+  - concept_id: semi_open_file
+    implementation_status: ACTIVE
+    formal_definition: "Positional Play: A vertical file containing zero friendly pawns and at least one enemy pawn."
+    detection_algorithm: "For each file and side, verify friendly pawns on file == 0 and enemy pawns on file > 0."
+    required_history: current_position
+    board_predicates: [no_friendly_pawns_on_file, enemy_pawn_present_on_file]
+    supporting_evidence: [file_squares, enemy_pawn_squares]
+    tactical_validation_requirements: "Ranking-blind structural fact; does not imply the enemy pawn is weak."
+    counterexamples: [enemy pawn solidly defended by pawns and pieces]
+    allowed_wording: [semi-open file]
+    forbidden_wording: [guaranteed target on the file]
+    positive_negative_tests: [c-file after cxd5 exchange, symmetrical closed files]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) 8 file bitboard intersections
+
+  - concept_id: effective_mobility
+    implementation_status: ACTIVE
+    formal_definition: "Positional Play: Count of distinct legal moves available to the side to move's non-king pieces."
+    detection_algorithm: "Count legal moves in board.legal_moves originating from non-king pieces for the side to move."
+    required_history: current_position
+    board_predicates: [legal_non_king_moves]
+    supporting_evidence: [active_piece_squares, legal_move_count]
+    tactical_validation_requirements: "Ranking-blind legal move count; higher raw mobility does not prove positional superiority."
+    counterexamples: [high mobility into undefended squares or losing tactics]
+    allowed_wording: [legal piece mobility count]
+    forbidden_wording: [better position solely from higher move count]
+    positive_negative_tests: [open middlegame vs cramped starting position]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(legal_moves)
+
+  - concept_id: outpost_square
+    implementation_status: ACTIVE
+    formal_definition: "Positional Play: A square on ranks 4-6 (for White) or ranks 3-5 (for Black) defended by a friendly pawn that can no longer be attacked by any enemy pawn on adjacent files."
+    detection_algorithm: "Check pawn defense on candidate ranks and verify zero enemy pawns on adjacent files behind the target rank."
+    required_history: current_position
+    board_predicates: [defended_by_friendly_pawn, no_enemy_pawn_can_attack_square]
+    supporting_evidence: [outpost_squares, defending_pawn_squares]
+    tactical_validation_requirements: "Ranking-blind structural property; occupation value depends on piece access and exchange options."
+    counterexamples: [outpost square that no friendly piece can legally reach]
+    allowed_wording: [pawn-supported outpost square]
+    forbidden_wording: [decisive outpost without verifying piece access]
+    positive_negative_tests: [d5 square supported by e4 pawn with no Black c/e pawns ahead, square attackable by enemy pawn]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) bitboard mask checks
+
+  - concept_id: piece_development
+    implementation_status: ACTIVE
+    formal_definition: "Positional Play: Count of friendly minor pieces (knights and bishops) moved off their home back rank."
+    detection_algorithm: "Count friendly knights and bishops whose current rank differs from the home rank (rank 1 for White, rank 8 for Black)."
+    required_history: current_position
+    board_predicates: [minor_piece_off_home_rank]
+    supporting_evidence: [developed_piece_squares, developed_count]
+    tactical_validation_requirements: "Ranking-blind count only; developing a piece does not address immediate tactical threats."
+    counterexamples: [developing Nf6 while allowing 4.Qxf7#]
+    allowed_wording: [developed minor pieces]
+    forbidden_wording: [good move solely because it develops a piece]
+    positive_negative_tests: [two knights and bishop developed, initial position with zero developed]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) bitboard popcount
+
+  - concept_id: square_occupation_flexibility
+    implementation_status: ACTIVE
+    formal_definition: "Positional Play: Availability of key pawn-support squares (f3/c3 for White, f6/c6 for Black) remaining vacant so the corresponding pawn advance stays unobstructed."
+    detection_algorithm: "Check whether the friendly pawn is on its home square (f2/c2 or f7/c7) and the advance square (f3/c3 or f6/c6) is vacant vs occupied by a friendly piece."
+    required_history: current_position
+    board_predicates: [home_pawn_present, advance_square_vacant_or_occupied]
+    supporting_evidence: [pawn_square, advance_square, occupying_piece]
+    tactical_validation_requirements: "Ranking-blind geometric/legality fact; does not judge whether keeping the pawn break outweighs piece activity."
+    counterexamples: [f3 vacant when playing f3 weakens the kingside tactically]
+    allowed_wording: [keeps the square vacant for the pawn advance, occupies the square]
+    forbidden_wording: [makes adjacent pawn breaks illegal when they remain legal, objectively superior without search]
+    positive_negative_tests: [Nge2 keeping f3 vacant vs Nf3 occupying f3]
+    supported_evidence_strength: LEGALITY_CHANGE
+    computational_cost: O(1) square occupancy checks
+
+  - concept_id: color_complex_weakness
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: Systemic lack of pawn and bishop defense across squares of one color complex."
+    detection_algorithm: "Deferred until multi-square color-complex vulnerability model is implemented."
+    required_history: current_position
+    board_predicates: [missing_same_color_bishop, pawns_fixed_on_opposite_color]
+    supporting_evidence: [weak_color_squares]
+    tactical_validation_requirements: "Requires checking opponent piece access to the color complex."
+    counterexamples: [opponent has no pieces able to exploit the color complex]
+    allowed_wording: [color-complex weakness]
+    forbidden_wording: [automatically lost color complex]
+    positive_negative_tests: [dark-square holes around king without dark-squared bishop, defended complex]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) bitboard analysis
+
+  - concept_id: prophylaxis
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: A move that restricts or prevents an opponent's planned strategic break or regrouping."
+    detection_algorithm: "Deferred until opponent-plan counterfactual comparison is validated."
+    required_history: current_position
+    board_predicates: [opponent_plan_identified, candidate_move_restricts_plan]
+    supporting_evidence: [restricted_opponent_moves]
+    tactical_validation_requirements: "Requires counterfactual comparison against non-prophylactic moves."
+    counterexamples: [move fails to stop the opponent break]
+    allowed_wording: [prophylactic restriction]
+    forbidden_wording: [prophylactic without verifying opponent plan]
+    positive_negative_tests: [a4 stopping b5, irrelevant flank move]
+    supported_evidence_strength: RESOURCE_PREVENTED
+    computational_cost: counterfactual branch search
+
+  - concept_id: piece_activity
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: How many useful squares a piece reaches and which enemy targets it affects."
+    detection_algorithm: "Deferred until a defined activity measure is calibrated."
+    required_history: current_position
+    board_predicates: [piece_present, reachable_squares, affected_targets]
+    supporting_evidence: [actor_square, reachable_squares]
+    tactical_validation_requirements: "Reachability must come from legal moves. Usefulness requires evidence beyond a move count."
+    counterexamples: [many available squares that are all unsafe]
+    allowed_wording: [reaches the named squares]
+    forbidden_wording: [active and strong from a square count alone]
+    positive_negative_tests: [rook on an open file, bishop behind its own fixed pawns]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(pieces) attack scans
+
+  - concept_id: piece_coordination
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: Two or more friendly pieces jointly control or defend a specific target."
+    detection_algorithm: "Deferred until joint-purpose attribution is implemented."
+    required_history: current_position
+    board_predicates: [multiple_friendly_controllers, shared_target]
+    supporting_evidence: [actor_squares, target_square]
+    tactical_validation_requirements: "Requires a named shared target. Defended status alone does not show coordinated play."
+    counterexamples: [pieces cover the same irrelevant square]
+    allowed_wording: [both pieces control the named square]
+    forbidden_wording: [well coordinated without naming a target]
+    positive_negative_tests: [queen and bishop on one diagonal to h7, two pieces with separate targets]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(squares) attacker masks
+
+  - concept_id: piece_restriction
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: A move removes squares that an enemy piece could safely use."
+    detection_algorithm: "Deferred until safe-square comparison is implemented."
+    required_history: current_position
+    board_predicates: [enemy_piece_present, safe_squares_reduced]
+    supporting_evidence: [target_square, removed_squares]
+    tactical_validation_requirements: "Requires comparing legal destinations on both boards and testing the safety of the removed squares."
+    counterexamples: [lost squares were already unsafe, piece leaves by another route]
+    allowed_wording: [removes the named squares from the piece]
+    forbidden_wording: [dominates the piece without checking its moves]
+    positive_negative_tests: [pawn controls both knight jumps, pawn move that takes no safe square]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(legal_moves) for both boards
+
+  - concept_id: space_advantage
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: One side controls more squares behind its pawn front in the opponent's half."
+    detection_algorithm: "Deferred until a tested space measure is implemented."
+    required_history: current_position
+    board_predicates: [pawn_front_present, controlled_square_difference]
+    supporting_evidence: [controlled_squares, pawn_squares]
+    tactical_validation_requirements: "A square count is descriptive and does not establish an advantage."
+    counterexamples: [advanced pawns become targets, both sides control equal territory]
+    allowed_wording: [controls more squares in the named area]
+    forbidden_wording: [better position from space alone]
+    positive_negative_tests: [pawns on e5 and d4 against e6 and d5, symmetrical pawn fronts]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(squares) bitboard scans
+
+  - concept_id: weak_square
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: A square a side can no longer guard with a pawn and the opponent can use."
+    detection_algorithm: "Deferred until pawn-control and occupation checks are joined with reply validation."
+    required_history: current_position
+    board_predicates: [no_future_pawn_control, enemy_access]
+    supporting_evidence: [target_square, controlling_squares]
+    tactical_validation_requirements: "Pawn control is exact. Whether the square can be used requires continuation evidence."
+    counterexamples: [no enemy piece can reach the square]
+    allowed_wording: [can no longer be guarded by a pawn]
+    forbidden_wording: [fatal weakness from pawn structure alone]
+    positive_negative_tests: [d5 after the c- and e-pawns have passed it, square still guarded by a pawn advance]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(pawns) front-span masks
+
+  - concept_id: open_diagonal
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: A diagonal without pawns that a bishop or queen can use."
+    detection_algorithm: "Deferred until a diagonal witness and independent verifier are implemented."
+    required_history: current_position
+    board_predicates: [diagonal_without_pawns, friendly_diagonal_slider]
+    supporting_evidence: [diagonal_squares, slider_square]
+    tactical_validation_requirements: "Emptiness is exact. Its value depends on targets and entry squares."
+    counterexamples: [diagonal leads to no target, enemy piece blocks it permanently]
+    allowed_wording: [no pawns stand on the named diagonal]
+    forbidden_wording: [decisive diagonal without a verified target]
+    positive_negative_tests: [long diagonal after the g-pawn and b-pawn capture away, diagonal blocked by a pawn on d4]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(diagonals) masks
+
+  - concept_id: penetration
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: A major piece or king enters the opponent's half on a square where it can stay or create a threat."
+    detection_algorithm: "Deferred until entry squares can be validated against every legal reply."
+    required_history: current_position
+    board_predicates: [entry_square_in_enemy_half, legal_entry_move]
+    supporting_evidence: [entry_square, entry_move_uci]
+    tactical_validation_requirements: "Requires testing captures and evictions after entry."
+    counterexamples: [entering piece is captured or trapped]
+    allowed_wording: [enters on the named square]
+    forbidden_wording: [unstoppable entry without checking replies]
+    positive_negative_tests: [rook reaches the seventh rank safely, rook entry answered by a capture]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: legal-reply enumeration
+
+  - concept_id: piece_quality
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: A comparison of two pieces using their fixed pawn obstacles, reach and targets."
+    detection_algorithm: "Deferred until a tested comparison measure is implemented."
+    required_history: current_position
+    board_predicates: [comparable_pieces, fixed_pawn_obstacles]
+    supporting_evidence: [piece_squares, obstacle_squares]
+    tactical_validation_requirements: "Requires naming the measured differences. The comparison does not rank moves."
+    counterexamples: [poor bishop that defends a critical pawn]
+    allowed_wording: [is blocked by the named pawns]
+    forbidden_wording: [bad piece without naming the obstacle]
+    positive_negative_tests: [bishop behind pawns fixed on its color, bishop outside its pawn chain]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(pieces) attack scans
+
+  - concept_id: favorable_exchange
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: A trade of pieces that improves a named feature of the position for one side."
+    detection_algorithm: "Deferred until post-exchange comparison and search evidence are joined."
+    required_history: current_position
+    board_predicates: [legal_exchange_sequence, named_feature_changes]
+    supporting_evidence: [exchange_moves_uci, before_after_features]
+    tactical_validation_requirements: "Requires replaying the full exchange and confirming the preference with matched searches."
+    counterexamples: [trade also removes the exchanging side's best piece]
+    allowed_wording: [the trade changes the named feature]
+    forbidden_wording: [trade when ahead as a universal rule]
+    positive_negative_tests: [exchange of the defending bishop on a weak color, equal trade with no lasting change]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: exchange replay plus paired search
+
+  - concept_id: tempo_gain
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: A move makes its own progress while creating a threat the opponent must spend a move answering."
+    detection_algorithm: "Deferred until threat necessity is verified by a pass or paired-reply test."
+    required_history: current_position
+    board_predicates: [useful_move, threat_requires_response]
+    supporting_evidence: [move_uci, threatened_square, reply_uci]
+    tactical_validation_requirements: "Requires showing that the threat cannot be ignored and that the move has its own purpose."
+    counterexamples: [the reply also improves the opponent's position, the threat can be ignored]
+    allowed_wording: [attacks the piece while developing]
+    forbidden_wording: [wins a tempo without checking replies]
+    positive_negative_tests: [development that attacks the queen, attack answered by a useful counterattack]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: legal-reply search
+
+  - concept_id: initiative
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: One side keeps making threats that limit the opponent's useful choices."
+    detection_algorithm: "Deferred until a sequence-level threat measure is validated."
+    required_history: current_position
+    board_predicates: [successive_threats, limited_replies]
+    supporting_evidence: [threat_sequence_uci, reply_counts]
+    tactical_validation_requirements: "Requires several examined moves. A single check does not establish initiative."
+    counterexamples: [threats stop after one accurate reply]
+    allowed_wording: [makes consecutive threats in the lines examined]
+    forbidden_wording: [has the initiative from one check]
+    positive_negative_tests: [sequence of threats against an uncastled king, isolated harmless check]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: multi-ply search
+
+  - concept_id: strategic_commitment
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Positional Play: A move makes a lasting choice that cannot be undone, such as a pawn advance or trade."
+    detection_algorithm: "Deferred until plan-level comparison of the lost options is implemented."
+    required_history: current_position
+    board_predicates: [irreversible_move, option_removed]
+    supporting_evidence: [move_uci, removed_options]
+    tactical_validation_requirements: "Irreversibility is exact for pawn moves, captures and castling rights. Its value requires comparison."
+    counterexamples: [lost option had no use in the position]
+    allowed_wording: [gives up the named option permanently]
+    forbidden_wording: [premature commitment without comparison]
+    positive_negative_tests: [pawn advance that gives up control of d5, reversible knight move]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) irreversibility check plus comparison
+
+  # =========================================================================
+  # FAMILY 3: PAWN STRUCTURE
+  # =========================================================================
+  - concept_id: isolated_pawn
+    implementation_status: ACTIVE
+    formal_definition: "Pawn Structure: A friendly pawn with no friendly pawn on either adjacent file."
+    detection_algorithm: "Intersect the two adjacent file masks with the friendly pawn bitboard for each friendly pawn."
+    required_history: current_position
+    board_predicates: [pawn_present, no_friendly_pawn_on_adjacent_files]
+    supporting_evidence: [pawn_square, friendly_pawn_squares]
+    tactical_validation_requirements: "Ranking-blind structural observation only. Any claim of weakness or loss requires independent evidence."
+    counterexamples: [friendly pawn on an adjacent file even if far behind, isolated d-pawn giving active piece play]
+    allowed_wording: [isolated pawn]
+    forbidden_wording: [necessarily weak, forced loss]
+    positive_negative_tests: [lone d4 pawn with no c/e pawns, d4 pawn with c2 pawn present]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) bitboard operations per pawn
+
+  - concept_id: doubled_pawns
+    implementation_status: ACTIVE
+    formal_definition: "Pawn Structure: Two or more friendly pawns occupying the same file."
+    detection_algorithm: "Intersect each file mask with friendly pawns; emit when file pawn count >= 2."
+    required_history: current_position
+    board_predicates: [multiple_friendly_pawns_on_same_file]
+    supporting_evidence: [doubled_pawn_squares]
+    tactical_validation_requirements: "Ranking-blind structural observation only; doubled pawns may strengthen central control or open files."
+    counterexamples: [doubled c-pawns after Bxc6 dxc6 opening the d-file and bishop diagonal]
+    allowed_wording: [doubled pawns on the file]
+    forbidden_wording: [automatically bad structure, fatal weakness]
+    positive_negative_tests: [pawns on c6 and c7, single pawn per file]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) 8 file bitboard intersections
+
+  - concept_id: passed_pawn
+    implementation_status: ACTIVE
+    formal_definition: "Pawn Structure: A friendly pawn with no enemy pawns on the same or adjacent files on ranks ahead of it."
+    detection_algorithm: "Intersect front-span bitmask (same and adjacent files strictly ahead of the pawn) with enemy pawns; emit when empty."
+    required_history: current_position
+    board_predicates: [pawn_present, empty_enemy_front_span]
+    supporting_evidence: [pawn_square, promotion_file]
+    tactical_validation_requirements: "Ranking-blind structural fact; promotion requires verifying blockade and race dynamics."
+    counterexamples: [blockaded passed pawn easily captured by enemy king]
+    allowed_wording: [passed pawn]
+    forbidden_wording: [unstoppable passed pawn without race verification]
+    positive_negative_tests: [e5 pawn with no Black d/e/f pawns ahead, pawn opposed by enemy pawn on adjacent file]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) bitboard front-span check per pawn
+
+  - concept_id: connected_pawns
+    implementation_status: ACTIVE
+    formal_definition: "Pawn Structure: Friendly pawns on adjacent files that either directly defend each other or stand side by side on the same rank."
+    detection_algorithm: "For each friendly pawn, check whether an adjacent-file friendly pawn occupies rank r-1, r, or r+1."
+    required_history: current_position
+    board_predicates: [pawn_present, adjacent_rank_or_defending_friendly_pawn]
+    supporting_evidence: [connected_pawn_squares]
+    tactical_validation_requirements: "Ranking-blind structural observation only."
+    counterexamples: [connected pawns that are fixed on the color of a bad bishop]
+    allowed_wording: [connected pawns]
+    forbidden_wording: [invincible pawn chain]
+    positive_negative_tests: [d4 and e3 pawns, isolated d4 pawn]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) per pawn
+
+  - concept_id: pawn_islands
+    implementation_status: ACTIVE
+    formal_definition: "Pawn Structure: Number of maximal contiguous file groups containing at least one friendly pawn."
+    detection_algorithm: "Build an 8-bit file-occupancy vector for friendly pawns and count transitions from empty to occupied files."
+    required_history: current_position
+    board_predicates: [friendly_pawn_file_groups]
+    supporting_evidence: [island_count, pawn_squares]
+    tactical_validation_requirements: "Ranking-blind structural count; fewer islands is not automatically superior."
+    counterexamples: [active piece play compensating for extra pawn islands]
+    allowed_wording: [pawn islands count]
+    forbidden_wording: [losing endgame solely due to pawn islands]
+    positive_negative_tests: [initial 1 island, split a/b and f/g/h 2 islands]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) 8-file scan
+
+  - concept_id: backward_pawn
+    implementation_status: ACTIVE
+    formal_definition: "Pawn Structure: A friendly pawn with no friendly pawns behind or abreast on adjacent files whose immediate stop square is attacked by an enemy pawn."
+    detection_algorithm: "Verify adjacent-file friendly pawns are all strictly ahead (or absent) and enemy pawn attacks cover the pawn's single-step advance square."
+    required_history: current_position
+    board_predicates: [no_supporting_friendly_pawn_behind, stop_square_controlled_by_enemy_pawn]
+    supporting_evidence: [pawn_square, stop_square]
+    tactical_validation_requirements: "Ranking-blind structural observation only; dynamic pawn breaks may dissolve the backward pawn."
+    counterexamples: [backward pawn that can safely advance due to tactical pin on enemy pawn]
+    allowed_wording: [backward pawn]
+    forbidden_wording: [permanently lost pawn]
+    positive_negative_tests: [d6 pawn with e5 pawn ahead and White c4/e4 control over d5, supported d6 pawn]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) per pawn
+
+  - concept_id: hanging_pawns
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Pawn Structure: A pair of connected pawns on adjacent half-open files with no friendly pawns on either outer flanking file."
+    detection_algorithm: "Deferred until dedicated hanging-pawns dynamic evaluator is implemented."
+    required_history: current_position
+    board_predicates: [adjacent_pair_on_fourth_rank, no_flanking_friendly_pawns]
+    supporting_evidence: [pawn_pair_squares]
+    tactical_validation_requirements: "Ranking-blind structural property; dynamic strength vs weakness depends on piece pressure."
+    counterexamples: [hanging pawns advancing safely with tempo]
+    allowed_wording: [hanging pawns]
+    forbidden_wording: [automatically weak pawns]
+    positive_negative_tests: [c4+d4 with no b/e pawns, pawns with b3 support]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) bitboard checks
+
+  - concept_id: candidate_passed_pawn
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Pawn Structure: A pawn on a pawn majority that can become a passed pawn through unopposed advances and exchanges."
+    detection_algorithm: "Deferred until pawn-majority breakthrough verifier is implemented."
+    required_history: current_position
+    board_predicates: [local_pawn_majority, unopposed_file_ahead]
+    supporting_evidence: [candidate_pawn_square, majority_squares]
+    tactical_validation_requirements: "Requires verifying breakthrough against enemy counterplay."
+    counterexamples: [crippled majority unable to force a passer]
+    allowed_wording: [candidate passed pawn]
+    forbidden_wording: [guaranteed passed pawn]
+    positive_negative_tests: [healthy 3-vs-2 majority, crippled doubled majority]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) bitboard analysis
+
+  - concept_id: tripled_pawns
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Pawn Structure: Three or more friendly pawns on the same file."
+    detection_algorithm: "Deferred until a separate witness and verifier for three pawns are implemented."
+    required_history: current_position
+    board_predicates: [three_friendly_pawns_same_file]
+    supporting_evidence: [pawn_squares, file]
+    tactical_validation_requirements: "Exact structural count. It does not establish a weakness."
+    counterexamples: [extra pawns control important central squares]
+    allowed_wording: [three pawns on the named file]
+    forbidden_wording: [lost structure from tripled pawns alone]
+    positive_negative_tests: [pawns on c2 c3 and c4, doubled pawns on c2 and c3]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(files) masks
+
+  - concept_id: protected_passed_pawn
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Pawn Structure: A passed pawn defended by another friendly pawn."
+    detection_algorithm: "Deferred until the joined passed-pawn and pawn-defense witness is implemented."
+    required_history: current_position
+    board_predicates: [passed_pawn, defended_by_friendly_pawn]
+    supporting_evidence: [passed_pawn_square, defending_pawn_square]
+    tactical_validation_requirements: "Requires both exact pawn tests. Promotion claims need a separate race or proof."
+    counterexamples: [defending pawn can be captured or pinned]
+    allowed_wording: [passed pawn protected by a pawn]
+    forbidden_wording: [cannot be stopped]
+    positive_negative_tests: [pawn on d5 guarded by c4 with no enemy pawns ahead, passed pawn guarded by a rook]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(pawns) front-span masks
+
+  - concept_id: pawn_chain
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Pawn Structure: Two or more friendly pawns linked diagonally, each protecting the next."
+    detection_algorithm: "Deferred until chain extraction and base attribution are implemented."
+    required_history: current_position
+    board_predicates: [diagonally_linked_pawns, pawn_defends_pawn]
+    supporting_evidence: [pawn_squares, base_square]
+    tactical_validation_requirements: "Exact links by pawn attack. Adjacent pawns on one rank do not form a chain."
+    counterexamples: [side-by-side pawns, link broken by an exchange]
+    allowed_wording: [pawns linked on the named squares]
+    forbidden_wording: [strong chain without examining the base]
+    positive_negative_tests: [pawns on d4 and e5, pawns on d4 and e4]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(pawns) attack links
+
+  - concept_id: pawn_majority
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Pawn Structure: One side has more pawns than the opponent on a contiguous group of files."
+    detection_algorithm: "Deferred until wing definitions and majority extraction are implemented."
+    required_history: current_position
+    board_predicates: [file_group_defined, friendly_count_exceeds_enemy]
+    supporting_evidence: [file_group, pawn_counts]
+    tactical_validation_requirements: "The count is exact for a stated file group. Creating a passed pawn needs separate evidence."
+    counterexamples: [doubled pawns make the majority immobile]
+    allowed_wording: [more pawns on the named wing]
+    forbidden_wording: [will create a passed pawn without analysis]
+    positive_negative_tests: [three queenside pawns against two, equal pawn counts on the wing]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(files) counts
+
+  - concept_id: pawn_chain_base
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Pawn Structure: The rearmost pawn of a chain, which no friendly pawn protects."
+    detection_algorithm: "Deferred until pawn-chain extraction is implemented."
+    required_history: current_position
+    board_predicates: [pawn_chain, rear_pawn_without_pawn_support]
+    supporting_evidence: [base_square, chain_squares]
+    tactical_validation_requirements: "Exact once the chain is identified. Attacking the base is not automatically best."
+    counterexamples: [base is securely defended by pieces]
+    allowed_wording: [the chain rests on the named pawn]
+    forbidden_wording: [winning by attacking the base alone]
+    positive_negative_tests: [d4 supporting e5, pawn supported by another pawn behind it]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(pawns) attack links
+
+  - concept_id: pawn_break
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Pawn Structure: A pawn move that challenges an enemy pawn and can open lines or change the structure."
+    detection_algorithm: "Deferred until break detection and exchange outcomes are verified together."
+    required_history: current_position
+    board_predicates: [legal_pawn_move, attacks_enemy_pawn]
+    supporting_evidence: [pawn_move_uci, challenged_square]
+    tactical_validation_requirements: "Contact is exact. Whether the break works requires checking captures and replies."
+    counterexamples: [break loses a pawn without opening a useful line]
+    allowed_wording: [challenges the pawn on the named square]
+    forbidden_wording: [good break without checking replies]
+    positive_negative_tests: [c4 against a pawn on d5, quiet pawn move without contact]
+    supported_evidence_strength: SEARCH_SUPPORTED_MECHANISM
+    computational_cost: O(pawn moves) plus continuation search
+
+  - concept_id: structural_transformation
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Pawn Structure: A pawn move, capture or exchange changes the named pawn-structure features of the position."
+    detection_algorithm: "Deferred until before-and-after structure comparison covers full exchange sequences."
+    required_history: current_position
+    board_predicates: [pawn_structure_before, pawn_structure_after]
+    supporting_evidence: [move_sequence_uci, changed_features]
+    tactical_validation_requirements: "Requires replaying the full sequence and naming every changed feature."
+    counterexamples: [temporary change reversed by the next recapture]
+    allowed_wording: [changes the pawn structure in the named way]
+    forbidden_wording: [permanent advantage from the change alone]
+    positive_negative_tests: [recapture that creates a half-open file, piece move with no pawn change]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(pawns) on each replayed board
+
+  # =========================================================================
+  # FAMILY 4: KING SAFETY
+  # =========================================================================
+  - concept_id: castling_rights
+    implementation_status: ACTIVE
+    formal_definition: "King Safety: Remaining kingside and/or queenside castling rights recorded in the current position state."
+    detection_algorithm: "Inspect board.has_kingside_castling_rights(color) and board.has_queenside_castling_rights(color)."
+    required_history: current_position
+    board_predicates: [kingside_castling_right, queenside_castling_right]
+    supporting_evidence: [king_square, castling_flags]
+    tactical_validation_requirements: "Rule state fact only; retaining or exercising castling is not automatically the mechanism of a move difference."
+    counterexamples: [castling into an attack, non-castling control move achieving same tactical defense]
+    allowed_wording: [retains castling rights, castled king position]
+    forbidden_wording: [castling is the sole reason without counterfactual control]
+    positive_negative_tests: [initial castling rights intact, king moved losing castling rights]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1)
+
+  - concept_id: king_pawn_shelter
+    implementation_status: ACTIVE
+    formal_definition: "King Safety: Friendly pawns standing one or two ranks directly ahead of the friendly king on the king's file and adjacent files."
+    detection_algorithm: "Count friendly pawns on the king's file and adjacent files within 1-2 ranks ahead of the king square."
+    required_history: current_position
+    board_predicates: [king_present, friendly_pawns_ahead_of_king]
+    supporting_evidence: [king_square, shelter_pawn_squares]
+    tactical_validation_requirements: "Ranking-blind structural count; missing shelter pawns do not prove a mating attack."
+    counterexamples: [endgame where open king is active and safe]
+    allowed_wording: [king pawn shelter]
+    forbidden_wording: [automatic mating attack from shelter count alone]
+    positive_negative_tests: [castled Kg1 with f2/g2/h2 pawns, exposed king with zero shelter pawns]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1)
+
+  - concept_id: king_escape_squares
+    implementation_status: ACTIVE
+    formal_definition: "King Safety: Adjacent squares around the friendly king that are neither occupied by friendly pieces nor attacked by enemy pieces."
+    detection_algorithm: "Inspect the 8 king-step squares around king_sq and collect squares not occupied by friendly pieces and not attacked by enemy pieces."
+    required_history: current_position
+    board_predicates: [king_adjacent_square, not_friendly_occupied, not_enemy_attacked]
+    supporting_evidence: [king_square, escape_squares]
+    tactical_validation_requirements: "Immediate geometric/rule observation; zero escape squares does not imply mate unless in check or facing an unstoppable check."
+    counterexamples: [safe back-rank king with zero immediate escape squares but no enemy rook/queen access]
+    allowed_wording: [available king escape squares]
+    forbidden_wording: [forced back-rank mate without verifying entry]
+    positive_negative_tests: [king with luft on h3, boxed-in king on g1]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1) 8-square attacker checks
+
+  - concept_id: open_lines_near_king
+    implementation_status: ACTIVE
+    formal_definition: "King Safety: Open or enemy semi-open files coinciding with or immediately adjacent to the friendly king's file."
+    detection_algorithm: "Check the king's file and adjacent files for absence of friendly pawns."
+    required_history: current_position
+    board_predicates: [file_near_king, no_friendly_pawn_on_file]
+    supporting_evidence: [king_square, open_king_files]
+    tactical_validation_requirements: "Ranking-blind structural fact; actual danger requires opponent heavy-piece access."
+    counterexamples: [open g-file where opponent has no rooks or queen]
+    allowed_wording: [open file adjacent to the king]
+    forbidden_wording: [decisive kingside attack without verifying piece access]
+    positive_negative_tests: [castled king with missing g-pawn, intact pawn shield]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1)
+
+  - concept_id: king_exposure_attack_index
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "King Safety: Weighted multi-piece attacking unit index directed at the enemy king zone."
+    detection_algorithm: "Deferred until calibrated king-zone attack model is validated in M8."
+    required_history: current_position
+    board_predicates: [enemy_attackers_in_king_zone]
+    supporting_evidence: [king_zone_squares, attacker_squares]
+    tactical_validation_requirements: "Requires empirical calibration and tactical verification."
+    counterexamples: [pieces aiming at king zone but blocked by solid pawn chain]
+    allowed_wording: [king-zone piece pressure]
+    forbidden_wording: [proven mating attack from attacker index alone]
+    positive_negative_tests: [three pieces aimed at castled king, quiet endgame]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(pieces)
+
+  - concept_id: king_attacking_access
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "King Safety: Squares and lines by which enemy pieces can reach the area around a king."
+    detection_algorithm: "Deferred until route and safety checks for attacking pieces are implemented."
+    required_history: current_position
+    board_predicates: [king_zone, enemy_access_routes]
+    supporting_evidence: [king_square, route_squares, attacker_squares]
+    tactical_validation_requirements: "Access is geometric. An attack claim needs verified threats."
+    counterexamples: [access routes are closed by one defensive move]
+    allowed_wording: [can reach the named square near the king]
+    forbidden_wording: [winning attack from access alone]
+    positive_negative_tests: [open h-file with rook and queen, closed files around the king]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(sliders and leapers) route scans
+
+  - concept_id: king_defensive_access
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "King Safety: Squares and lines by which friendly pieces can reach and defend the area around their king."
+    detection_algorithm: "Deferred until defender route and timing checks are implemented."
+    required_history: current_position
+    board_predicates: [king_zone, friendly_access_routes]
+    supporting_evidence: [king_square, route_squares, defender_squares]
+    tactical_validation_requirements: "Requires checking that a defender can arrive and hold against examined threats."
+    counterexamples: [defender arrives too late, route is pinned]
+    allowed_wording: [can defend the named square]
+    forbidden_wording: [king is safe from defender count alone]
+    positive_negative_tests: [knight returns to f8 to cover h7, defender cut off by a pawn wall]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(sliders and leapers) route scans
+
+  # =========================================================================
+  # FAMILY 5: ENDGAMES
+  # =========================================================================
+  - concept_id: king_activity
+    implementation_status: ACTIVE
+    formal_definition: "Endgames: King advancement and centralization in queenless positions measured by Chebyshev proximity to the center."
+    detection_algorithm: "When neither side has a queen, compute king centrality score from Chebyshev distance to central squares {d4, d5, e4, e5}."
+    required_history: current_position
+    board_predicates: [queenless_position, king_centralization_metric]
+    supporting_evidence: [king_square, centrality_score]
+    tactical_validation_requirements: "Ranking-blind endgame metric; central king can still lose to an outside passed pawn."
+    counterexamples: [central king outside the square of an enemy passed pawn]
+    allowed_wording: [active centralized king in a queenless position]
+    forbidden_wording: [winning endgame from king centrality alone]
+    positive_negative_tests: [king on e5 in king-and-pawn endgame, king on g1 in middlegame with queens]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1)
+
+  - concept_id: king_opposition
+    implementation_status: ACTIVE
+    formal_definition: "Endgames: Direct orthogonal king opposition in a queenless position where the two kings stand on the same file or rank separated by exactly one empty square."
+    detection_algorithm: "In queenless positions, verify kings share a file or rank with Manhattan distance == 2; attribute direct opposition to the side that is NOT to move."
+    required_history: current_position
+    board_predicates: [queenless_position, kings_same_file_or_rank, king_distance_two]
+    supporting_evidence: [white_king_square, black_king_square, side_holding_opposition]
+    tactical_validation_requirements: "Exact geometric relation; winning/drawing consequence depends on pawn positions and reserve tempi."
+    counterexamples: [opposition irrelevant when opponent has spare pawn tempo]
+    allowed_wording: [holds direct king opposition]
+    forbidden_wording: [forced win solely from opposition without checking pawns]
+    positive_negative_tests: [Ke4 vs Ke6 with Black to move, kings separated by 3 squares]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1)
+
+  - concept_id: rook_behind_passed_pawn
+    implementation_status: ACTIVE
+    formal_definition: "Endgames: A rook located on the same file behind a passed pawn (either friendly or enemy passed pawn)."
+    detection_algorithm: "Identify passed pawns and check whether a rook occupies the same file strictly behind the pawn relative to its promotion direction."
+    required_history: current_position
+    board_predicates: [passed_pawn_present, rook_on_same_file_behind_pawn]
+    supporting_evidence: [rook_square, passed_pawn_square]
+    tactical_validation_requirements: "Ranking-blind structural placement; exact evaluation requires checking king and pawn races."
+    counterexamples: [rook in front of pawn winning via specific tactical cutoff]
+    allowed_wording: [rook placed behind the passed pawn]
+    forbidden_wording: [always best rook square regardless of tactics]
+    positive_negative_tests: [Ra1 behind White a5 passed pawn, Ra8 in front of a5 pawn]
+    supported_evidence_strength: DIRECT_BOARD_CHANGE
+    computational_cost: O(1)
+
+  - concept_id: triangulation
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Endgames: A multi-move king maneuver returning to the same square to cede the move to the opponent."
+    detection_algorithm: "Deferred until multi-ply endgame proof tree is implemented."
+    required_history: full_game_history
+    board_predicates: [king_triangle_maneuver, tempo_transfer_achieved]
+    supporting_evidence: [maneuver_squares, key_position_reached_with_reversed_turn]
+    tactical_validation_requirements: "Requires verifying opponent cannot mirror the maneuver."
+    counterexamples: [opponent mirrors king steps to hold opposition]
+    allowed_wording: [triangulation maneuver]
+    forbidden_wording: [triangulation without verifying opponent cannot mirror]
+    positive_negative_tests: [king triangle winning key square, symmetric position allowing mirroring]
+    supported_evidence_strength: EXACT_OUTCOME_DIFFERENCE
+    computational_cost: multi-ply search
+
+  - concept_id: zugzwang
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Endgames: A position in which every legal move for the side to move worsens its exact or evaluated outcome compared to passing."
+    detection_algorithm: "Deferred until exhaustive all-legal-move evaluation comparison is implemented."
+    required_history: current_position
+    board_predicates: [every_legal_move_worsens_outcome]
+    supporting_evidence: [all_legal_move_outcomes]
+    tactical_validation_requirements: "Requires verifying EVERY legal move in the position, never a subset."
+    counterexamples: [side to move has a waiting move preserving equality]
+    allowed_wording: [zugzwang verified across all legal moves]
+    forbidden_wording: [zugzwang without checking all legal moves]
+    positive_negative_tests: [mutual zugzwang K+P ending, position with safe waiting move]
+    supported_evidence_strength: EXACT_OUTCOME_DIFFERENCE
+    computational_cost: full legal-move tree search
+
+  - concept_id: reserve_tempi
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Endgames: Safe spare pawn moves available to alter turn parity during king-and-pawn opposition battles."
+    detection_algorithm: "Deferred until endgame tempo-parity solver is implemented."
+    required_history: current_position
+    board_predicates: [safe_unblocked_pawn_moves_available]
+    supporting_evidence: [spare_pawn_move_squares]
+    tactical_validation_requirements: "Requires verifying spare pawn moves do not create losing tactical weaknesses."
+    counterexamples: [pawn push loses the pawn immediately]
+    allowed_wording: [reserve pawn tempo]
+    forbidden_wording: [decisive extra tempo without checking breakthrough]
+    positive_negative_tests: [unmoved h2 pawn in opposition race, blocked pawns]
+    supported_evidence_strength: EXACT_OUTCOME_DIFFERENCE
+    computational_cost: multi-ply search
+
+  - concept_id: promotion_race
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Endgames: Both sides advance passed pawns and the order of promotion matters."
+    detection_algorithm: "Deferred until race replay with checks and exact tablebase results is implemented."
+    required_history: current_position
+    board_predicates: [opposing_passed_pawns, move_order_count]
+    supporting_evidence: [pawn_squares, promotion_moves_uci]
+    tactical_validation_requirements: "Requires replaying both sides, including promotion with check and king captures."
+    counterexamples: [king enters the square of the pawn, first promotion permits a mating check]
+    allowed_wording: [promotes first in the verified line]
+    forbidden_wording: [wins the race from pawn counting alone]
+    positive_negative_tests: [pawns on a6 and h3 with White to move, pawn caught by the king]
+    supported_evidence_strength: EXACT_OUTCOME_DIFFERENCE
+    computational_cost: bounded search or tablebase probe
+
+  - concept_id: drawing_resource
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Endgames: A move or arrangement that holds a draw in an otherwise worse ending."
+    detection_algorithm: "Deferred until exact tablebase or proof results are bound to the named resource."
+    required_history: current_position
+    board_predicates: [draw_verified, alternative_loses]
+    supporting_evidence: [resource_move_uci, tablebase_position_id]
+    tactical_validation_requirements: "Requires an exact draw after the move and an exact loss for the compared alternative."
+    counterexamples: [fortress broken by a pawn break, wrong side to move]
+    allowed_wording: [keeps the draw in the exact result]
+    forbidden_wording: [fortress without an exact result]
+    positive_negative_tests: [opposite rook's-pawn corner with the wrong bishop, corner reachable by the attacking king]
+    supported_evidence_strength: EXACT_OUTCOME_DIFFERENCE
+    computational_cost: tablebase probe
+
+  - concept_id: endgame_conversion
+    implementation_status: REGISTERED_ONLY
+    formal_definition: "Endgames: Turning a winning ending into a proven win without giving up the result."
+    detection_algorithm: "Deferred until result-preserving move sets are checked across the line."
+    required_history: full_game_history
+    board_predicates: [winning_position_verified, result_preserved]
+    supporting_evidence: [move_sequence_uci, result_after_each_move]
+    tactical_validation_requirements: "Requires an exact result or matched searches after every move in the line."
+    counterexamples: [shortest route permits a stalemate or fifty-move draw]
+    allowed_wording: [keeps the win after each verified move]
+    forbidden_wording: [trivially winning without verification]
+    positive_negative_tests: [king and pawn ending where the win is kept, move that turns the win into a draw]
+    supported_evidence_strength: EXACT_OUTCOME_DIFFERENCE
+    computational_cost: tablebase probe or paired search per move

@@ -1,0 +1,335 @@
+{
+  "$defs": {
+    "EvidenceTag": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "horizon_plies": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Horizon Plies"
+        },
+        "quantifier": {
+          "$ref": "#/$defs/Quantifier"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanatoryRelation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "source",
+        "scope",
+        "status",
+        "quantifier"
+      ],
+      "title": "EvidenceTag",
+      "type": "object"
+    },
+    "ExplanatoryRelation": {
+      "enum": [
+        "DIRECT_BOARD_CHANGE",
+        "LEGALITY_CHANGE",
+        "CONDITIONAL_CONSEQUENCE",
+        "RESOURCE_ENABLED",
+        "RESOURCE_PREVENTED",
+        "RESOURCE_COST_CHANGED",
+        "SEARCH_SUPPORTED_MECHANISM",
+        "EXACT_OUTCOME_DIFFERENCE",
+        "UNESTABLISHED_ATTRIBUTION"
+      ],
+      "title": "ExplanatoryRelation",
+      "type": "string"
+    },
+    "FeatureDifference": {
+      "additionalProperties": false,
+      "properties": {
+        "a_preserves_b_loses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "A Preserves B Loses",
+          "type": "array"
+        },
+        "action_a_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Action A Id",
+          "type": "string"
+        },
+        "action_b_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Action B Id",
+          "type": "string"
+        },
+        "b_preserves_a_loses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "B Preserves A Loses",
+          "type": "array"
+        },
+        "diff_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Diff Id",
+          "type": "string"
+        },
+        "evidence_tag": {
+          "$ref": "#/$defs/EvidenceTag"
+        },
+        "feature_kind": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Feature Kind",
+          "type": "string"
+        },
+        "legality_matrix": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          },
+          "title": "Legality Matrix",
+          "type": "object"
+        },
+        "ranking_blind": {
+          "const": true,
+          "default": true,
+          "title": "Ranking Blind",
+          "type": "boolean"
+        },
+        "root_position_id": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Root Position Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "diff_id",
+        "root_position_id",
+        "action_a_id",
+        "action_b_id",
+        "feature_kind",
+        "a_preserves_b_loses",
+        "b_preserves_a_loses",
+        "legality_matrix",
+        "evidence_tag"
+      ],
+      "title": "FeatureDifference",
+      "type": "object"
+    },
+    "Quantifier": {
+      "enum": [
+        "EXISTS",
+        "FOR_ALL",
+        "EXACTLY_ONE",
+        "AT_LEAST_ONE",
+        "SOME_EXAMINED",
+        "POLICY_EXPECTATION"
+      ],
+      "title": "Quantifier",
+      "type": "string"
+    },
+    "Scope": {
+      "enum": [
+        "CURRENT_POSITION",
+        "SPECIFIC_ACTION",
+        "SPECIFIC_CONTINUATION",
+        "EXAMINED_CONTINUATIONS",
+        "ALL_LEGAL_RESPONSES",
+        "POLICY_WEIGHTED_CONTINUATIONS",
+        "DECLARED_HORIZON",
+        "SPECIFIC_PLAYER_HISTORY"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "Source": {
+      "enum": [
+        "GAME_RECORD",
+        "CHESS_RULES",
+        "EXACT_TABLEBASE",
+        "EXHAUSTIVE_PROOF",
+        "STOCKFISH_SEARCH",
+        "HUMAN_POLICY_MODEL",
+        "PLAYER_SELF_REPORT",
+        "SYMBOLIC_DETECTOR",
+        "EDUCATIONAL_RULE",
+        "UNAVAILABLE"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "VERIFIED",
+        "SEARCH_SUPPORTED",
+        "SEARCH_STABLE",
+        "MODEL_PREDICTED",
+        "CONDITIONAL",
+        "HYPOTHESIZED",
+        "REFUTED",
+        "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "alt_response_tests": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Alt Response Tests",
+      "type": "array"
+    },
+    "candidate_a_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Candidate A Id",
+      "type": "string"
+    },
+    "candidate_b_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Candidate B Id",
+      "type": "string"
+    },
+    "comparison_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Comparison Id",
+      "type": "string"
+    },
+    "compensation_items": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Compensation Items",
+      "type": "array"
+    },
+    "decision_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "immediate_diffs": {
+      "items": {
+        "$ref": "#/$defs/FeatureDifference"
+      },
+      "title": "Immediate Diffs",
+      "type": "array"
+    },
+    "minimal_controls": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Minimal Controls",
+      "type": "array"
+    },
+    "nearby_negative_examples": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Nearby Negative Examples",
+      "type": "array"
+    },
+    "root_history_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Root History Id",
+      "type": "string"
+    },
+    "root_position_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Root Position Id",
+      "type": "string"
+    },
+    "same_response_tests": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Same Response Tests",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "uncertainty_notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Uncertainty Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "comparison_id",
+    "root_position_id",
+    "root_history_id",
+    "decision_id",
+    "candidate_a_id",
+    "candidate_b_id",
+    "immediate_diffs",
+    "same_response_tests",
+    "alt_response_tests",
+    "minimal_controls",
+    "nearby_negative_examples",
+    "compensation_items",
+    "uncertainty_notes"
+  ],
+  "title": "CounterfactualComparison",
+  "type": "object"
+}

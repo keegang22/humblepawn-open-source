@@ -1,9 +1,8 @@
-/** Workspace utilities for BYOK, support, settings and the profile menu. */
+/** Workspace utilities for BYOK, settings and the profile menu. */
 import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   ChevronDown,
-  Heart,
   LogIn,
   LogOut,
   Settings,
@@ -33,7 +32,6 @@ interface NavbarProps {
   onOpenAuth: (mode: AuthModalMode) => void;
   onSelectStats: () => void;
   onOpenSettings: () => void;
-  onOpenSupport: () => void;
   onLogout: () => void;
   wallet: ByokWalletState;
   serverWalletKeys: WalletKeysResponse | null;
@@ -52,7 +50,6 @@ export function Navbar({
   onOpenAuth,
   onSelectStats,
   onOpenSettings,
-  onOpenSupport,
   onLogout,
   wallet,
   serverWalletKeys,
@@ -135,16 +132,6 @@ export function Navbar({
           pricingCatalog={pricingCatalog}
         />
       </div>
-      <button
-        type="button"
-        aria-label="Support the Project"
-        title="Support the Project"
-        onClick={onOpenSupport}
-        className="inline-flex size-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#BE185D] text-xs font-semibold text-white transition hover:bg-[#9D174D] xl:w-auto xl:px-3"
-      >
-        <Heart className="h-3.5 w-3.5 shrink-0" />
-        <span className="hidden xl:inline">Support the Project</span>
-      </button>
       <button
         type="button"
         aria-label="Settings"

@@ -397,6 +397,18 @@ export interface RemoteGamePreview {
   opening_name: string | null;
   total_plies: number;
   created_at: string;
+  /** The record this browser downloaded from Lichess. Saving sends it unchanged. */
+  lichess_row?: LichessRow;
+}
+
+export interface LichessRow {
+  id: string;
+  variant: string;
+  createdAt: number;
+  pgn: string;
+  moves?: string;
+  clock?: { initial: number; increment: number };
+  opening?: { eco?: string; name?: string };
 }
 
 export interface RemoteGamesResponse {
@@ -589,6 +601,7 @@ export interface BatchImportRequest {
   analysis_mode?: AnalysisMode;
   provider?: "gemini" | "openai" | null;
   model_id?: string | null;
+  saved_only?: boolean;
 }
 
 export interface StatsEstimateRequest {
@@ -1154,6 +1167,8 @@ export interface SparringMoveResponse {
 }
 
 export interface ArchiveSelection {
+  task: "both" | "import" | "analyze";
+  platform_scope: PlatformScope;
   chesscom_username: string | null;
   lichess_username: string | null;
   count: number | null;
@@ -1162,11 +1177,25 @@ export interface ArchiveSelection {
   to_date: string | null;
 }
 
-export interface ArchiveCounts {
-  fetched: number;
-  analyzed: number;
+export interface SavedGameCounts {
+  matching: number;
+  unanalyzed: number;
+}
+
+export interface ImportCounts {
+  imported: number;
   skipped: number;
   failed: number;
+}
+
+export interface LichessSaveResult extends ImportCounts {
+  game_ids: Record<string, string>;
+}
+
+export interface ArchiveCounts extends ImportCounts {
+  fetched: number;
+  total: number;
+  analyzed: number;
 }
 
 export interface ArchiveJob extends ArchiveCounts {
@@ -1178,6 +1207,37 @@ export interface ArchiveJob extends ArchiveCounts {
 export interface ArchiveStatus {
   source: RemoteGameSource;
   message: string;
-  count?: number;
   failed?: boolean;
+}
+
+export interface ConceptExposureItem {
+  concept_id: string;
+  opportunities: number;
+  errors: number;
+  conditional_error_rate: number | null;
+  game_balanced_error_rate: number | null;
+  recency_weighted_error_rate: number | null;
+  within_game_correlation: number | null;
+  wilson_ci_95: [number, number] | null;
+  severity_sum: number;
+  distinct_games: number;
+  weakness_declared: boolean;
+  suppression_reason: string | null;
+}
+
+export interface DueReviewItem {
+  exercise_id: string;
+  due_at: number;
+}
+
+export interface PlayerModelResponse {
+  enabled: boolean;
+  longitudinal_consent: boolean;
+  concepts: ConceptExposureItem[];
+  due_reviews: DueReviewItem[];
+}
+
+export interface PlayerModelEraseResponse {
+  deleted_records: number;
+  erased: true;
 }

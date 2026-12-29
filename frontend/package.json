@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test:engines": "node --test src/engines/__tests__/*.test.mjs",
     "test:history": "node --test src/db/__tests__/historyFormat.test.mjs",
-    "test:analysis": "node --test src/analysis/__tests__/*.test.mjs"
+    "test:analysis": "node --test src/analysis/__tests__/*.test.mjs",
+    "test:imports": "node --test src/api/__tests__/lichess.test.mjs src/stats/__tests__/importSelection.test.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

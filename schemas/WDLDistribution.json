@@ -1,0 +1,68 @@
+{
+  "$defs": {
+    "Source": {
+      "enum": [
+        "GAME_RECORD",
+        "CHESS_RULES",
+        "EXACT_TABLEBASE",
+        "EXHAUSTIVE_PROOF",
+        "STOCKFISH_SEARCH",
+        "HUMAN_POLICY_MODEL",
+        "PLAYER_SELF_REPORT",
+        "SYMBOLIC_DETECTOR",
+        "EDUCATIONAL_RULE",
+        "UNAVAILABLE"
+      ],
+      "title": "Source",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "draw_permille": {
+      "maximum": 1000,
+      "minimum": 0,
+      "title": "Draw Permille",
+      "type": "integer"
+    },
+    "loss_permille": {
+      "maximum": 1000,
+      "minimum": 0,
+      "title": "Loss Permille",
+      "type": "integer"
+    },
+    "perspective": {
+      "enum": [
+        "WHITE",
+        "BLACK",
+        "DECISION_MAKER"
+      ],
+      "title": "Perspective",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "win_permille": {
+      "maximum": 1000,
+      "minimum": 0,
+      "title": "Win Permille",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "win_permille",
+    "draw_permille",
+    "loss_permille",
+    "perspective",
+    "source"
+  ],
+  "title": "WDLDistribution",
+  "type": "object"
+}

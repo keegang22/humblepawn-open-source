@@ -1,0 +1,106 @@
+{
+  "assets": {
+    "maia3-23m.pt": {
+      "kind": "maia3",
+      "revision": "51a0145a8178046f7de23119160b136672deeb2b",
+      "sha256": "bce6cd1af5f0399ac7eed33fabb7a6a2ef6193662c2740f262bf93af7bfb3569",
+      "url": "https://huggingface.co/UofTCSSLab/Maia3-23M/resolve/51a0145a8178046f7de23119160b136672deeb2b/maia3-23m.pt"
+    },
+    "maia3-5m.pt": {
+      "kind": "maia3",
+      "revision": "b6559de2398d7140b985f28fd2c19fb5e47ddabe",
+      "sha256": "ba14208b2992d85502f5fb501934abf6aaaeb355e9f3fdf90e326911f562524f",
+      "url": "https://huggingface.co/UofTCSSLab/Maia3-5M/resolve/b6559de2398d7140b985f28fd2c19fb5e47ddabe/maia3-5m.pt"
+    },
+    "maia3-79m.pt": {
+      "kind": "maia3",
+      "revision": "a107d6ceb7b298cb04ae1da4edffe2939858b894",
+      "sha256": "3fc6181d5db789b45a15305732148757ae74efa3e0028e81ba335b462dac45c2",
+      "url": "https://huggingface.co/UofTCSSLab/Maia3-79M/resolve/a107d6ceb7b298cb04ae1da4edffe2939858b894/maia3-79m.pt"
+    },
+    "sf_19.tar.gz": {
+      "kind": "source",
+      "revision": "edb0d9db6731067ec50ce619ff372b463bc4dd5d",
+      "sha256": "519b653d0d1ffb96531d982ccbe5c6a19425e8388e0e3c2f70f34b424ab32d76",
+      "url": "https://github.com/official-stockfish/Stockfish/archive/refs/tags/sf_19.tar.gz"
+    },
+    "stockfish-linux-x86-64-universal.tar.gz": {
+      "binary_sha256": "0f83d24cc46d2c66c60f16001af5444873bc112b7d028594513426894c12da19",
+      "kind": "stockfish",
+      "member": "stockfish/stockfish-linux-x86-64-universal",
+      "revision": "edb0d9db6731067ec50ce619ff372b463bc4dd5d",
+      "sha256": "9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f",
+      "url": "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz"
+    },
+    "stockfish-macos-universal.tar.gz": {
+      "binary_sha256": "8eed61129d1493c5d1f2fd9323f0c54c47ac49319911fbde18c6b9c87e8b13c5",
+      "kind": "stockfish",
+      "member": "stockfish/stockfish-macos-universal",
+      "revision": "edb0d9db6731067ec50ce619ff372b463bc4dd5d",
+      "sha256": "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77",
+      "url": "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-macos-universal.tar.gz"
+    },
+    "stockfish-windows-x86-64-universal.zip": {
+      "binary_sha256": "45bc8e4969147db9c2eb533810637994619bff0eacc81ccfd9854394901bcbd0",
+      "kind": "stockfish",
+      "member": "stockfish/stockfish-windows-x86-64-universal.exe",
+      "revision": "edb0d9db6731067ec50ce619ff372b463bc4dd5d",
+      "sha256": "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7",
+      "url": "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-windows-x86-64-universal.zip"
+    }
+  },
+  "maia3": {
+    "commit": "1e13597c42d4858b7cfd7cfdae01e297263364b2",
+    "repository": "https://github.com/CSSLab/maia3",
+    "upstream_files": {
+      "maia3/dataset.py": {
+        "sha256": "86259e2d11c2f68f3f6faac446906f311ef78a8dd18396bc286736be768806b3",
+        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/maia3/dataset.py"
+      },
+      "maia3/model_registry.py": {
+        "sha256": "50b555088586afeef167e996c6b686b6285a8aee7c86154ef8effa3d30950f58",
+        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/maia3/model_registry.py"
+      },
+      "maia3/models.py": {
+        "sha256": "9172bfd41e770baef734f472c6506e7615aa3f4b3f4227f41e9cf35e6ef0be0c",
+        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/maia3/models.py"
+      },
+      "maia3/utils.py": {
+        "sha256": "17fa2c9ccd5a46e52446422aebbedcb5d67353353166ecaa7c40d4cb68417388",
+        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/maia3/utils.py"
+      },
+      "pyproject.toml": {
+        "sha256": "6981ff3b29833538b4a8018501b703fc657e4081ecc1094042a6dbb7aaa716e6",
+        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/pyproject.toml"
+      },
+      "requirements.txt": {
+        "sha256": "23eb46165a020854c8521b151852f5dbc6129336eb003cf761c45a61e15ecc5c",
+        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/requirements.txt"
+      }
+    }
+  },
+  "python": "3.12.16",
+  "stockfish": {
+    "commit": "edb0d9db6731067ec50ce619ff372b463bc4dd5d",
+    "repository": "https://github.com/official-stockfish/Stockfish",
+    "tag": "sf_19"
+  },
+  "syzygy": {
+    "files": {
+      "syzygy/KBvK.rtbw": "bc0d8ab3560de9038460f0e8f61e3b7efd3e3d0327d19ae0387c0da7ddeb244d",
+      "syzygy/KBvK.rtbz": "6246c8a5c643eec9d4758d55ed843e31cc28a9b82a6f630c1c950d8b7755975b",
+      "syzygy/KNvK.rtbw": "9d3518b12df3d2006441df758bce31e961346e70a11920aaad75c647003bb6e7",
+      "syzygy/KNvK.rtbz": "0e49a0f2810a131c32fc14872e83044aa9810ce2c86df071851512077291fc25",
+      "syzygy/KPvK.rtbw": "63ad9e15cd0f5e91e42e6f669a9f6116ae9f9eabd85757e9fb28d2be6074aed9",
+      "syzygy/KPvK.rtbz": "f2469f063c9b5748b7b8a0e33d65e41be2090c397b4bcbedbeedbc5ff301b596",
+      "syzygy/KQvK.rtbw": "45c453e5113a714bd4ece1cb5ba78cf5d21dd8b06f89708675d164fbe9bd3b53",
+      "syzygy/KQvK.rtbz": "ad20819e947f38bf06865a888dbde488ee4a34d2aa64b5727e1882313b1273a3",
+      "syzygy/KRvK.rtbw": "37f8601644113dc83be9822913d6ecf75e5c8b7eeb11b7689c38a3ff986d2a48",
+      "syzygy/KRvK.rtbz": "9ce83c0f6204fcca761c4203a4644ad2993462749fa39ac27815a29dee740b20"
+    },
+    "base_url": "https://raw.githubusercontent.com/niklasf/python-chess/3516d7c6c0879af724c2855fac5a304a4ef40949/data/syzygy/regular/",
+    "revision": "3516d7c6c0879af724c2855fac5a304a4ef40949",
+    "verification": "Git blob IDs verified against python-chess v1.11.2, SHA-256 calculated locally. Standard three-piece WDL/DTZ only."
+  },
+  "uv": "0.14.0"
+}

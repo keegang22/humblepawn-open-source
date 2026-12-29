@@ -1,0 +1,25 @@
+# No paid selectors until the M6 adapter checks and a fresh pricing review.
+enabled: false
+allowed: []
+per_request_usd: 0.05
+timeout_seconds: 20
+max_retries: 2
+max_input_tokens: 4096
+max_output_tokens: 512
+daily_usd: 0
+monthly_usd: 0
+pricing_date: "2026-12-21"
+# Standard short-context text only. Excludes explicit cache writes and storage.
+usd_per_million:
+  openai:
+    model: gpt-5.6-luna
+    input: 0.20
+    cached_input: 0.02
+    output: 1.20
+    source: https://developers.openai.com/api/docs/models/gpt-5.6-luna
+  gemini:
+    model: gemini-2.5-flash-lite
+    input: 0.10
+    cached_input: 0.01
+    output: 0.40
+    source: https://ai.google.dev/gemini-api/docs/pricing

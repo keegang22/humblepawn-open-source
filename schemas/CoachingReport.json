@@ -1,0 +1,210 @@
+{
+  "$defs": {
+    "VerificationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "abstained_sections": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Abstained Sections",
+          "type": "array"
+        },
+        "checked_procedures": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Checked Procedures",
+          "type": "array"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "repaired": {
+          "title": "Repaired",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "target_artifact_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Target Artifact Id",
+          "type": "string"
+        },
+        "verification_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Verification Id",
+          "type": "string"
+        },
+        "violations": {
+          "items": {
+            "$ref": "#/$defs/VerificationViolation"
+          },
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "verification_id",
+        "target_artifact_id",
+        "passed",
+        "violations",
+        "checked_procedures",
+        "repaired",
+        "abstained_sections"
+      ],
+      "title": "VerificationResult",
+      "type": "object"
+    },
+    "VerificationViolation": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Code",
+          "type": "string"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "offending_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Offending Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "severity": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "detail",
+        "offending_id"
+      ],
+      "title": "VerificationViolation",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "analysis_revision": {
+      "minimum": 0,
+      "title": "Analysis Revision",
+      "type": "integer"
+    },
+    "capabilities_used": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Capabilities Used",
+      "type": "object"
+    },
+    "clause_traces": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Clause Traces",
+      "type": "array"
+    },
+    "decision_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "exercises": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Exercises",
+      "type": "array"
+    },
+    "game_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Game Id",
+      "type": "string"
+    },
+    "report_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Report Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sections": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Sections",
+      "type": "array"
+    },
+    "selected_plan_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Selected Plan Id",
+      "type": "string"
+    },
+    "selection_provider": {
+      "enum": [
+        "deterministic",
+        "openai",
+        "gemini"
+      ],
+      "title": "Selection Provider",
+      "type": "string"
+    },
+    "severity_breakdown": {
+      "additionalProperties": true,
+      "title": "Severity Breakdown",
+      "type": "object"
+    },
+    "verification_result": {
+      "$ref": "#/$defs/VerificationResult"
+    }
+  },
+  "required": [
+    "report_id",
+    "game_id",
+    "decision_id",
+    "analysis_revision",
+    "selected_plan_id",
+    "selection_provider",
+    "sections",
+    "clause_traces",
+    "severity_breakdown",
+    "exercises",
+    "verification_result",
+    "capabilities_used"
+  ],
+  "title": "CoachingReport",
+  "type": "object"
+}

@@ -9,6 +9,7 @@ import {
   Minimize2,
   Sparkles,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { type GameDetailResponse } from "../types/api";
 import { MoveNavigation } from "../components/MoveNavigation";
 
@@ -124,18 +125,25 @@ export function BoardControls({ review, evaluation, activeGame }: {
   );
 }
 
-export function BoardHeader({ review, controls }: { review: Review; controls: WorkspaceControls }) {
+export function BoardHeader({ review, controls, children }: {
+  review: Review;
+  controls: WorkspaceControls;
+  children: ReactNode;
+}) {
   const { isFullscreen, setIsFullscreen } = controls;
   const {
     activeRecallMode, setActiveRecallMode, variationPlayback, setVariationPlayback, handleReturnFromVariation,
   } = review;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-1 sm:pl-10">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-xs sm:pl-10">
+      <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
+        {children}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setActiveRecallMode((prev) => !prev)}
-          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+          className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
             activeRecallMode
               ? "border-indigo-400 bg-indigo-100 text-indigo-900 shadow-xs dark:border-indigo-400/60 dark:bg-indigo-500/20 dark:text-indigo-300"
               : "border-[var(--border-subtle)] bg-[var(--bg-panel)] text-slate-700 hover:bg-[var(--bg-hover)] hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
@@ -219,9 +227,7 @@ export function BoardHeader({ review, controls }: { review: Review; controls: Wo
             </button>
           </div>
         )}
-      </div>
 
-      {/* Fullscreen button positioned ABOVE the board-control bar (not in side panel) */}
       <button
         type="button"
         onClick={() => setIsFullscreen((v) => !v)}
@@ -242,6 +248,7 @@ export function BoardHeader({ review, controls }: { review: Review; controls: Wo
           </>
         )}
       </button>
+      </div>
     </div>
   );
 }

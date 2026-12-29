@@ -1,6 +1,6 @@
 /** Typed HTTP, SSE, and EventSource API client with cookie-auth credentials and uniform ApiError parsing. */
 import type {
-  ArchiveCounts, ArchiveJob, ArchiveSelection, ArchiveStatus,
+  ArchiveCounts, ArchiveJob, ArchiveSelection, ArchiveStatus, LichessRow, LichessSaveResult, SavedGameCounts,
   CoachRegistryEntry,
   AnalyzeCompleteEvent,
   AnalyzeErrorEvent,
@@ -32,6 +32,8 @@ import type {
   MatchRevision,
   SavedMatch,
   PlatformScope,
+  PlayerModelEraseResponse,
+  PlayerModelResponse,
   PricingCatalogResponse,
   ProfileUpdateRequest,
   RangeSpec,
@@ -192,18 +194,6 @@ export function fetchRemoteChessComGames(
   const encoded = encodeURIComponent(username.trim());
   return requestJson<RemoteGamesResponse>(
     `/api/games/remote/chesscom/${encoded}?limit=${limit}`,
-    { signal },
-  );
-}
-
-export function fetchRemoteLichessGames(
-  username: string,
-  limit = 20,
-  signal?: AbortSignal,
-): Promise<RemoteGamesResponse> {
-  const encoded = encodeURIComponent(username.trim());
-  return requestJson<RemoteGamesResponse>(
-    `/api/games/remote/lichess/${encoded}?limit=${limit}`,
     { signal },
   );
 }
@@ -828,12 +818,23 @@ export function cancelArchiveJob(id: string) {
   return requestJson("/api/games/archive-job/" + encodeURIComponent(id), { method: "DELETE" });
 }
 
+export function fetchSavedCounts(selection: ArchiveSelection, signal: AbortSignal) {
+  return requestJson<SavedGameCounts>("/api/games/saved-counts", {
+    method: "POST", body: JSON.stringify(selection), signal,
+  });
+}
+
+export function saveLichessGames(username: string, games: LichessRow[], signal?: AbortSignal) {
+  return requestJson<LichessSaveResult>("/api/games/import-lichess", {
+    method: "POST", body: JSON.stringify({ username, games }), signal,
+  });
+}
+
 export async function streamArchive(selection: ArchiveSelection, signal: AbortSignal,
   onPlatform: (status: ArchiveStatus) => void,
-  job?: { id?: string; started: (id: string) => void; counts: (value: ArchiveCounts) => void },
+  job: { id?: string; started: (id: string) => void; counts: (value: ArchiveCounts) => void },
 ) {
-  const path = job ? "/api/games/archive-job" + (job.id ? "?job_id=" + encodeURIComponent(job.id) : "")
-    : "/api/stats/archive-preview";
+  const path = "/api/games/archive-job" + (job.id ? "?job_id=" + encodeURIComponent(job.id) : "");
   const response = await fetch(API_BASE + path, {
     method: "POST", credentials: "include", signal,
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
@@ -846,9 +847,28 @@ export async function streamArchive(selection: ArchiveSelection, signal: AbortSi
     const value = JSON.parse(data);
     if (name === "error") throw new ApiError(value.detail, 500);
     if (name === "platform") onPlatform(value);
-    if (name === "job") job?.started(value.id);
-    if (name === "counts") job?.counts(value);
+    if (name === "job") job.started(value.id);
+    if (name === "counts") job.counts(value);
     if (name === "finished") finished = true;
   });
-  if (!finished) throw new Error("Archive interrupted. Resume to retry.");
+  if (!finished) throw new Error("The job was interrupted. Resume to retry.");
+}
+
+export function fetchPlayerModel(signal?: AbortSignal): Promise<PlayerModelResponse> {
+  return requestJson<PlayerModelResponse>("/api/player-model", { signal });
+}
+
+export function setPlayerModelConsent(
+  longitudinalConsent: boolean,
+): Promise<PlayerModelResponse> {
+  return requestJson<PlayerModelResponse>("/api/player-model/consent", {
+    method: "PUT",
+    body: JSON.stringify({ longitudinal_consent: longitudinalConsent }),
+  });
+}
+
+export function erasePlayerModel(): Promise<PlayerModelEraseResponse> {
+  return requestJson<PlayerModelEraseResponse>("/api/player-model", {
+    method: "DELETE",
+  });
 }

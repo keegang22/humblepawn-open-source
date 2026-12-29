@@ -276,7 +276,7 @@ export function MoveListPanel({
         className={
           compact
             ? "flex flex-1 flex-col bg-[var(--bg-panel)] p-5"
-            : "flex h-full w-full flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 lg:w-[360px] xl:w-[400px] shrink-0"
+            : "flex w-full min-w-0 flex-col bg-[var(--bg-panel)] p-5"
         }
       >
         <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center">

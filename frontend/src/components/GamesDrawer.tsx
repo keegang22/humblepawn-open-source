@@ -428,7 +428,7 @@ export function GamesDrawer({
 
   return (
     <>
-      <div hidden={showPanel} className="shrink-0 border-b border-line bg-surface px-2 xl:border-r xl:border-b-0 xl:p-1">
+      <div hidden={showPanel} className="shrink-0 border-b border-line bg-surface px-2 py-1 lg:border-r lg:border-b-0 lg:p-1">
         <button
           ref={triggerRef}
           type="button"
@@ -441,10 +441,10 @@ export function GamesDrawer({
           aria-controls={GAMES_LIBRARY_ID}
           aria-expanded={showPanel}
           aria-haspopup={isOverlay ? "dialog" : undefined}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold hover:bg-interactive xl:size-10 xl:min-h-0"
+          className="inline-flex min-h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-indigo-400 bg-indigo-100 px-3 text-xs font-bold text-indigo-900 shadow-xs transition hover:border-indigo-500 hover:bg-indigo-200 active:translate-y-px dark:border-indigo-400/60 dark:bg-indigo-500/20 dark:text-indigo-300 dark:hover:border-indigo-400/80 dark:hover:bg-indigo-500/30"
         >
           <PanelLeftOpen size={18} aria-hidden="true" />
-          <span className="xl:sr-only">Games Library</span>
+          <span>Games Library</span>
         </button>
       </div>
       <dialog
@@ -479,7 +479,7 @@ export function GamesDrawer({
             (event.shiftKey ? last : first)?.focus();
           }
         }}
-        className="fixed inset-x-auto top-12 bottom-0 left-0 m-0 h-[calc(100dvh-3rem)] max-h-none w-[min(320px,88vw)] max-w-none shrink-0 flex-col overflow-hidden border-r border-line bg-surface text-ink shadow-2xl backdrop:bg-slate-950/60 open:flex lg:top-14 lg:h-[calc(100dvh-3.5rem)] xl:static xl:h-auto xl:w-[296px] xl:shadow-none"
+        className="fixed inset-x-auto top-12 bottom-0 left-0 m-0 h-[calc(100dvh-3rem)] max-h-none w-[min(320px,88vw)] max-w-none shrink-0 flex-col overflow-hidden border-r border-line bg-surface text-ink shadow-2xl backdrop:bg-slate-950/60 open:flex xl:static xl:h-auto xl:w-[296px] xl:shadow-none"
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {/* Library Header */}
@@ -887,7 +887,7 @@ export function GamesDrawer({
 
 export function WorkspaceFooter({ onOpenLegalModal }: Pick<GamesDrawerProps, "onOpenLegalModal">) {
   return (
-    <footer className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-5 gap-y-1 border-t border-line bg-elevated px-3 py-2 text-xs text-ink-secondary sm:px-4">
+    <footer className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-5 gap-y-0.5 border-t border-line bg-elevated px-3 py-1 text-xs text-ink-secondary sm:px-4">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-medium">
         <button
           type="button"

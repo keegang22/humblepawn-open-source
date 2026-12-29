@@ -1,0 +1,290 @@
+{
+  "$defs": {
+    "EvidenceTag": {
+      "additionalProperties": false,
+      "properties": {
+        "conditions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "horizon_plies": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Horizon Plies"
+        },
+        "quantifier": {
+          "$ref": "#/$defs/Quantifier"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExplanatoryRelation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        }
+      },
+      "required": [
+        "source",
+        "scope",
+        "status",
+        "quantifier"
+      ],
+      "title": "EvidenceTag",
+      "type": "object"
+    },
+    "ExplanatoryRelation": {
+      "enum": [
+        "DIRECT_BOARD_CHANGE",
+        "LEGALITY_CHANGE",
+        "CONDITIONAL_CONSEQUENCE",
+        "RESOURCE_ENABLED",
+        "RESOURCE_PREVENTED",
+        "RESOURCE_COST_CHANGED",
+        "SEARCH_SUPPORTED_MECHANISM",
+        "EXACT_OUTCOME_DIFFERENCE",
+        "UNESTABLISHED_ATTRIBUTION"
+      ],
+      "title": "ExplanatoryRelation",
+      "type": "string"
+    },
+    "Quantifier": {
+      "enum": [
+        "EXISTS",
+        "FOR_ALL",
+        "EXACTLY_ONE",
+        "AT_LEAST_ONE",
+        "SOME_EXAMINED",
+        "POLICY_EXPECTATION"
+      ],
+      "title": "Quantifier",
+      "type": "string"
+    },
+    "Scope": {
+      "enum": [
+        "CURRENT_POSITION",
+        "SPECIFIC_ACTION",
+        "SPECIFIC_CONTINUATION",
+        "EXAMINED_CONTINUATIONS",
+        "ALL_LEGAL_RESPONSES",
+        "POLICY_WEIGHTED_CONTINUATIONS",
+        "DECLARED_HORIZON",
+        "SPECIFIC_PLAYER_HISTORY"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "Source": {
+      "enum": [
+        "GAME_RECORD",
+        "CHESS_RULES",
+        "EXACT_TABLEBASE",
+        "EXHAUSTIVE_PROOF",
+        "STOCKFISH_SEARCH",
+        "HUMAN_POLICY_MODEL",
+        "PLAYER_SELF_REPORT",
+        "SYMBOLIC_DETECTOR",
+        "EDUCATIONAL_RULE",
+        "UNAVAILABLE"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "VERIFIED",
+        "SEARCH_SUPPORTED",
+        "SEARCH_STABLE",
+        "MODEL_PREDICTED",
+        "CONDITIONAL",
+        "HYPOTHESIZED",
+        "REFUTED",
+        "UNKNOWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "analysis_config_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Analysis Config Hash",
+      "type": "string"
+    },
+    "branch_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Branch Id",
+      "type": "string"
+    },
+    "decision_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "evidence_tag": {
+      "$ref": "#/$defs/EvidenceTag"
+    },
+    "fact_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Fact Id",
+      "type": "string"
+    },
+    "history_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "History Id",
+      "type": "string"
+    },
+    "moves_uci": {
+      "items": {
+        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+        "type": "string"
+      },
+      "title": "Moves Uci",
+      "type": "array"
+    },
+    "numeric_value": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Numeric Value"
+    },
+    "perspective": {
+      "enum": [
+        "WHITE",
+        "BLACK",
+        "DECISION_MAKER"
+      ],
+      "title": "Perspective",
+      "type": "string"
+    },
+    "pieces": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Pieces",
+      "type": "array"
+    },
+    "ply": {
+      "minimum": 0,
+      "title": "Ply",
+      "type": "integer"
+    },
+    "position_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Position Id",
+      "type": "string"
+    },
+    "predicate": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Predicate",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "squares": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Squares",
+      "type": "array"
+    },
+    "supporting_artifact_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supporting Artifact Ids",
+      "type": "array"
+    },
+    "uncertainty_note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Uncertainty Note"
+    },
+    "unit": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Unit"
+    },
+    "verification_state": {
+      "$ref": "#/$defs/Status"
+    }
+  },
+  "required": [
+    "fact_id",
+    "position_id",
+    "history_id",
+    "branch_id",
+    "decision_id",
+    "perspective",
+    "ply",
+    "pieces",
+    "squares",
+    "moves_uci",
+    "predicate",
+    "numeric_value",
+    "unit",
+    "supporting_artifact_ids",
+    "analysis_config_hash",
+    "uncertainty_note",
+    "evidence_tag",
+    "verification_state"
+  ],
+  "title": "EvidenceFact",
+  "type": "object"
+}

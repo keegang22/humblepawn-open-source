@@ -1,7 +1,7 @@
-/** Manages Stats filter state, abort-safe leaks fetches, remote archive cost previews, and streamed batch-import jobs. */
+/** Manages Stats filters, abort-safe leaks fetches, whole-archive imports, and analysis of saved games. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
-  ArchiveJob, ArchiveStatus, ArchiveCounts, ArchiveSelection,
+  ArchiveJob, ArchiveStatus, ArchiveCounts, ArchiveSelection, ImportCounts, SavedGameCounts,
   UsageCostBreakdown,
   UserSettingsResponse,
   WalletKeysResponse,
@@ -15,13 +15,18 @@ import type {
   TimeControlCategory,
 } from "../types/api";
 import type { ByokWalletState } from "../utils/byokWallet";
-import { importCount, matchedSelection } from "./importSelection";
-import { pauseArchiveJob, currentArchiveJob, cancelArchiveJob, streamArchive, estimateStatsCost, fetchLeaksAnalytics, streamBatchImport } from "../api/client";
+import { importCount } from "./importSelection";
+import {
+  pauseArchiveJob, currentArchiveJob, cancelArchiveJob, streamArchive, estimateStatsCost, fetchLeaksAnalytics,
+  fetchSavedCounts, saveLichessGames, streamBatchImport,
+} from "../api/client";
+import { importLichessArchive } from "../api/lichess";
 import { getActiveProviderSpend } from "../utils/byokWallet";
 import { presetToRangeSpec, TIME_CONTROL_OPTIONS, type RangePresetKey } from "./filters";
 
 export interface StatsProps {
   visible: boolean;
+  isSignedIn: boolean;
   settings: UserSettingsResponse | null;
   wallet: ByokWalletState;
   serverWalletKeys: WalletKeysResponse | null;
@@ -90,103 +95,135 @@ export function useStats(props: StatsProps) {
   const count = importCount(preset, custom);
   const bulk = count === null || count > 200;
   const analysisMode = bulk ? "local" : preferredMode;
+  // Analysis reads saved games through the filter bar. It never contacts a chess platform.
   const selection = useMemo<ArchiveSelection>(() => ({
-    count, time_controls: timeControls, from_date: fromDate || null, to_date: toDate || null,
-    chesscom_username: scope === "lichess" ? null : chesscomUser.trim() || null,
-    lichess_username: scope === "chesscom" ? null : lichessUser.trim() || null,
-  }), [scope, count, timeControls, fromDate, toDate, chesscomUser, lichessUser]);
-  const [ready, setReady] = useState<ArchiveSelection | null>(null);
+    task: "analyze", platform_scope: platformScope, count, time_controls: timeControls,
+    from_date: fromDate || null, to_date: toDate || null, chesscom_username: null, lichess_username: null,
+  }), [platformScope, count, timeControls, fromDate, toDate]);
+  const importUsers = {
+    chesscom: scope === "lichess" ? "" : chesscomUser.trim(),
+    lichess: scope === "chesscom" ? "" : lichessUser.trim(),
+  };
+  const hasUsername = Boolean(importUsers.chesscom || importUsers.lichess);
+  const [saved, setSaved] = useState<SavedGameCounts | null>(null);
   const [statuses, setStatuses] = useState<ArchiveStatus[]>([]);
+  const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState<Partial<Record<ArchiveStatus["source"], ImportCounts>>>({});
+  const [importError, setImportError] = useState<string | null>(null);
   const [job, setJob] = useState<ArchiveJob | null>(null);
   const [counts, setCounts] = useState<ArchiveCounts | null>(null);
   const updateStatus = (item: ArchiveStatus) =>
     setStatuses(old => [...old.filter(entry => entry.source !== item.source), item]);
-  const requestFor = (target: ArchiveSelection, limit: number) => ({
-    platform_scope: (target.chesscom_username && target.lichess_username ? "combined"
-      : target.lichess_username ? "lichess" : "chesscom") as PlatformScope,
-    chesscom_username: target.chesscom_username, lichess_username: target.lichess_username,
-    time_controls: target.time_controls,
-    range_spec: { mode: "last_n" as const, anchor: "most_recent" as const, start: 1, end: limit,
-      from_date: target.from_date, to_date: target.to_date },
-    analysis_mode: analysisMode, provider: analysisMode === "ai" ? provider : null,
-    model_id: analysisMode === "ai" ? model : null,
-  });
-  const hasUsername = Boolean(selection.chesscom_username || selection.lichess_username);
   const [estimate, setEstimate] = useState<StatsEstimateResponse | null>(null);
-  const [estimating, setEstimating] = useState(false);
   const [batchRunning, setBatchRunning] = useState(false);
   const [progress, setProgress] = useState<BatchImportProgressEvent | null>(null);
   const [result, setResult] = useState<BatchImportCompleteEvent | null>(null);
   const [batchError, setBatchError] = useState<string | null>(null);
-  const preview = useRef<AbortController | null>(null);
   const batch = useRef<AbortController | null>(null);
+  // Local analysis takes the newest games without one. Coaching covers the newest games either way.
+  const available = analysisMode === "ai" ? saved?.matching ?? 0 : saved?.unanalyzed ?? 0;
+  const selected = Math.min(count ?? Infinity, available);
+  const requestFor = (limit: number) => ({
+    platform_scope: platformScope, time_controls: timeControls,
+    range_spec: { mode: "last_n" as const, anchor: "most_recent" as const, start: 1, end: limit,
+      from_date: selection.from_date, to_date: selection.to_date },
+    analysis_mode: analysisMode, provider: analysisMode === "ai" ? provider : null,
+    model_id: analysisMode === "ai" ? model : null,
+  });
   useEffect(() => {
-    // Drop stale archive counts whenever filters, usernames, or AI model change.
-    setStatuses([]);
     setCounts(null);
-    setReady(null);
-    setEstimate(null);
-    setEstimating(false);
     setResult(null);
     setBatchError(null);
-    return () => preview.current?.abort();
   }, [selection, analysisMode, provider, model]);
   useEffect(() => {
-    if (!visible || batchRunning) return;
+    // Zero is an unfinished custom count. The saved totals do not depend on it.
+    if (!visible || invalid || batchRunning || importing) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setSaved(null);
+    void fetchSavedCounts({ ...selection, count: null }, signal).then(value => {
+      if (!signal.aborted) setSaved(value);
+    }).catch(problem => {
+      if (!signal.aborted) setBatchError(problem instanceof Error ? problem.message : "Unable to count saved games.");
+    });
+    return () => controller.abort();
+  }, [selection, visible, invalid, batchRunning, importing, reload]);
+  useEffect(() => {
+    setEstimate(null);
+    if (!visible || analysisMode !== "ai" || !selected || batchRunning) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void estimateStatsCost({ ...requestFor(selected), refresh_remote: false, known_game_count: selected }, signal)
+      .then(value => { if (!signal.aborted) setEstimate(value); })
+      .catch(problem => {
+        if (!signal.aborted) setBatchError(problem instanceof Error ? problem.message : "Unable to estimate the cost.");
+      });
+    return () => controller.abort();
+  }, [visible, analysisMode, provider, model, selected, batchRunning, selection]);
+  useEffect(() => {
+    if (!visible || batchRunning || importing) return;
     const controller = new AbortController();
     const load = () => currentArchiveJob(controller.signal).then(value => {
       if (!controller.signal.aborted) setJob(value);
     }).catch(() => {
-      if (!controller.signal.aborted) setBatchError("Unable to check saved imports.");
+      if (!controller.signal.aborted) setBatchError("Unable to check for a paused job.");
     });
     void load();
     const timer = job?.running ? window.setInterval(load, 2500) : undefined;
     return () => { controller.abort(); window.clearInterval(timer); };
-  }, [visible, batchRunning, job?.running]);
+  }, [visible, batchRunning, importing, job?.running]);
   useEffect(() => () => batch.current?.abort(), []);
 
-  async function previewArchive() {
-    if (job || invalid || !hasUsername || batchRunning || count === 0) return;
+  const atCap = spend.capUsd !== null && spend.spentUsd >= spend.capUsd;
+  const busy = batchRunning || importing || !!job;
+  const canImport = hasUsername && !busy;
+  const canAnalyze = !invalid && !busy && selected > 0
+    && (analysisMode === "local" || (!!estimate && spend.connected && !atCap));
+
+  async function runImport() {
+    if (!canImport || batch.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    batch.current = controller;
+    setImporting(true);
+    setImportError(null);
+    setImported({});
     setStatuses([]);
     setCounts(null);
-    setReady(null);
-    preview.current?.abort();
-    const controller = new AbortController();
-    preview.current = controller;
-    setEstimating(true);
-    setBatchError(null);
     setResult(null);
-    setEstimate(null);
-    try {
-      const results: ArchiveStatus[] = [];
-      await streamArchive(selection, controller.signal, status => {
-        updateStatus(status);
-        if (status.count !== undefined) results.push(status);
-      });
-      const { selected, matches } = matchedSelection(selection, results);
-      if (!matches || controller.signal.aborted) return;
-      setReady(selected);
-      if (bulk) return;
-      const summary = await estimateStatsCost({ ...requestFor(selected, matches),
-        refresh_remote: false, known_game_count: matches }, controller.signal);
-      if (!controller.signal.aborted) setEstimate(summary);
-    } catch (problem) {
-      if (!controller.signal.aborted) {
-        setBatchError(problem instanceof Error ? problem.message : "Unable to count the matching games.");
-      }
-    } finally {
-      if (!controller.signal.aborted) setEstimating(false);
+    const { chesscom, lichess } = importUsers;
+    const tasks: Promise<unknown>[] = [];
+    if (chesscom) {
+      const target: ArchiveSelection = {
+        task: "import", platform_scope: "chesscom", chesscom_username: chesscom, lichess_username: null,
+        count: null, time_controls: TIME_CONTROL_OPTIONS.map(t => t.id), from_date: null, to_date: null,
+      };
+      tasks.push(streamArchive(target, signal, updateStatus, {
+        started: id => setJob({ id, selection: target, running: true,
+          fetched: 0, imported: 0, skipped: 0, failed: 0, analyzed: 0, total: 0 }),
+        counts: value => setImported(old => ({ ...old, chesscom: value })),
+      }).then(() => setJob(null)));
     }
-  }
-
-  const atCap = spend.capUsd !== null && spend.spentUsd >= spend.capUsd;
-  const canStart = !invalid && !estimating && !batchRunning && !job && !!ready && (bulk || !!estimate?.matching_games)
-    && (analysisMode === "local" || (spend.connected && !atCap));
-  function cancelPreview() {
-    preview.current?.abort();
-    setStatuses([]);
-    setEstimating(false);
-    setReady(null);
+    if (lichess) {
+      tasks.push(importLichessArchive(lichess, {
+        signal, save: rows => saveLichessGames(lichess, rows, signal),
+        onCounts: value => setImported(old => ({ ...old, lichess: value })),
+        onStatus: message => updateStatus({ source: "lichess", message }),
+      }).catch(problem => {
+        if (!signal.aborted) updateStatus({ source: "lichess", message: "Import stopped", failed: true });
+        throw problem;
+      }));
+    }
+    const outcomes = await Promise.allSettled(tasks);
+    if (!signal.aborted) {
+      const problems = outcomes.flatMap(item => item.status === "rejected"
+        ? [item.reason instanceof Error ? item.reason.message : "An import was interrupted."] : []);
+      if (problems.length) setImportError(problems.join(" "));
+    }
+    batch.current = null;
+    setImporting(false);
+    refresh();
+    props.onBatchComplete();
   }
 
   async function pause() {
@@ -195,13 +232,15 @@ export function useStats(props: StatsProps) {
       await pauseArchiveJob(job.id);
       batch.current?.abort();
     } catch {
-      setBatchError("Could not pause this import. Please retry.");
+      setBatchError("Could not pause this job. Please retry.");
     }
   }
 
   async function cancelJob() {
-    if (!job) return;
-    batch.current?.abort();
+    if (!job) {
+      batch.current?.abort();
+      return;
+    }
     try {
       await cancelArchiveJob(job.id);
       setJob(null);
@@ -209,13 +248,15 @@ export function useStats(props: StatsProps) {
       setStatuses([]);
       setBatchError(null);
     } catch {
-      setBatchError("Could not cancel the saved import. Please retry.");
+      setBatchError("Could not cancel this job. Please retry.");
+    } finally {
+      batch.current?.abort();
     }
   }
 
   async function runBatch(resume?: ArchiveJob) {
-    const target = resume?.selection ?? ready;
-    if (!target || (!resume && !canStart) || batch.current) return;
+    const target = resume?.selection ?? selection;
+    if ((!resume && !canAnalyze) || batch.current) return;
     const local = !!resume || analysisMode === "local";
     if (!local && (!estimate || !window.confirm("Authorize paid coaching for up to " +
       estimate.matching_games + " games? Estimated cost $" + estimate.min_cost_usd.toFixed(4) +
@@ -232,14 +273,14 @@ export function useStats(props: StatsProps) {
         await streamArchive(target, controller.signal, updateStatus, {
           id: resume?.id, counts: setCounts,
           started: id => setJob({ id, selection: target, running: true,
-            fetched: 0, skipped: 0, failed: 0, analyzed: 0 }),
+            fetched: 0, imported: 0, skipped: 0, failed: 0, analyzed: 0, total: 0 }),
         });
         setJob(null);
         setStatuses([]);
         return;
       }
       if (!estimate) return;
-      const done = await streamBatchImport({ ...requestFor(target, estimate.matching_games), limit: estimate.matching_games }, {
+      const done = await streamBatchImport({ ...requestFor(estimate.matching_games), limit: estimate.matching_games, saved_only: true }, {
         signal: controller.signal,
         byokHeaders: analysisMode === "ai" ? props.byokHeaders : undefined,
         onProgress: setProgress,
@@ -253,9 +294,7 @@ export function useStats(props: StatsProps) {
       }
     } finally {
       batch.current = null;
-      setReady(null);
       setBatchRunning(false);
-      setEstimate(null);
       refresh();
       props.onBatchComplete();
     }
@@ -272,10 +311,10 @@ export function useStats(props: StatsProps) {
     customAnchor, setCustomAnchor, customStart, setCustomStart, customEnd, setCustomEnd,
     fromDate, setFromDate, toDate, setToDate, analysisMode, setAnalysisMode, chesscomUser,
     setChesscomUser, lichessUser, setLichessUser, analytics, loading, error, invalid, refresh,
-    provider, model, spend, atCap, hasUsername, estimate, estimating, batchRunning, progress,
-    result, batchError, previewArchive, canStart, runBatch, scope, setScope, preset, setPreset,
-    count, custom, setCustom, bulk, statuses, ready, job, counts, cancelJob, cancelPreview,
-    pause,
+    provider, model, spend, atCap, hasUsername, estimate, batchRunning, progress,
+    result, batchError, canAnalyze, runBatch, scope, setScope, preset, setPreset,
+    count, custom, setCustom, bulk, statuses, job, counts, cancelJob, pause, busy,
+    saved, selected, importing, imported, importError, canImport, runImport,
   };
 }
 

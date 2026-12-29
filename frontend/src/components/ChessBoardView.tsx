@@ -13,7 +13,6 @@ interface ChessBoardViewProps {
   legalDests: Map<Square, Square[]>;
   autoShapes: DrawShape[];
   onUserMove?: SubmitMove;
-  fullscreen?: boolean;
   fitContainer?: boolean;
 }
 
@@ -49,7 +48,7 @@ export function ChessBoardView(props: ChessBoardViewProps) {
 }
 
 function PositionBoard({ fen, orientation, turnColor, lastMove, check, legalDests,
-  autoShapes, onUserMove, fullscreen, fitContainer }: ChessBoardViewProps) {
+  autoShapes, onUserMove, fitContainer }: ChessBoardViewProps) {
   const game = useMemo(() => new Chess(fen), [fen]);
   const squares = useMemo(() => {
     const order = Array.from({ length: 64 }, (_, i) =>
@@ -133,8 +132,7 @@ function PositionBoard({ fen, orientation, turnColor, lastMove, check, legalDest
   }
 
   return (
-    <div className={fitContainer ? "coach-board relative aspect-square w-full" : fullscreen
-      ? "coach-board relative aspect-square h-[min(calc(100vw-84px),calc(100vh-150px))] w-[min(calc(100vw-84px),calc(100vh-150px))] min-h-[220px] min-w-[220px]"
+    <div className={fitContainer ? "coach-board relative aspect-square w-full"
       : "coach-board relative aspect-square w-full max-w-[min(calc(100vw-68px),520px)] max-h-[min(calc(100vw-68px),520px)] min-h-[220px] min-w-[220px] lg:h-full lg:max-h-[calc(100vh-370px)] lg:max-w-[calc(100vh-370px)]"}>
       <div className="position-grid" role="group" aria-label={`Chessboard, ${turnColor} to move`}
         onPointerDown={start} onPointerMove={move} onPointerUp={end}

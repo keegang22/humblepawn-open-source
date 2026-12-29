@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "ProofVerdict": {
+      "enum": [
+        "PROVED",
+        "DISPROVED_WITHIN_HORIZON",
+        "UNKNOWN"
+      ],
+      "title": "ProofVerdict",
+      "type": "string"
+    },
+    "RuleConfiguration": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_fifty_move_claim": {
+          "title": "Allow Fifty Move Claim",
+          "type": "boolean"
+        },
+        "allow_threefold_claim": {
+          "title": "Allow Threefold Claim",
+          "type": "boolean"
+        },
+        "enforce_75_move_auto": {
+          "title": "Enforce 75 Move Auto",
+          "type": "boolean"
+        },
+        "enforce_fivefold_auto": {
+          "title": "Enforce Fivefold Auto",
+          "type": "boolean"
+        },
+        "halfmove_clock_trustworthy": {
+          "title": "Halfmove Clock Trustworthy",
+          "type": "boolean"
+        },
+        "history_complete": {
+          "title": "History Complete",
+          "type": "boolean"
+        },
+        "ruleset": {
+          "const": "FIDE_2023",
+          "title": "Ruleset",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ruleset",
+        "allow_threefold_claim",
+        "allow_fifty_move_claim",
+        "enforce_fivefold_auto",
+        "enforce_75_move_auto",
+        "halfmove_clock_trustworthy",
+        "history_complete"
+      ],
+      "title": "RuleConfiguration",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "budget_exhausted": {
+      "title": "Budget Exhausted",
+      "type": "boolean"
+    },
+    "horizon_plies": {
+      "minimum": 0,
+      "title": "Horizon Plies",
+      "type": "integer"
+    },
+    "independently_checked": {
+      "default": false,
+      "title": "Independently Checked",
+      "type": "boolean"
+    },
+    "minimality_proven": {
+      "default": false,
+      "title": "Minimality Proven",
+      "type": "boolean"
+    },
+    "nodes_expanded": {
+      "minimum": 0,
+      "title": "Nodes Expanded",
+      "type": "integer"
+    },
+    "proof_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Proof Id",
+      "type": "string"
+    },
+    "proof_tree_nodes": {
+      "additionalProperties": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Proof Tree Nodes",
+      "type": "object"
+    },
+    "proving_side": {
+      "enum": [
+        "WHITE",
+        "BLACK"
+      ],
+      "title": "Proving Side",
+      "type": "string"
+    },
+    "root_history_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Root History Id",
+      "type": "string"
+    },
+    "root_position_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Root Position Id",
+      "type": "string"
+    },
+    "rule_config": {
+      "$ref": "#/$defs/RuleConfiguration"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "target_predicate": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Target Predicate",
+      "type": "string"
+    },
+    "verdict": {
+      "$ref": "#/$defs/ProofVerdict"
+    }
+  },
+  "required": [
+    "proof_id",
+    "root_position_id",
+    "root_history_id",
+    "target_predicate",
+    "proving_side",
+    "horizon_plies",
+    "verdict",
+    "rule_config",
+    "nodes_expanded",
+    "budget_exhausted",
+    "proof_tree_nodes"
+  ],
+  "title": "ProofCertificate",
+  "type": "object"
+}

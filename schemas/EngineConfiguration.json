@@ -1,0 +1,90 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "binary_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Binary Sha256",
+      "type": "string"
+    },
+    "engine_name": {
+      "const": "Stockfish",
+      "title": "Engine Name",
+      "type": "string"
+    },
+    "engine_version": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Engine Version",
+      "type": "string"
+    },
+    "git_commit": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Git Commit",
+      "type": "string"
+    },
+    "hash_mb": {
+      "exclusiveMinimum": 0,
+      "title": "Hash Mb",
+      "type": "integer"
+    },
+    "isolated_hash_reset": {
+      "const": true,
+      "default": true,
+      "title": "Isolated Hash Reset",
+      "type": "boolean"
+    },
+    "nnue_name": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Nnue Name",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "syzygy_max_pieces": {
+      "minimum": 0,
+      "title": "Syzygy Max Pieces",
+      "type": "integer"
+    },
+    "syzygy_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Syzygy Path"
+    },
+    "threads": {
+      "const": 1,
+      "default": 1,
+      "title": "Threads",
+      "type": "integer"
+    },
+    "uci_show_wdl": {
+      "const": true,
+      "default": true,
+      "title": "Uci Show Wdl",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "engine_name",
+    "engine_version",
+    "git_commit",
+    "binary_sha256",
+    "nnue_name",
+    "hash_mb",
+    "syzygy_path",
+    "syzygy_max_pieces"
+  ],
+  "title": "EngineConfiguration",
+  "type": "object"
+}

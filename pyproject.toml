@@ -1,0 +1,46 @@
+[project]
+name = "chess-coach-engine"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "chess==1.11.2",
+    "python-chess==1.999",
+    "maia3==0.1.0",
+    "torch==2.16.0",
+    "numpy==2.5.5",
+    "huggingface-hub==2.8.0",
+    "fastapi==0.168.4",
+    "pydantic==2.14.4",
+    "uvicorn==0.58.0",
+    "httpx==0.29.0",
+    "openai==3.74.1",
+    "google-genai==3.12.0",
+    "tiktoken==0.14.0",
+    "sentencepiece==0.2.3",
+    "protobuf==7.37.1",
+    "pyyaml==6.0.5",
+    "pyjwt[crypto]==2.15.1",
+    "psutil==7.2.2",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "jsonschema==4.26.0"]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "chess_coach"
+
+[tool.uv]
+build-constraint-dependencies = ["setuptools==84.2.1"]
+
+[tool.uv.sources]
+maia3 = { git = "https://github.com/CSSLab/maia3.git", rev = "1e13597c42d4858b7cfd7cfdae01e297263364b2" }
+torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

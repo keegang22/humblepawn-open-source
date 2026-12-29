@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "VerificationViolation": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Code",
+          "type": "string"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "offending_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Offending Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "severity": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "detail",
+        "offending_id"
+      ],
+      "title": "VerificationViolation",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "abstained_sections": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Abstained Sections",
+      "type": "array"
+    },
+    "checked_procedures": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Checked Procedures",
+      "type": "array"
+    },
+    "passed": {
+      "title": "Passed",
+      "type": "boolean"
+    },
+    "repaired": {
+      "title": "Repaired",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "target_artifact_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Target Artifact Id",
+      "type": "string"
+    },
+    "verification_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Verification Id",
+      "type": "string"
+    },
+    "violations": {
+      "items": {
+        "$ref": "#/$defs/VerificationViolation"
+      },
+      "title": "Violations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "verification_id",
+    "target_artifact_id",
+    "passed",
+    "violations",
+    "checked_procedures",
+    "repaired",
+    "abstained_sections"
+  ],
+  "title": "VerificationResult",
+  "type": "object"
+}
