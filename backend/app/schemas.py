@@ -12,7 +12,20 @@ from backend.app.contracts.common import (
     Side,
     TacticalMotifName,
 )
+from backend.app.contracts.key_check import GeminiKeyTier
+from backend.app.contracts.reference import (
+    CloudLine,
+    CloudReference,
+    PositionReference,
+    ReferenceRequest,
+    TablebaseMove,
+    TablebaseOutcome,
+    TablebaseReference,
+)
 from backend.app.contracts.engine import (
+    BrowserEvaluation,
+    BrowserLine,
+    BuildDossiersRequest,
     AnalysisProfile,
     CriticalMomentCandidate,
     DecisionMetrics,
@@ -92,6 +105,14 @@ from backend.app.contracts.sparring import (
     SparringMoveResponse,
     SparringMoveSource,
     SparringStartRequest,
+    SparringTurnRequest,
+    MatchSettingsUpdate,
+    CoachChatMessage,
+    CoachChatRequest,
+    CoachChatReply,
+    CoachChatState,
+    CoachVoiceRequest,
+    CoachVoiceResponse,
     SparringStartResponse,
     Spot64Frame,
     Spot64FrameSelection,
@@ -108,6 +129,7 @@ from backend.app.contracts.coaching import (
     WhatIfResponse,
 )
 from backend.app.contracts.account import (
+    DeploymentConfig,
     AuthSessionResponse,
     AuthStatusResponse,
     AuthUser,

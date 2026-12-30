@@ -138,6 +138,12 @@ def lock_verified_credentials(conn: sqlite3.Connection, user_id: str, verified_h
     return changed.rowcount == 1
 
 
+def _forget_provider_calls(conn: sqlite3.Connection, owner: str) -> None:
+    """Drop own-key reservations. Keep server-funded holds against the shared limit, unnamed."""
+    conn.execute(adapt_query("DELETE FROM provider_calls WHERE user_id = ? AND funding = 'byok'"), (owner,))
+    conn.execute(adapt_query("UPDATE provider_calls SET user_id = NULL WHERE user_id = ?"), (owner,))
+
+
 def delete_user_account_data(conn: sqlite3.Connection, user_id: str) -> None:
     """Permanently wipe a user and all associated account tables."""
     # De-identify server spending so deleting accounts cannot reset shared limits.
@@ -145,6 +151,7 @@ def delete_user_account_data(conn: sqlite3.Connection, user_id: str) -> None:
     conn.execute(adapt_query(
         "UPDATE api_spend_log SET user_id = NULL, provider = NULL WHERE user_id = ?"
     ), (user_id,))
+    _forget_provider_calls(conn, user_id)
     conn.execute(adapt_query("DELETE FROM drill_queue WHERE user_id = ?"), (user_id,))
     conn.execute(adapt_query("DELETE FROM critical_moments WHERE user_id = ?"), (user_id,))
     conn.execute(adapt_query("DELETE FROM longitudinal_reviews WHERE player_id = ?"), (user_id,))
@@ -171,6 +178,7 @@ def delete_guest_scope_data(conn: sqlite3.Connection, guest_scope: str) -> None:
     if not guest_scope.startswith("guest_"):
         raise ValueError("Guest scope is invalid.")
     conn.execute(adapt_query("DELETE FROM api_spend_log WHERE user_id = ?"), (guest_scope,))
+    _forget_provider_calls(conn, guest_scope)
     conn.execute(adapt_query("DELETE FROM drill_queue WHERE user_id = ?"), (guest_scope,))
     conn.execute(adapt_query("DELETE FROM critical_moments WHERE user_id = ?"), (guest_scope,))
     conn.execute(adapt_query("DELETE FROM game_analysis WHERE game_id IN (SELECT game_id FROM games WHERE user_id = ?)"),

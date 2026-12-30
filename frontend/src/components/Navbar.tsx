@@ -1,4 +1,5 @@
 /** Workspace utilities for BYOK, settings and the profile menu. */
+import { OPEN_WALLET_EVENT } from "../utils/walletEvents";
 import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
@@ -14,6 +15,7 @@ import { STATS_NAV_LABEL } from "../config/brand";
 import type {
   AuthUser,
   PricingCatalogResponse,
+  UsageCostBreakdown,
   WalletKeysResponse,
 } from "../types/api";
 import {
@@ -43,6 +45,7 @@ interface NavbarProps {
   ) => Promise<void>;
   onDeleteServerKey: (provider: ByokProvider) => Promise<void>;
   pricingCatalog: PricingCatalogResponse | null;
+  onSpendUsage: (usage?: UsageCostBreakdown | null) => void;
 }
 
 export function Navbar({
@@ -57,10 +60,21 @@ export function Navbar({
   onSaveServerKey,
   onDeleteServerKey,
   pricingCatalog,
+  onSpendUsage,
 }: NavbarProps) {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const show = () => {
+      setProfileMenuOpen(false);
+      // Deferred so the click that asked for the Wallet is not treated as an outside click.
+      window.setTimeout(() => setWalletOpen(true), 0);
+    };
+    window.addEventListener(OPEN_WALLET_EVENT, show);
+    return () => window.removeEventListener(OPEN_WALLET_EVENT, show);
+  }, []);
 
   useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
@@ -130,6 +144,7 @@ export function Navbar({
           onSaveServerKey={onSaveServerKey}
           onDeleteServerKey={onDeleteServerKey}
           pricingCatalog={pricingCatalog}
+          onSpendUsage={onSpendUsage}
         />
       </div>
       <button

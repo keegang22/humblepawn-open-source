@@ -937,6 +937,8 @@ export interface SparringStartRequest {
   coach_id?: string;
   zero_personality?: boolean;
   token_cap?: number;
+  speak_to_me?: boolean;
+  context_window_tokens?: number | null;
   user_color?: Side;
   bot_elo?: number;
   target_weakest_openings?: boolean;
@@ -1090,6 +1092,8 @@ export interface SparringMoveRequest {
   coach_id?: string;
   zero_personality?: boolean;
   token_cap?: number;
+  speak_to_me?: boolean;
+  context_window_tokens?: number | null;
   fen: string;
   move_uci: string;
   user_color?: Side;
@@ -1115,6 +1119,7 @@ export interface CoachRegistryEntry {
   personality_prompt: string | null;
   proactive_triggers: string[];
   status: "active" | "coming_soon";
+  min_context_tokens: number | null;
 }
 
 export interface SparringMoveResponse {
@@ -1219,4 +1224,91 @@ export interface PlayerModelResponse {
 export interface PlayerModelEraseResponse {
   deleted_records: number;
   erased: true;
+}
+
+export interface MatchSettingsUpdate extends MatchRevision {
+  zero_personality: boolean;
+  speak_to_me: boolean;
+  token_cap: number;
+  context_window_tokens: number | null;
+}
+
+export interface CoachChatMessage {
+  role: "coach" | "player";
+  text: string;
+  kind: string;
+  ply: number;
+}
+
+export interface CoachChatState {
+  messages: CoachChatMessage[];
+  tokens_used_game: number;
+  tokens_cap_game: number;
+  min_context_tokens: number;
+  context_window_tokens: number;
+}
+
+export interface CoachChatReply {
+  usage?: UsageCostBreakdown | null;
+  status: "ok" | "cap_reached" | "withheld" | "empty" | "no_trigger";
+  reply_text: string;
+  tokens_used_turn: number;
+  tokens_used_game: number;
+  tokens_cap_game: number;
+  ai_generated: boolean;
+  trigger: string | null;
+}
+
+export interface CoachVoiceResponse {
+  usage?: UsageCostBreakdown | null;
+  styled_text: string;
+  applied: boolean;
+  reason: string;
+  tokens_used: number;
+  cost_usd: number;
+  ai_generated: boolean;
+}
+
+export interface DeploymentConfig {
+  engine_execution_mode: "local" | "client_wasm";
+  engine_cdn_base_url: string;
+  cross_origin_isolation: boolean;
+}
+
+export interface BrowserEvaluation {
+  fen: string;
+  lines: {
+    multipv: number;
+    depth: number;
+    cp?: number;
+    mate?: number;
+    wdl?: [number, number, number];
+    pv: string[];
+  }[];
+}
+
+
+export interface GeminiKeyTier {
+  tier: "paid" | "free" | "unknown";
+  detail: string;
+  usage: UsageCostBreakdown | null;
+}
+
+export type TablebaseOutcome = "win" | "cursed-win" | "draw" | "blessed-loss" | "loss" | "unclear";
+
+export interface CloudLine {
+  moves_san: string[];
+  cp: number | null;
+  mate: number | null;
+}
+
+export interface PositionReference {
+  fen: string;
+  cloud: { status: "found" | "not_found" | "unavailable"; depth: number | null; lines: CloudLine[] };
+  tablebase: {
+    status: "found" | "not_applicable" | "unavailable";
+    outcome: TablebaseOutcome | null;
+    dtz: number | null;
+    moves: { san: string; uci: string; outcome: TablebaseOutcome; dtz: number | null }[];
+  };
 }

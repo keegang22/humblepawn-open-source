@@ -7,7 +7,7 @@ import "altcha/altcha.css";
 import type {} from "altcha/types/react";
 import Pbkdf2Worker from "altcha/workers/pbkdf2?worker";
 import { AUTH_CHALLENGE_URL, loginAccount, registerAccount, resetAuthPassword } from "../api/client";
-import { APP_NAME } from "../config/brand";
+import { APP_NAME, MINIMUM_AGE } from "../config/brand";
 import type { AuthUser } from "../types/api";
 import type { LegalModalTab } from "./LegalModal";
 
@@ -171,7 +171,7 @@ function AuthDialog({ initialMode = "login", onAuthenticated, onClose, onOpenLeg
               <div className="space-y-2 rounded-lg border border-line p-3 text-xs text-ink">
                 <label className="flex items-start gap-2">
                   <input required type="checkbox" name="eligible" className="mt-0.5 shrink-0" />
-                  <span>I am at least 13 years old and am not located in the EU/EEA.</span>
+                  <span>I am at least {MINIMUM_AGE} years old and am not located in the EU/EEA.</span>
                 </label>
                 <div className="flex items-start gap-2">
                   <input required type="checkbox" id={termsId} name="terms_accepted"

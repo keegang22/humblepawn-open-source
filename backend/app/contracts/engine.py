@@ -271,3 +271,29 @@ class GameAnalysisResult(BaseModel):
     fast_cache_misses: int = Field(ge=0)
     focused_cache_hits: int = Field(ge=0)
     focused_cache_misses: int = Field(ge=0)
+
+
+class BrowserLine(BaseModel):
+    """One UCI principal variation as the browser engine reported it, side-to-move scored."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    multipv: int = Field(ge=1, le=5)
+    depth: int = Field(ge=1, le=99)
+    cp: int | None = Field(default=None, ge=-100_000, le=100_000)
+    mate: int | None = Field(default=None, ge=-500, le=500)
+    wdl: tuple[int, int, int] | None = None
+    pv: list[str] = Field(min_length=1, max_length=40)
+
+
+class BrowserEvaluation(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    fen: str = Field(min_length=1, max_length=120)
+    lines: list[BrowserLine] = Field(min_length=1, max_length=5)
+
+
+class BuildDossiersRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    evaluations: list[BrowserEvaluation] = Field(min_length=1, max_length=601)

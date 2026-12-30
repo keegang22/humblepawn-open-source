@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_POSITION } from "chess.js";
 import { AlertTriangle, ArrowLeft, ArrowLeftRight, ChevronDown, Cpu, Loader2, Microscope, Undo2 } from "lucide-react";
 import { ChessBoardView } from "../components/ChessBoardView";
+import { CoachChatDrawer } from "../components/CoachChatDrawer";
 import { EngineDownloadBanner } from "../components/EngineDownloadBanner";
 import { MoveNavigation } from "../components/MoveNavigation";
 import { ANALYZE_ACTION_LABEL, PLAY_AI_NAV_LABEL } from "../config/brand";
@@ -10,7 +11,7 @@ import {
   evaluateHeavyTierWarning,
   getStockfishTierLabel,
 } from "../engines/browserEngineController";
-import type { CoachRegistryEntry, Side } from "../types/api";
+import type { CoachRegistryEntry, Side, UsageCostBreakdown } from "../types/api";
 import { buildVariationPositions } from "../utils/chessHelpers";
 import { MatchOptions } from "./MatchOptions";
 import { TakeBack } from "./TakeBack";
@@ -20,12 +21,15 @@ import { useMatch, type MatchProps } from "./useMatch";
 interface Props extends MatchProps {
   visible: boolean;
   coach: CoachRegistryEntry;
+  byokHeaders: Record<string, string>;
+  onSpendUsage: (usage?: UsageCostBreakdown | null) => void;
+  connected: boolean;
 }
 
 const control = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-semibold hover:bg-[var(--bg-hover)] disabled:opacity-50";
 
 export function LiveMatch(props: Props) {
-  const { coach, visible, match, openMenu } = props;
+  const { coach, visible, match, openMenu, byokHeaders, connected, onSpendUsage } = props;
   const game = useMatch(props);
   const {
     position, board, orientation, setOrientation, feedback, busy, action, error, userColor, pendingBlunder,
@@ -67,6 +71,7 @@ export function LiveMatch(props: Props) {
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold">
         <span aria-label={color} role="img" className={`h-3.5 w-3.5 rounded-xs border border-slate-500 ${color === "white" ? "bg-slate-100" : "bg-slate-900"}`} />
         <span>{mine ? "You" : `${coach.name} · ${botElo}`}</span>
+        {!mine && coach.is_ai_persona && <span className="rounded border border-current px-1 text-[10px] font-bold">AI</span>}
         {!mine && !historical && badge && (
           <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${badge.classes}`}>
             <badge.Icon className="h-3 w-3" />{badge.label}
@@ -82,12 +87,20 @@ export function LiveMatch(props: Props) {
         <div className="my-auto flex w-full max-w-[min(660px,max(544px,calc(100dvh-190px)))] shrink-0 flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button type="button" className={control} onClick={openMenu} disabled={busy}>
-              <ArrowLeft className="h-4 w-4" /> {PLAY_AI_NAV_LABEL} menu
+              <ArrowLeft className="h-4 w-4" /> Back to {PLAY_AI_NAV_LABEL} Menu
             </button>
             <span className="max-w-56 truncate text-xs font-medium text-[var(--text-secondary)]" title={position.opening_name ?? undefined}>
               {position.opening_eco && position.opening_eco + " · "}{position.opening_name}
             </span>
           </div>
+          {coach.is_ai_persona && (
+            <label className="flex items-center gap-2 text-xs font-semibold">
+              <input name="zeroPersonalityLive" type="checkbox" className="size-4 accent-action"
+                checked={match.settings.zero_personality ?? false} disabled={game.blocked || !!pendingBlunder}
+                onChange={event => void game.setPersonality(!event.target.checked)} />
+              Play Without Personality (0 AI Tokens)
+            </label>
+          )}
           <EngineDownloadBanner />
           {player(orientation === "white" ? "black" : "white")}
           <div className="aspect-square w-full">
@@ -200,6 +213,10 @@ export function LiveMatch(props: Props) {
           </details>
         )}
       </aside>
+      {visible && coach.is_ai_persona && (
+        <CoachChatDrawer key={match.session_id} {...{ match, coach, byokHeaders, connected, visible, onSpendUsage }}
+          paused={busy || !!pendingBlunder} />
+      )}
     </section>
   );
 }

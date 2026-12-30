@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
+from backend.app.config import get_engine_cdn_base_url, get_engine_execution_mode, is_coop_coep_enabled
 from backend.app.engines.stockfish_pool import StockfishPool
 from backend.app.pricing import MODEL_PRICING, RATES_VERIFIED_DATE
-from backend.app.schemas import HealthResponse, PricingCatalogResponse, PricingModelInfo
+from backend.app.schemas import DeploymentConfig, HealthResponse, PricingCatalogResponse, PricingModelInfo
 
 router = APIRouter()
 
@@ -21,10 +22,22 @@ def health_check(request: Request) -> HealthResponse:
         and (getattr(pool, "_reserved", False) or len(getattr(pool, "_all_workers", [])) > 0)
     )
     version = pool.engine_version if pool is not None else "unavailable"
+    mode = get_engine_execution_mode()
     return HealthResponse(
-        status="ok" if ready else "degraded",
+        # A browser-engine server is healthy without a native engine.
+        status="ok" if ready or mode == "client_wasm" else "degraded",
         engine_ready=ready,
         stockfish_version=version,
+        engine_execution_mode=mode,
+    )
+
+
+@router.get("/api/config", response_model=DeploymentConfig)
+def deployment_config() -> DeploymentConfig:
+    return DeploymentConfig(
+        engine_execution_mode=get_engine_execution_mode(),
+        engine_cdn_base_url=get_engine_cdn_base_url(),
+        cross_origin_isolation=is_coop_coep_enabled(),
     )
 
 

@@ -1,5 +1,8 @@
 """Centralized brand, navigation, and legal contact constants for HumblePawn."""
 
+import os
+import re
+
 APP_NAME = "HumblePawn"
 SITE_URL = "https://www.humblepawn.org"
 SITE_ORIGINS = (SITE_URL, "https://humblepawn.org")
@@ -21,9 +24,17 @@ NON_AFFILIATION_NOTICE = (
 
 USER_AGENT = f"{APP_NAME}/1.0 (+{SITE_URL})"
 
+
+def chesscom_user_agent() -> str:
+    """Chess.com asks for a contact address. The operator opts in; nothing is sent by default."""
+    contact = os.getenv("CHESSCOM_CONTACT_EMAIL", "").strip()
+    if re.fullmatch(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", contact):
+        return f"{APP_NAME}/1.0 (+{SITE_URL}; contact: {contact})"
+    return USER_AGENT
+
 # Legal policy versions recorded on account registration
-TOS_VERSION = "2026-12-18"
-PRIVACY_VERSION = "2026-12-28.1"
+TOS_VERSION = "2026-12-29"
+PRIVACY_VERSION = "2026-12-30"
 
 # Authentication session cookie configuration
 AUTH_COOKIE_NAME = "chess4_session"
@@ -57,3 +68,13 @@ def is_coop_coep_enabled() -> bool:
         "yes",
         "on",
     }
+
+
+def get_engine_execution_mode() -> str:
+    """`local` runs native Stockfish on the server; `client_wasm` scores positions in the browser."""
+    import os
+
+    mode = os.getenv("ENGINE_EXECUTION_MODE", "local").strip().lower() or "local"
+    if mode not in {"local", "client_wasm"}:
+        raise ValueError("ENGINE_EXECUTION_MODE must be 'local' or 'client_wasm'")
+    return mode

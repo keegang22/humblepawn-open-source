@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import os
+
 from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import RequestResponseEndpoint
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from backend.app.auth import set_auth_cookie
 from backend.app.config import SITE_ORIGINS, is_coop_coep_enabled
@@ -19,6 +22,10 @@ from backend.app.origins import (
 
 
 def configure_middleware(application: FastAPI) -> None:
+    # Behind a reverse proxy, take scheme and client address only from proxies named here.
+    application.add_middleware(
+        ProxyHeadersMiddleware, trusted_hosts=os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1"),
+    )
     extra = configured_origins("CORS_ORIGINS", "RENDER_EXTERNAL_URL", "PUBLIC_BASE_URL")
     cors = LOCAL_ORIGINS.union(SITE_ORIGINS, extra)
     trusted = cors | configured_origins("AUTH_TRUSTED_ORIGINS")

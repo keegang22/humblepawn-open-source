@@ -1,5 +1,7 @@
 // Strict runtime validator and TypeScript contract for R2-hosted engine manifest.json.
 
+import { engineDownloadUrl } from "../config/engines.ts";
+
 type EngineFamily = "stockfish";
 
 export type StockfishTierId =
@@ -238,7 +240,7 @@ export async function fetchEngineManifest(
   options?: { fetchImpl?: typeof fetch; signal?: AbortSignal },
 ): Promise<EngineManifest> {
   const fetchFn = options?.fetchImpl ?? fetch;
-  const response = await fetchFn(manifestUrl, {
+  const response = await fetchFn(engineDownloadUrl(manifestUrl), {
     mode: "cors",
     credentials: "omit",
     cache: "no-cache",

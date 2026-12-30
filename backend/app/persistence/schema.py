@@ -237,6 +237,13 @@ CREATE TABLE IF NOT EXISTS sparring_matches (
     match_json TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS sparring_chats (
+    owner_id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    tokens_used BIGINT NOT NULL CHECK (tokens_used >= 0),
+    chat_json TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS game_analysis (
     game_id TEXT PRIMARY KEY,
     white_accuracy REAL,

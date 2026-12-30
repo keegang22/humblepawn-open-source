@@ -1,16 +1,24 @@
 import { useEffect, useState } from "react";
 import { fetchCoaches, fetchCurrentMatch } from "../api/client";
 import { LiveMatch } from "../sparring/LiveMatch";
-import { MatchSetup } from "../sparring/MatchSetup";
-import type { CoachRegistryEntry, MatchRevision, SavedMatch, Side } from "../types/api";
+import { PlayAILobby } from "./PlayAILobby";
+import type { CoachRegistryEntry, MatchRevision, SavedMatch, Side, WalletKeysResponse, UsageCostBreakdown } from "../types/api";
+import { getActiveProviderSpend, type ByokWalletState } from "../utils/byokWallet";
 
 interface SparringBoardProps {
   defaultElo: number;
   visible: boolean;
+  wallet: ByokWalletState;
+  serverWalletKeys: WalletKeysResponse | null;
+  byokHeaders: Record<string, string>;
+  onSpendUsage: (usage?: UsageCostBreakdown | null) => void;
   onAnalyzeFinishedGame: (pgn: string, userColor: Side, match: MatchRevision) => Promise<void>;
 }
 
-export function SparringBoard({ defaultElo, visible, onAnalyzeFinishedGame }: SparringBoardProps) {
+export function SparringBoard({
+  defaultElo, visible, wallet, serverWalletKeys, byokHeaders, onSpendUsage, onAnalyzeFinishedGame,
+}: SparringBoardProps) {
+  const connected = getActiveProviderSpend(wallet, serverWalletKeys).connected;
   const [coaches, setCoaches] = useState<CoachRegistryEntry[]>([]);
   const [match, setMatch] = useState<SavedMatch | null>(null);
   const [inMatch, setInMatch] = useState(false);
@@ -27,9 +35,8 @@ export function SparringBoard({ defaultElo, visible, onAnalyzeFinishedGame }: Sp
     Promise.all([fetchCoaches(signal), fetchCurrentMatch(signal)])
       .then(([entries, saved]) => {
         if (signal.aborted) return;
-        const active = entries.filter(entry => entry.status === "active");
-        if (!active.length) throw new Error("No opponents are available.");
-        setCoaches(active);
+        if (!entries.some(entry => entry.status === "active")) throw new Error("No opponents are available.");
+        setCoaches(entries);
         setMatch(saved);
       })
       .catch((problem: unknown) => {
@@ -52,12 +59,12 @@ export function SparringBoard({ defaultElo, visible, onAnalyzeFinishedGame }: Sp
     );
   }
 
-  const coach = coaches.find(entry => entry.id === match?.settings.coach_id);
+  const coach = coaches.find(entry => entry.id === match?.settings.coach_id && entry.status === "active");
   if (inMatch && match && coach) {
     return (
       <LiveMatch
         key={match.session_id}
-        {...{ visible, coach, match, onAnalyzeFinishedGame }}
+        {...{ visible, coach, match, byokHeaders, connected, onSpendUsage, onAnalyzeFinishedGame }}
         updateMatch={setMatch}
         openMenu={() => setInMatch(false)}
       />
@@ -65,7 +72,9 @@ export function SparringBoard({ defaultElo, visible, onAnalyzeFinishedGame }: Sp
   }
 
   return (
-    <MatchSetup
+    <PlayAILobby
+      wallet={wallet}
+      connected={connected}
       coaches={coaches}
       saved={match}
       defaultElo={defaultElo}

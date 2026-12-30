@@ -6,8 +6,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.app.contracts.coaching import UsageCostBreakdown
+
 from backend.app.contracts.common import MoveLabel, Side
 from backend.app.contracts.dossier import BoardArrow
+from backend.app.contracts.engine import BrowserEvaluation
 
 SparringEngineChoice = Literal["stockfish_local"]
 SparringMoveSource = Literal[
@@ -35,6 +38,7 @@ class CoachRegistryEntry(BaseModel):
     personality_prompt: str | None
     proactive_triggers: list[str]
     status: Literal["active", "coming_soon"]
+    min_context_tokens: int | None = Field(default=None, ge=0)
 
 
 class Spot64FrameSelection(BaseModel):
@@ -89,7 +93,9 @@ class SparringStartRequest(BaseModel):
     live_take_back_coach: bool = True
     coach_id: str | None = None
     zero_personality: bool = False
-    token_cap: int | None = Field(default=None, ge=0)
+    token_cap: int | None = Field(default=None, ge=0, le=1_000_000)
+    speak_to_me: bool = False
+    context_window_tokens: int | None = Field(default=None, ge=0, le=32_000)
     engine_choice: SparringEngineChoice | None = None
     defer_bot_move: bool = False
     bot_move_uci: str | None = None
@@ -148,13 +154,21 @@ class SparringMoveRequest(BaseModel):
     live_take_back_coach: bool = True
     coach_id: str | None = None
     zero_personality: bool = False
-    token_cap: int | None = Field(default=None, ge=0)
+    token_cap: int | None = Field(default=None, ge=0, le=1_000_000)
+    speak_to_me: bool = False
+    context_window_tokens: int | None = Field(default=None, ge=0, le=32_000)
     allow_blunder: bool = False
     moves_uci: list[str] = Field(default_factory=list)
     engine_choice: SparringEngineChoice | None = None
     defer_bot_move: bool = False
     bot_move_uci: str | None = None
     bot_move_source: SparringEngineChoice | None = None
+
+
+class SparringTurnRequest(SparringMoveRequest):
+    """A turn scored by the browser engine (ENGINE_EXECUTION_MODE=client_wasm)."""
+
+    evaluations: list[BrowserEvaluation] = Field(default_factory=list, max_length=2)
 
 
 class SparringMoveResponse(BaseModel):
@@ -198,3 +212,68 @@ class SavedMatch(MatchRevision):
     @property
     def can_undo(self) -> bool:
         return len(self.position.moves_uci) > int(self.settings.user_color == "black")
+
+
+class MatchSettingsUpdate(MatchRevision):
+    """Coach options that can change during a match."""
+
+    zero_personality: bool
+    speak_to_me: bool
+    token_cap: int = Field(ge=0, le=1_000_000)
+    context_window_tokens: int | None = Field(default=None, ge=0, le=32_000)
+
+
+class CoachChatMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    role: Literal["coach", "player"]
+    text: str
+    kind: str
+    ply: int = Field(ge=0)
+
+
+class CoachChatState(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    messages: list[CoachChatMessage]
+    tokens_used_game: int = Field(ge=0)
+    tokens_cap_game: int = Field(ge=0)
+    min_context_tokens: int = Field(ge=0)
+    context_window_tokens: int = Field(ge=0)
+
+
+class CoachChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=600)
+
+
+class CoachChatReply(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    status: Literal["ok", "cap_reached", "withheld", "empty", "no_trigger"]
+    reply_text: str
+    tokens_used_turn: int = Field(ge=0)
+    tokens_used_game: int = Field(ge=0)
+    tokens_cap_game: int = Field(ge=0)
+    ai_generated: bool
+    trigger: str | None = None
+    usage: UsageCostBreakdown | None = None
+
+
+class CoachVoiceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    coach_id: str = Field(min_length=1)
+
+
+class CoachVoiceResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    styled_text: str
+    applied: bool
+    reason: str
+    tokens_used: int = Field(ge=0)
+    cost_usd: float = Field(ge=0.0)
+    ai_generated: bool
+    usage: UsageCostBreakdown | None = None

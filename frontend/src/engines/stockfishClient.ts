@@ -12,6 +12,8 @@ export interface StockfishAnalysisLine {
   depth: number;
   cp: number | null;
   mate: number | null;
+  /** Win, draw, loss per mille for the side to move, when the engine reports it. */
+  wdl: [number, number, number] | null;
   pv: string[];
 }
 
@@ -37,6 +39,7 @@ function parseInfoLine(line: string): StockfishAnalysisLine | null {
   let multipv = 1;
   let cp: number | null = null;
   let mate: number | null = null;
+  let wdl: [number, number, number] | null = null;
 
   for (let i = 0; i < tokens.length; i += 1) {
     const tok = tokens[i];
@@ -53,9 +56,12 @@ function parseInfoLine(line: string): StockfishAnalysisLine | null {
         mate = Number.parseInt(tokens[i + 2], 10);
       }
       i += 2;
+    } else if (tok === "wdl" && tokens[i + 3]) {
+      wdl = [Number(tokens[i + 1]), Number(tokens[i + 2]), Number(tokens[i + 3])];
+      i += 3;
     }
   }
-  return { multipv, depth, cp, mate, pv };
+  return { multipv, depth, cp, mate, wdl, pv };
 }
 
 function makeAbortError(message = "Stockfish operation aborted."): Error {
@@ -237,6 +243,7 @@ export class BrowserStockfishClient {
     const depth = options?.depth ?? 12;
     const byMultiPv = new Map<number, StockfishAnalysisLine>();
 
+    this.sendCommand("setoption name UCI_ShowWDL value true");
     this.sendCommand(`setoption name MultiPV value ${multipv}`);
     this.sendCommand(`position fen ${fen}`);
 

@@ -298,24 +298,25 @@ export interface LabelMeta {
   textClass: string;
 }
 
+// Chess.com's API rules protect its move labels and glyph art. Keep these names and colors distinct from its set.
 export const MOVE_LABEL_META: Record<MoveLabel, LabelMeta> = {
   brilliant: {
     label: "brilliant",
-    shortName: "Brilliant",
+    shortName: "Sound sacrifice",
     symbol: "!!",
     badgeClass:
-      "bg-teal-100 text-cyan-800 border border-cyan-400 dark:bg-cyan-400/15 dark:text-cyan-400 dark:border-cyan-400/40",
-    dotColor: "#22d3ee",
-    textClass: "text-cyan-800 dark:text-cyan-400",
+      "bg-violet-100 text-violet-900 border border-violet-400 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-400/40",
+    dotColor: "#a78bfa",
+    textClass: "text-violet-800 dark:text-violet-300",
   },
   great: {
     label: "great",
-    shortName: "Great",
+    shortName: "Only move",
     symbol: "!",
     badgeClass:
       "bg-emerald-100 text-emerald-900 border border-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/40",
-    dotColor: "#38bdf8",
-    textClass: "text-emerald-800 dark:text-sky-400",
+    dotColor: "#10b981",
+    textClass: "text-emerald-800 dark:text-emerald-300",
   },
   best: {
     label: "best",

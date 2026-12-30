@@ -42,6 +42,7 @@ from backend.app.engines.stockfish_pool import (
     validate_fen,
     validate_move,
 )
+from backend.app.coach.context_budget import min_context_tokens
 from backend.app.schemas import (
     BoardArrow,
     CoachRegistryEntry,
@@ -71,7 +72,11 @@ def load_coaches() -> list[CoachRegistryEntry]:
     entries = [CoachRegistryEntry.model_validate(item) for item in json.loads(registry.read_text(encoding="utf-8"))]
     if len({entry.id for entry in entries}) != len(entries):
         raise ValueError("Coach registry contains duplicate IDs")
-    return entries
+    return [
+        entry.model_copy(update={"min_context_tokens": min_context_tokens(entry.personality_prompt)})
+        if entry.is_ai_persona and entry.personality_prompt else entry
+        for entry in entries
+    ]
 
 
 def active_coach(coach_id: str) -> CoachRegistryEntry:

@@ -2,9 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import type { Square as Key } from "chess.js";
-import { ApiError, submitSparringMove, undoSparringTurn } from "../api/client";
+import { ApiError, submitSparringMove, undoSparringTurn, updateMatchSettings } from "../api/client";
 import { useEnginePreferences } from "../engines/useBrowserEngines";
 import type { CoachRegistryEntry, MatchRevision, SavedMatch, Side } from "../types/api";
+import { DEFAULT_TOKEN_CAP } from "./coachSettings";
 import { computeLocalOpponentMove, disposeSparringStockfishClient } from "./localOpponent";
 import { displayedPosition, type MovePreview, type PendingBlunder } from "./position";
 
@@ -31,7 +32,7 @@ export function useMatch({ match, coach, updateMatch, onAnalyzeFinishedGame }: M
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
-  const [action, setAction] = useState<"move" | "undo" | "import" | null>(null);
+  const [action, setAction] = useState<"move" | "undo" | "import" | "settings" | null>(null);
   const [liveTakeBack, setLiveTakeBack] = useState(settings.live_take_back_coach ?? true);
   const [targetOpenings, setTargetOpenings] = useState(settings.target_weakest_openings ?? false);
   const sending = useRef(false);
@@ -60,8 +61,10 @@ export function useMatch({ match, coach, updateMatch, onAnalyzeFinishedGame }: M
         user_color: userColor,
         target_weakest_openings: targetOpenings,
         live_take_back_coach: liveTakeBack,
-        zero_personality: true,
-        token_cap: 0,
+        zero_personality: settings.zero_personality ?? false,
+        speak_to_me: settings.speak_to_me ?? false,
+        token_cap: settings.token_cap ?? DEFAULT_TOKEN_CAP,
+        context_window_tokens: settings.context_window_tokens ?? null,
       };
       let reply = await submitSparringMove({
         ...options, fen: position.fen, moves_uci: position.moves_uci, move_uci: moveUci,
@@ -153,6 +156,25 @@ export function useMatch({ match, coach, updateMatch, onAnalyzeFinishedGame }: M
     }
   }
 
+  async function setPersonality(on: boolean) {
+    if (sending.current || blocked) return;
+    sending.current = true;
+    setAction("settings");
+    setError(null);
+    try {
+      updateMatch(await updateMatchSettings({
+        session_id, revision, zero_personality: !on, speak_to_me: settings.speak_to_me ?? false,
+        token_cap: settings.token_cap || DEFAULT_TOKEN_CAP,
+        context_window_tokens: settings.context_window_tokens ?? null,
+      }));
+    } catch (problem) {
+      showFailure(problem);
+    } finally {
+      sending.current = false;
+      setAction(null);
+    }
+  }
+
   const canAnalyze = !blocked && position.game_over && !!position.pgn && position.moves_uci.length > 0;
   async function analyze() {
     if (!canAnalyze || sending.current) return;
@@ -174,7 +196,7 @@ export function useMatch({ match, coach, updateMatch, onAnalyzeFinishedGame }: M
     pendingBlunder, previewBestMove, setPreviewBestMove, liveTakeBack, setLiveTakeBack,
     targetOpenings, setTargetOpenings,
     enginePrefs, engineQuota, resolvedStockfishTierId, updateEnginePrefs,
-    play, continueAnyway, canUndo, undo, analyze, canAnalyze,
+    play, continueAnyway, canUndo, undo, analyze, canAnalyze, setPersonality,
   };
 }
 

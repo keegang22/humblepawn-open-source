@@ -10,6 +10,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:engines": "node --test src/engines/__tests__/*.test.mjs",
+    "test:board": "node --test src/board/__tests__/*.test.mjs",
     "test:history": "node --test src/db/__tests__/historyFormat.test.mjs",
     "test:analysis": "node --test src/analysis/__tests__/*.test.mjs",
     "test:imports": "node --test src/api/__tests__/lichess.test.mjs src/stats/__tests__/importSelection.test.mjs"

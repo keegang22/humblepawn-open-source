@@ -1,4 +1,5 @@
 /** Grounded coaching sidebar: verification badge, clickable cited variations, Active Recall prompt, and 4-part card. */
+import { CoachVoice } from "./CoachVoice";
 import {
   AlertTriangle,
   Brain,
@@ -23,6 +24,7 @@ import type {
   CoachingVariationOrigin,
   CriticalMomentRecord,
   GameDetailResponse,
+  UsageCostBreakdown,
 } from "../types/api";
 import {
   MOVE_LABEL_META,
@@ -228,6 +230,8 @@ interface CoachSidebarProps {
     stepIndex: number,
   ) => void;
   engine: EngineEvidence | null;
+  byokHeaders: Record<string, string>;
+  onSpendUsage: (usage?: UsageCostBreakdown | null) => void;
 }
 
 const ANALYZE_BUTTON_CLASS = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:opacity-55 dark:bg-blue-600 dark:hover:bg-blue-500";
@@ -263,6 +267,8 @@ export function CoachSidebar({
   variationPlayback,
   onSelectVariationMove,
   engine,
+  byokHeaders,
+  onSpendUsage,
 }: CoachSidebarProps) {
   if (!game || !game.is_analyzed) {
     return null;
@@ -672,6 +678,10 @@ export function CoachSidebar({
                 onSelectVariationMove(activeMoment, variation, varIdx, stepIdx)
               }
             />
+            {game && (
+              <CoachVoice key={`${game.game_id}:${activeMoment.ply}:${explanation.concrete_punishment}`}
+                gameId={game.game_id} ply={activeMoment.ply} byokHeaders={byokHeaders} onSpendUsage={onSpendUsage} />
+            )}
             {engine && !engine.pending && !engine.result && (
               <button type="button" onClick={engine.run} className={`w-full ${ANALYZE_BUTTON_CLASS}`}>
                 <Sparkles className="h-3.5 w-3.5" />

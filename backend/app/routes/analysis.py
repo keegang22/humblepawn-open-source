@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import closing
+from dataclasses import replace
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -11,10 +12,15 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.app.auth import check_rate_limit
+from backend.app.config import get_engine_execution_mode
+from backend.app.engines.stockfish_pool import InvalidMoveError, InvalidPositionError
+from backend.app.engines.submitted import SubmittedEvaluations
 from backend.app.db import get_connection, get_game, get_user_settings
 from backend.app.dependencies import _active_user_id, _get_ephemeral_entry
 from backend.app.importers import parse_pgn
 from backend.app.schemas import (
+    AnalyzeCompleteEvent,
+    BuildDossiersRequest,
     AnalyzeGameRequest,
     AnalyzeJobStartResponse,
     AnalyzeJobStatusResponse,
@@ -105,6 +111,23 @@ async def analyze_engine_move(request: Request, payload: EngineMoveRequest) -> W
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except EngineUnavailable:
         raise HTTPException(status_code=503, detail="Verified engine analysis is temporarily unavailable.") from None
+
+
+@router.post("/api/games/{game_id}/build-dossiers", response_model=AnalyzeCompleteEvent)
+async def build_dossiers(request: Request, game_id: str, payload: BuildDossiersRequest) -> AnalyzeCompleteEvent:
+    """Run the normal two-pass dossier pipeline on browser-evaluated lines."""
+    if get_engine_execution_mode() != "client_wasm":
+        raise HTTPException(409, "This server analyzes with its own engine.")
+    context, game, entry = _load_game(request, game_id)
+
+    def build() -> AnalyzeCompleteEvent:
+        submitted = SubmittedEvaluations(payload.evaluations)
+        return run_analysis(replace(context, pool=submitted, fast_profile=None, focused_profile=None), game, entry)
+
+    try:
+        return await asyncio.to_thread(build)
+    except (InvalidPositionError, InvalidMoveError) as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/api/games/{game_id}/analyze")

@@ -13,6 +13,7 @@ from backend.app.contracts.sparring import (
     SparringMoveSource,
 )
 from backend.app.persistence.adapter import adapt_query
+from backend.app.persistence.chats import clear_chat
 
 
 def _without_retired_engines(raw: str) -> str:
@@ -70,5 +71,15 @@ def advance_match(conn: sqlite3.Connection, owner: str | None, match: SavedMatch
     return result.rowcount == 1
 
 
+def save_match_settings(conn: sqlite3.Connection, owner: str | None, match: SavedMatch) -> bool:
+    """Change options without creating a turn, so the revision stays the same."""
+    result = conn.execute(adapt_query("""
+        UPDATE sparring_matches SET match_json = ?
+        WHERE owner_id = ? AND session_id = ? AND revision = ?
+    """), (match.model_dump_json(), owner or "", match.session_id, match.revision))
+    return result.rowcount == 1
+
+
 def clear_match(conn: sqlite3.Connection, owner: str | None) -> None:
+    clear_chat(conn, owner)
     conn.execute(adapt_query("DELETE FROM sparring_matches WHERE owner_id = ?"), (owner or "",))

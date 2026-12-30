@@ -1,6 +1,7 @@
 import {
   APP_NAME,
   CONTACT_EMAIL,
+  MINIMUM_AGE,
   NON_AFFILIATION_NOTICE,
   PROVIDER_LINKS,
   SOURCE_CODE_URL,
@@ -55,6 +56,18 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
     keyName: "chess4_theme",
     purpose:
       "Stores your chosen Dark or Light UI theme preference. Never written until you explicitly click Save Settings.",
+    retention: "Persists until cleared in browser settings.",
+  },
+  {
+    storage: "Browser localStorage",
+    keyName: "chess4_sound",
+    purpose: "Remembers whether move sounds are on. Written only when you change that setting.",
+    retention: "Persists until cleared in browser settings.",
+  },
+  {
+    storage: "Browser localStorage",
+    keyName: "chess4_age_confirmed",
+    purpose: "Remembers that you confirmed you meet the minimum age. Your date of birth is never requested.",
     retention: "Persists until cleared in browser settings.",
   },
   {
@@ -116,12 +129,12 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
 
 export const PRIVACY_POLICY_CONTENT = {
   title: "Privacy Policy",
-  lastUpdated: "December 28, 2026",
+  lastUpdated: "December 30, 2026",
   summary: `${APP_NAME}'s app code does not include advertising or analytics trackers. It uses browser storage for guest keys, preferences, local game data, user-requested engine caching and optional cloud-backup credentials, plus cookies for guest data isolation and signed-in sessions. This policy describes those uses; consent rules for cookies and similar storage depend on applicable law and the specific technology.`,
   sections: [
     {
       heading: "1. Bring Your Own Key (BYOK) Handling",
-      body: `In Guest mode, API keys entered into the ${APP_NAME} Wallet are held in tab-scoped sessionStorage and sent to the HumblePawn service over HTTPS with coaching requests; they are not persisted to the account database. In Signed-In mode, keys you save are encrypted at rest with server-side MultiFernet authenticated encryption (AES-128-CBC + HMAC-SHA256), decrypted only in memory, and never returned in API responses or written to server logs. When you request AI coaching, the selected provider (Google Gemini or OpenAI) receives the chess-position analysis data and prompt context needed for that request, including relevant moves and evaluations and any question or chat context you supplied. The selected provider also receives the API key used to authenticate the request. Provider processing and retention are governed by that provider's terms and privacy policy.`,
+      body: `In Guest mode, API keys entered into the ${APP_NAME} Wallet are held in tab-scoped sessionStorage and sent to the HumblePawn service over HTTPS with coaching requests; they are not persisted to the account database. In Signed-In mode, keys you save are encrypted at rest with server-side MultiFernet authenticated encryption (AES-128-CBC + HMAC-SHA256), decrypted only in memory, and never returned in API responses or written to server logs. When you request AI coaching, the selected provider (Google Gemini or OpenAI) receives the chess-position analysis data and prompt context needed for that request, including relevant moves and evaluations and any question or chat context you supplied. The selected provider also receives the API key used to authenticate the request. Provider processing and retention are governed by that provider's terms and privacy policy. In Play AI, a coach with a personality can chat with you and, if you turn on Speak to Me, comment on its own. Those requests use your own key and contain your messages, the coach's earlier replies, your colour, the opening name, the last few moves, a change in winning chance and, at times, one verified fact about the position; they never contain your username or a board position file, and we remove board position text, PGN tags and comments from your messages before sending them. The chat for your current match is stored with that match until you start a new one or delete your account. Choosing Play Without Personality sends nothing to an AI provider. Asking to hear an explanation in a coach's voice sends the text of that explanation.`,
     },
     {
       heading: "2. Account Data & Deletion",
@@ -129,7 +142,7 @@ export const PRIVACY_POLICY_CONTENT = {
     },
     {
       heading: "3. Hosting, CDN & Local Chess Engines",
-      body: "HumblePawn uses Render to host its application service in Virginia, United States, and Neon to host its PostgreSQL database in AWS US East 1 (Northern Virginia). The Neon project is on its Free plan with a 6-hour point-in-time history window and no scheduled snapshots. Cloudflare provides DNS, network proxy/CDN, and engine asset delivery; the humblepawn.org zone is on Cloudflare's Free plan. Requests to these services can expose connection and operational metadata such as IP address, requested URL, timestamps, and security or error information; account, game, and analysis records are stored in the Neon database used by the deployment. Provider log-retention settings have not been verified. Providers may process data in the United States and other countries under their service terms and applicable data-transfer terms. Stockfish 19 runs locally without sending board positions to paid cloud chess engine APIs. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit', which excludes browser credentials and HumblePawn authentication cookies, although Cloudflare still receives standard delivery metadata. Engine files are cached locally in your browser and can be deleted via Settings → Clear Cache. If you choose to connect Google Drive or Dropbox, HumblePawn sends your selected backup data to that provider for storage; backups may be plain JSON or encrypted with a passphrase you choose. OAuth credentials remain in your browser and are sent directly to the selected provider. Their processing and retention are governed by their terms. When you refresh or import games from Chess.com or Lichess, and automatically when you are signed in with a linked account, public games for that username are fetched. HumblePawn's server fetches Chess.com games. Your browser downloads Lichess games directly from lichess.org, so Lichess receives your IP address, the username and standard browser request metadata, handled under its own privacy policy. HumblePawn sends no cookies or account credentials with that request, and your browser then sends the downloaded games to HumblePawn to save.",
+      body: "HumblePawn uses Render to host its application service in Virginia, United States, and Neon to host its PostgreSQL database in AWS US East 1 (Northern Virginia). The Neon project is on its Free plan with a 6-hour point-in-time history window and no scheduled snapshots. Cloudflare provides DNS, network proxy/CDN, and engine asset delivery; the humblepawn.org zone is on Cloudflare's Free plan. Requests to these services can expose connection and operational metadata such as IP address, requested URL, timestamps, and security or error information; account, game, and analysis records are stored in the Neon database used by the deployment. Provider log-retention settings have not been verified. Providers may process data in the United States and other countries under their service terms and applicable data-transfer terms. Stockfish 19 runs locally and no board position is sent to a paid cloud chess engine API. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit', which excludes browser credentials and HumblePawn authentication cookies, although Cloudflare still receives standard delivery metadata. Engine files are cached locally in your browser and can be deleted via Settings → Clear Cache. If you choose to connect Google Drive or Dropbox, HumblePawn sends your selected backup data to that provider for storage; backups may be plain JSON or encrypted with a passphrase you choose. OAuth credentials remain in your browser and are sent directly to the selected provider. Their processing and retention are governed by their terms. When you refresh or import games from Chess.com or Lichess, and automatically when you are signed in with a linked account, public games for that username are fetched. HumblePawn's server fetches Chess.com games. Your browser downloads Lichess games directly from lichess.org, so Lichess receives your IP address, the username and standard browser request metadata, handled under its own privacy policy. HumblePawn sends no cookies or account credentials with that request, and your browser then sends the downloaded games to HumblePawn to save. If you press Look up this position in Analysis, HumblePawn's server sends that one board position, without your name or account, to the Lichess cloud evaluation and tablebase services and shows you their answer. It is used for nothing else and does not happen unless you ask.",
     },
     {
       heading: "4. Ephemeral Paste PGN Policy",
@@ -148,11 +161,11 @@ export const PRIVACY_POLICY_CONTENT = {
 
 export const TERMS_OF_SERVICE_CONTENT = {
   title: "Terms of Service",
-  lastUpdated: "December 20, 2026",
+  lastUpdated: "December 29, 2026",
   sections: [
     {
       heading: "1. Eligibility & Age Requirement",
-      body: `You must be at least 13 years old to use ${APP_NAME}. The service is temporarily unavailable to people located in the European Union or European Economic Area. Do not register for or access the service while located in the EU/EEA.`,
+      body: `You must be at least ${MINIMUM_AGE} years old to use ${APP_NAME}, with or without an account. It is not intended for anyone younger. The service is temporarily unavailable to people located in the European Union or European Economic Area. Do not register for or access the service while located in the EU/EEA.`,
     },
     {
       heading: "2. Fair Play & Anti-Cheating Rule",

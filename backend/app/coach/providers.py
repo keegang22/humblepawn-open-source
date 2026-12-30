@@ -154,3 +154,37 @@ def _call_openai_structured(
         store=False,
         timeout=timeout_seconds,
     )
+
+
+def call_gemini_text(
+    client: Any, model_name: str, system_instruction: str, prompt: str,
+    max_output_tokens: int, timeout_seconds: float,
+) -> Any:
+    """One stateless plain-text Interactions call for coach voice."""
+    return client.interactions.create(
+        model=model_name,
+        system_instruction=system_instruction,
+        input=prompt,
+        generation_config={
+            "thinking_level": "minimal" if "flash-lite" in model_name else "low",
+            "max_output_tokens": max_output_tokens,
+        },
+        store=False,
+        automatic_continuation=False,
+        timeout=timeout_seconds,
+    )
+
+
+def call_openai_text(
+    client: Any, model_name: str, system_instruction: str, prompt: str,
+    max_output_tokens: int, timeout_seconds: float,
+) -> Any:
+    """One stateless plain-text Responses call for coach voice."""
+    return client.responses.create(
+        model=model_name,
+        instructions=system_instruction,
+        input=prompt,
+        max_output_tokens=max_output_tokens,
+        store=False,
+        timeout=timeout_seconds,
+    )

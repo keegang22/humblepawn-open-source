@@ -19,6 +19,9 @@ export const CONTACT_EMAIL = "keegan22@keemail.me";
 export const SUPPORT_URL = "https://ko-fi.com/ransom22";
 export const SOURCE_CODE_URL = "https://github.com/keegang22/humblepawn-open-source";
 
+/** Gemini API terms bar apps that people under 18 are likely to use. */
+export const MINIMUM_AGE = 18;
+
 export const NON_AFFILIATION_NOTICE =
   "HumblePawn is an independent project and is not affiliated with, endorsed by, or sponsored by Chess.com, Lichess, OpenAI, or Google.";
 

@@ -2,9 +2,10 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { pageInputs, searchPages } from './searchPages.ts'
+import { thirdPartyNotices } from './thirdPartyNotices.ts'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), searchPages()],
+  plugins: [react(), tailwindcss(), searchPages(), thirdPartyNotices()],
   build: {
     rollupOptions: { input: pageInputs },
     sourcemap: false, license: { fileName: "NOTICES.md" },

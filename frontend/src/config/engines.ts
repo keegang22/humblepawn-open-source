@@ -26,6 +26,18 @@ function normalizeCdnBaseUrl(rawUrl: string | undefined): string {
 export const ENGINE_CDN_BASE_URL = normalizeCdnBaseUrl(readViteEngineCdnBaseUrl());
 export const ENGINE_MANIFEST_URL = `${ENGINE_CDN_BASE_URL}/engines/manifest.json`;
 
+/**
+ * Where to download an engine file from. The local launcher (port 8000 on this computer)
+ * relays it, because the asset host does not allow that origin.
+ */
+export function engineDownloadUrl(url: string): string {
+  const page = typeof window !== "undefined" ? window.location : undefined;
+  const launcher = !!page && page.port === "8000" && ["127.0.0.1", "localhost", "[::1]"].includes(page.hostname);
+  return launcher && url.startsWith(`${ENGINE_CDN_BASE_URL}/engines/`)
+    ? `/engine-assets${url.slice(ENGINE_CDN_BASE_URL.length)}`
+    : url;
+}
+
 export function getEngineCacheName(manifestVersion: string): string {
   return `${ENGINE_CACHE_PREFIX}${manifestVersion}`;
 }

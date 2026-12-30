@@ -9,6 +9,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 
+from backend.app.auth import check_rate_limit
+from backend.app.config import get_engine_execution_mode
 from backend.app.db import advance_match, get_connection, start_match
 from backend.app.dependencies import _active_user_id
 from backend.app.engines.stockfish_pool import (
@@ -16,6 +18,7 @@ from backend.app.engines.stockfish_pool import (
     InvalidPositionError,
     StockfishPool,
 )
+from backend.app.engines.submitted import SubmittedEvaluations
 from backend.app.schemas import (
     CoachRegistryEntry,
     MatchRevision,
@@ -24,6 +27,7 @@ from backend.app.schemas import (
     SparringMoveResponse,
     SparringStartRequest,
     SparringStartResponse,
+    SparringTurnRequest,
 )
 from backend.app.services.matches import load_saved_match, previous_turn
 from backend.app.sparring import handle_sparring_move, load_coaches, start_sparring_session
@@ -108,8 +112,28 @@ async def sparring_move(
     request: Request,
     payload: SparringMoveRequest,
 ) -> SparringMoveResponse:
+    return await _play_turn(request, payload, request.app.state.stockfish_pool)
+
+
+@router.post("/api/play-ai/turn", response_model=SparringMoveResponse)
+async def play_ai_turn(request: Request, payload: SparringTurnRequest) -> SparringMoveResponse:
+    """A turn whose take-back check uses browser-evaluated lines, with no native engine."""
+    if get_engine_execution_mode() != "client_wasm":
+        raise HTTPException(409, "This server checks moves with its own engine.")
+    if payload.bot_move_uci is None and not payload.defer_bot_move:
+        raise HTTPException(422, "The browser engine must supply the reply.")
+    with closing(get_connection(request.app.state.db_path)) as conn:
+        check_rate_limit(conn, request, "play-turn", 120)
+    try:
+        submitted = SubmittedEvaluations(payload.evaluations)
+    except (InvalidPositionError, InvalidMoveError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    move = SparringMoveRequest.model_validate(payload.model_dump(exclude={"evaluations"}))
+    return await _play_turn(request, move, submitted)
+
+
+async def _play_turn(request: Request, payload: SparringMoveRequest, pool: StockfishPool) -> SparringMoveResponse:
     resolved_db: Path = request.app.state.db_path
-    pool: StockfishPool = request.app.state.stockfish_pool
     client = getattr(request.app.state, "genai_client", None)
     with closing(get_connection(resolved_db)) as conn:
         active_uid = _active_user_id(request, conn)
@@ -134,6 +158,7 @@ async def sparring_move(
                 "live_take_back_coach": payload.live_take_back_coach,
                 "target_weakest_openings": payload.target_weakest_openings,
                 "token_cap": payload.token_cap, "zero_personality": payload.zero_personality,
+                "speak_to_me": payload.speak_to_me, "context_window_tokens": payload.context_window_tokens,
                 "engine_choice": payload.engine_choice if payload.engine_choice is not None else saved.settings.engine_choice,
             })
             updated = saved.model_copy(update={

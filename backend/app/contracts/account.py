@@ -18,6 +18,17 @@ class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
     engine_ready: bool
     stockfish_version: str
+    engine_execution_mode: Literal["local", "client_wasm"] = "local"
+
+
+class DeploymentConfig(BaseModel):
+    """What the browser needs to know about where engines run."""
+
+    model_config = ConfigDict(frozen=True)
+
+    engine_execution_mode: Literal["local", "client_wasm"]
+    engine_cdn_base_url: str
+    cross_origin_isolation: bool
 
 
 class SettingsUpdateRequest(BaseModel):

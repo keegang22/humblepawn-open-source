@@ -157,6 +157,7 @@ export function LegalModal({
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
               <p className="max-w-md">{LICENSES_CONTENT.intro}{" "}
+                <a className="underline" href="/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener noreferrer">Third-party notices</a>{" · "}
                 <a className="underline" href="/NOTICES.md">Dependency notices</a>{" · "}
                 <a className="underline" href="/TAILWINDCSS-LICENSE.txt">Tailwind CSS license</a>{" · "}
                 <a

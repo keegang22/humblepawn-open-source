@@ -104,6 +104,7 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
             onSaveServerKey={handleSaveServerKey}
             onDeleteServerKey={handleDeleteServerKey}
             pricingCatalog={pricingCatalog}
+            onSpendUsage={recordUsageSpend}
           />
         </header>
       )}
@@ -198,6 +199,10 @@ function Workspace({ identity, authUser }: { identity: Identity; authUser: AuthU
             <div className={activeTab === "play_ai" ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
               <SparringBoard
                 visible={activeTab === "play_ai"}
+                wallet={wallet}
+                serverWalletKeys={authUser ? serverWalletKeys : null}
+                byokHeaders={byokHeaders}
+                onSpendUsage={recordUsageSpend}
                 defaultElo={settings?.user_elo ?? 1500}
                 onAnalyzeFinishedGame={(pgn, userColor, match) =>
                   handleImportAndAnalyzePgn(pgn, userColor, true, match)

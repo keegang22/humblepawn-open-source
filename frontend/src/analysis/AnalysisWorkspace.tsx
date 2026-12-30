@@ -1,4 +1,5 @@
 /** Main analysis tab layout wiring board review, eval bar/graph, move list, coach card, local engines, and What-If chat. */
+import { LichessReference } from "./LichessReference";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { MoveDiagonal2, RotateCcw } from "lucide-react";
 import { fetchEngineAnalysisStatus } from "../api/client";
@@ -127,6 +128,8 @@ export function AnalysisWorkspace({ game, controls, account }: {
       variationPlayback={variationPlayback}
       onSelectVariationMove={handleSelectCoachingVariation}
       engine={engine}
+      byokHeaders={account.byokHeaders}
+      onSpendUsage={account.recordUsageSpend}
     />
   );
   const analyze = activeGame ? () => {
@@ -337,6 +340,7 @@ export function AnalysisWorkspace({ game, controls, account }: {
           </div>
           <div role="tabpanel" id={`${studyId}-Engines-panel`} aria-labelledby={`${studyId}-Engines-tab`}
             hidden={isFullscreen || studyTab !== "Engines"} tabIndex={0}>
+            {!isRecallLocked && <LichessReference fen={displayedPosition.fen} />}
             <LocalEnginePanel
               fen={displayedPosition.fen}
               isRecallLocked={isRecallLocked}

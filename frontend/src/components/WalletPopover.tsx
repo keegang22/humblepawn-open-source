@@ -15,6 +15,7 @@ import { APP_NAME, PROVIDER_LINKS } from "../config/brand";
 import type {
   AuthUser,
   PricingCatalogResponse,
+  UsageCostBreakdown,
   WalletKeysResponse,
 } from "../types/api";
 import {
@@ -27,6 +28,7 @@ import {
   getActiveProviderSpend,
 } from "../utils/byokWallet";
 import { formatUsd } from "../utils/chessHelpers";
+import { GeminiKeyTest } from "./GeminiKeyTest";
 
 interface WalletPopoverProps {
   open: boolean;
@@ -42,6 +44,7 @@ interface WalletPopoverProps {
   ) => Promise<void>;
   onDeleteServerKey: (provider: ByokProvider) => Promise<void>;
   pricingCatalog: PricingCatalogResponse | null;
+  onSpendUsage: (usage?: UsageCostBreakdown | null) => void;
 }
 
 function SecurityTooltipBadge() {
@@ -110,6 +113,7 @@ export function WalletPopover({
   onSaveServerKey,
   onDeleteServerKey,
   pricingCatalog,
+  onSpendUsage,
 }: WalletPopoverProps) {
   const isSignedIn = authUser !== null;
 
@@ -507,6 +511,14 @@ export function WalletPopover({
                 </button>
               )}
             </div>
+
+            {geminiConnected && (
+              <GeminiKeyTest
+                key={isSignedIn ? geminiMeta?.updated_at ?? "" : wallet.geminiKey}
+                guestKey={isSignedIn ? "" : wallet.geminiKey.trim()}
+                onSpendUsage={onSpendUsage}
+              />
+            )}
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <label

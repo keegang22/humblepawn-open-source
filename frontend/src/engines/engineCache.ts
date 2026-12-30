@@ -5,6 +5,7 @@ import {
   ENGINE_MANIFEST_URL,
   HEAVY_TIER_THRESHOLD_BYTES,
   getEngineCacheName,
+  engineDownloadUrl,
 } from "../config/engines.ts";
 import {
   fetchEngineManifest,
@@ -303,7 +304,7 @@ async function streamDownloadBytes(
   fetchImpl: typeof fetch,
   signal?: AbortSignal,
 ): Promise<ArrayBuffer> {
-  const response = await fetchImpl(url, { mode: "cors", credentials: "omit", signal });
+  const response = await fetchImpl(engineDownloadUrl(url), { mode: "cors", credentials: "omit", signal });
   if (!response.ok) {
     throw new Error(
       `Failed to download engine asset (${response.status} ${response.statusText}) from ${url}.`,

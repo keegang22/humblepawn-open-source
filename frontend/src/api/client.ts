@@ -52,6 +52,13 @@ import type {
   ResetPasswordRequest,
   WalletKeysResponse,
   WalletKeyUpsertRequest,
+  CoachChatReply,
+  DeploymentConfig,
+  CoachChatState,
+  CoachVoiceResponse,
+  MatchSettingsUpdate,
+  GeminiKeyTier,
+  PositionReference,
   WebsiteEngineAnalysis,
   WhatIfRequest,
   WhatIfResponse,
@@ -361,10 +368,45 @@ async function pollAnalyzeJobStatus(
  * /api/jobs/{job_id}/stream first, and automatically falls back to 1-second
  * JSON polling on /api/jobs/{job_id}/status if EventSource fails immediately.
  */
+let executionMode: Promise<DeploymentConfig["engine_execution_mode"]> | null = null;
+
+/** Where engines run is fixed for a deployment, so ask once. A failed request is retried. */
+function engineExecutionMode(): Promise<DeploymentConfig["engine_execution_mode"]> {
+  executionMode ??= requestJson<DeploymentConfig>("/api/config")
+    .then(config => config.engine_execution_mode)
+    .catch((problem: unknown) => {
+      executionMode = null;
+      throw problem;
+    });
+  return executionMode;
+}
+
+async function analyzeInBrowser(
+  gameId: string, handlers: AnalyzeStreamHandlers,
+): Promise<AnalyzeCompleteEvent> {
+  const game = await fetchGameDetail(gameId, handlers.signal);
+  const { evaluateGame } = await import("../engines/browserEngine");
+  const evaluations = await evaluateGame(game.pgn, {
+    signal: handlers.signal,
+    onProgress: (completed, total) => handlers.onProgress?.({
+      event: "fast_pass_progress", game_id: gameId, completed, total,
+      percent: Math.round((completed / total) * 100),
+    }),
+  });
+  const done = await requestJson<AnalyzeCompleteEvent>(
+    `/api/games/${encodeURIComponent(gameId)}/build-dossiers`,
+    { method: "POST", body: JSON.stringify({ evaluations }), signal: handlers.signal },
+  );
+  handlers.onComplete?.(done);
+  return done;
+}
+
 export async function streamAnalyzeGame(
   gameId: string,
   handlers: AnalyzeStreamHandlers = {},
 ): Promise<AnalyzeCompleteEvent> {
+  if (await engineExecutionMode() === "client_wasm") return analyzeInBrowser(gameId, handlers);
+
   const startResponse = await fetch(`${API_BASE}/api/analyze/game`, {
     method: "POST",
     credentials: "include",
@@ -695,13 +737,65 @@ export function startSparring(
   });
 }
 
-export function submitSparringMove(
+export async function submitSparringMove(
   payload: SparringMoveRequest,
 ): Promise<SparringMoveResponse> {
+  const checked = payload.live_take_back_coach && !payload.allow_blunder;
+  if (checked && await engineExecutionMode() === "client_wasm") {
+    const { evaluateTurn } = await import("../engines/browserEngine");
+    const evaluations = await evaluateTurn(payload.fen, payload.move_uci);
+    return requestJson<SparringMoveResponse>("/api/play-ai/turn", {
+      method: "POST",
+      body: JSON.stringify({ ...payload, evaluations }),
+    });
+  }
   return requestJson<SparringMoveResponse>("/api/sparring/move", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export function fetchPositionReference(fen: string): Promise<PositionReference> {
+  return requestJson<PositionReference>("/api/reference", { method: "POST", body: JSON.stringify({ fen }) });
+}
+
+export function testGeminiKey(byokHeaders: Record<string, string>): Promise<GeminiKeyTier> {
+  return requestJson<GeminiKeyTier>("/api/coach/test-key", { method: "POST", headers: byokHeaders });
+}
+
+export function fetchCoachChat(matchId: string, signal?: AbortSignal): Promise<CoachChatState> {
+  return requestJson<CoachChatState>(`/api/play-ai/${matchId}/chat`, { signal });
+}
+
+export function sendCoachChat(
+  matchId: string, message: string, byokHeaders: Record<string, string>,
+): Promise<CoachChatReply> {
+  return requestJson<CoachChatReply>(`/api/play-ai/${matchId}/chat`, {
+    method: "POST", headers: byokHeaders, body: JSON.stringify({ message }),
+  });
+}
+
+export function requestCoachComment(
+  matchId: string, byokHeaders: Record<string, string>,
+): Promise<CoachChatReply> {
+  return requestJson<CoachChatReply>(`/api/play-ai/${matchId}/proactive`, {
+    method: "POST", headers: byokHeaders,
+  });
+}
+
+export function updateMatchSettings(payload: MatchSettingsUpdate): Promise<SavedMatch> {
+  return requestJson<SavedMatch>(`/api/play-ai/${payload.session_id}/settings`, {
+    method: "POST", body: JSON.stringify(payload),
+  });
+}
+
+export function requestCoachVoice(
+  gameId: string, ply: number, coachId: string, byokHeaders: Record<string, string>,
+): Promise<CoachVoiceResponse> {
+  return requestJson<CoachVoiceResponse>(
+    `/api/games/${encodeURIComponent(gameId)}/moments/${ply}/voice`,
+    { method: "POST", headers: byokHeaders, body: JSON.stringify({ coach_id: coachId }) },
+  );
 }
 
 // ---------------------------------------------------------------------------

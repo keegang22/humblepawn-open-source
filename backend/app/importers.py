@@ -23,7 +23,8 @@ import httpx
 from dotenv import dotenv_values
 
 from backend.app.analysis.openings import identify_opening
-from backend.app.config import USER_AGENT
+from backend.app.conditional_cache import ConditionalCache
+from backend.app.config import USER_AGENT, chesscom_user_agent
 from backend.app.db import upsert_game
 from backend.app.paths import ENV_FILE
 from backend.app.schemas import (
@@ -40,8 +41,10 @@ T = TypeVar("T")
 BACKEND_ENV_PATH = ENV_FILE
 
 CHESSCOM_BASE_URL = "https://api.chess.com/pub"
-CHESSCOM_USER_AGENT = USER_AGENT
+CHESSCOM_USER_AGENT = chesscom_user_agent()
 CHESSCOM_BACKOFF_SECONDS = (4.0, 8.0, 16.0)
+# Finished months never change, and Chess.com answers 304 to their validators.
+CHESSCOM_CACHE = ConditionalCache(max_bytes=16 * 1024 * 1024)
 
 LICHESS_BASE_URL = "https://lichess.org"
 LICHESS_USER_AGENT = USER_AGENT
@@ -268,7 +271,13 @@ def _get_with_retry(
                     sleep_fn(remaining)
                 if check_cancel:
                     check_cancel()
-                resp = client.get(url, headers=headers, params=params)
+                cacheable = url.startswith(CHESSCOM_BASE_URL) and params is None
+                validators, cached = CHESSCOM_CACHE.request_headers(url) if cacheable else ({}, None)
+                resp = client.get(url, headers={**headers, **validators}, params=params)
+                if cacheable and resp.status_code == 304 and cached is not None:
+                    return CHESSCOM_CACHE.replay(cached, resp)
+                if cacheable and resp.status_code == 200:
+                    CHESSCOM_CACHE.store(url, resp)
                 if resp.status_code == 429:
                     fallback = rate_limit_delay or backoff_schedule[min(attempt, len(backoff_schedule) - 1)]
                     delay = retry_delay(resp.headers.get("Retry-After"), fallback)
@@ -712,7 +721,7 @@ def count_games_for_scope(
         params: dict[str, Any] = {"max": max_per_platform, "moves": "false"}
         if tc_filter:
             params["perfType"] = ",".join(dict.fromkeys(tc_filter))
-        headers = {"Accept": "application/x-ndjson"}
+        headers = {"Accept": "application/x-ndjson", "User-Agent": LICHESS_USER_AGENT}
         token = _load_lichess_token()
         if token:
             headers["Authorization"] = f"Bearer {token}"

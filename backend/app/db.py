@@ -49,7 +49,9 @@ from backend.app.persistence.games import (
     upsert_game,
     upsert_game_analysis,
 )
-from backend.app.persistence.matches import advance_match, clear_match, get_match, start_match
+from backend.app.persistence.matches import (
+    advance_match, clear_match, get_match, save_match_settings, start_match,
+)
 from backend.app.persistence.drills import (
     get_drill, get_due_drills, get_queue_summary, record_review, upsert_drill,
 )

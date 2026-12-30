@@ -120,6 +120,10 @@ class RebuiltEngine:
     @classmethod
     def configured(cls, pool: StockfishPool) -> RebuiltEngine | None:
         if os.environ.get("HUMBLEPAWN_ENGINE_MODE") == "stockfish-only":
+            if pool.pool_size != 1:
+                # It borrows the only process slot, so a larger pool would refuse every request.
+                logger.error("Engine analysis needs STOCKFISH_POOL_SIZE=1 and is turned off")
+                return None
             from chess_coach.api.embedded import create_position_service
 
             key = Ed25519PrivateKey.generate()

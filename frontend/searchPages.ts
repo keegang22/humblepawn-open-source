@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
 import {
   APP_NAME, SITE_URL, HOME_HEADING, HOME_TITLE, HOME_DESCRIPTION, GUIDE_PATH, PGN_PATH, PUZZLES_PATH,
+  MINIMUM_AGE, NON_AFFILIATION_NOTICE,
 } from "./src/config/brand.ts";
 
 const home = SITE_URL + "/";
@@ -56,7 +57,8 @@ export function searchPages(): Plugin {
       return {
         html: html.replaceAll("{{brand}}", APP_NAME).replaceAll("{{heading}}", HOME_HEADING)
           .replaceAll("{{description}}", HOME_DESCRIPTION).replaceAll("{{guide}}", GUIDE_PATH)
-          .replaceAll("{{pgn}}", PGN_PATH).replaceAll("{{puzzles}}", PUZZLES_PATH),
+          .replaceAll("{{pgn}}", PGN_PATH).replaceAll("{{puzzles}}", PUZZLES_PATH)
+          .replaceAll("{{age}}", String(MINIMUM_AGE)).replaceAll("{{disclaimer}}", NON_AFFILIATION_NOTICE),
         tags: [
           { tag: "title", children: title.replaceAll("&", "&amp;") },
           { tag: "link", attrs: { rel: "canonical", href: url } },

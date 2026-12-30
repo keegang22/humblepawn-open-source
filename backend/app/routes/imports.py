@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 import httpx
 
+from backend.app.auth import check_rate_limit
 from backend.app.db import get_connection, get_game, get_user_settings
 from backend.app.dependencies import (
     _active_user_id,
@@ -114,12 +115,19 @@ def _handle_remote_fetch_error(exc: Exception, platform: str, username: str) -> 
     return HTTPException(status_code=500, detail=f"Unexpected {platform} import error.")
 
 
+def _limit_remote_fetches(request: Request) -> None:
+    """Each preview makes outbound requests to a chess platform on the caller's behalf."""
+    with closing(get_connection(request.app.state.db_path)) as conn:
+        check_rate_limit(conn, request, "remote-games", 30)
+
+
 @router.get("/api/games/remote/chesscom/{username}", response_model=RemoteGamesResponse)
 async def fetch_remote_chesscom(
     request: Request,
     username: str,
     limit: int = Query(default=20, ge=1, le=50),
 ) -> RemoteGamesResponse:
+    _limit_remote_fetches(request)
     client: httpx.Client | None = getattr(request.app.state, "http_client", None)
     try:
         imported_games = await asyncio.to_thread(
@@ -156,6 +164,7 @@ async def fetch_remote_lichess(
     username: str,
     limit: int = Query(default=20, ge=1, le=50),
 ) -> RemoteGamesResponse:
+    _limit_remote_fetches(request)
     client: httpx.Client | None = getattr(request.app.state, "http_client", None)
     try:
         imported_games = await asyncio.to_thread(

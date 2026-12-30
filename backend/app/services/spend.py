@@ -71,7 +71,7 @@ def _remaining(
 def reserve_call(
     conn: sqlite3.Connection, *, request_id: str, attempt: int, endpoint: str, task: str,
     user_id: str | None, byok: bool, provider: str, model: str, input_bytes: int,
-    now_utc: datetime | None = None,
+    now_utc: datetime | None = None, max_output_tokens: int = MAX_OUTPUT_TOKENS,
 ) -> str:
     """Reserve uncached input at a byte per token plus framing and bounded output."""
     if provider not in ("openai", "gemini"):
@@ -79,7 +79,7 @@ def reserve_call(
     resolve_pricing_entry(model, fallback_provider=provider)
     if type(input_bytes) is not int or input_bytes <= 0:
         raise ValueError("Invalid prompt length")
-    reserved = _units(calculate_cost_usd(model, input_bytes + 1024, MAX_OUTPUT_TOKENS))
+    reserved = _units(calculate_cost_usd(model, input_bytes + 1024, max_output_tokens))
     funding = "byok" if byok else "server"
     call_id = uuid.uuid4().hex
     with conn:

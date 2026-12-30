@@ -4,6 +4,8 @@ WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
+# The build publishes this repository file with the site.
+COPY THIRD-PARTY-NOTICES.md ../
 ARG VITE_ENGINE_CDN_BASE_URL=https://assets.humblepawn.org
 ENV VITE_ENGINE_CDN_BASE_URL=${VITE_ENGINE_CDN_BASE_URL}
 RUN npm run build
@@ -28,14 +30,20 @@ RUN apt-get update \
     && useradd --system --create-home --gid humblepawn humblepawn
 
 COPY artifacts/lock.json ./artifacts/lock.json
+# Build with --build-arg INCLUDE_STOCKFISH=false only for ENGINE_EXECUTION_MODE=client_wasm.
+ARG INCLUDE_STOCKFISH=true
 RUN <<'PY' python
 import hashlib
 import json
+import os
 import shutil
 import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
+
+if os.environ["INCLUDE_STOCKFISH"] == "false":
+    raise SystemExit(0)
 
 name = "stockfish-linux-x86-64-universal.tar.gz"
 asset = json.loads(Path("artifacts/lock.json").read_bytes())["assets"][name]
@@ -64,9 +72,11 @@ local.mkdir(exist_ok=True)
 (local / Path(asset["member"]).name).hardlink_to(binary)
 Path("/usr/local/share/stockfish.sha256").write_text(f"{asset['binary_sha256']}  {binary}\n")
 PY
-RUN handshake="$(printf 'uci\nquit\n' | /usr/local/bin/stockfish)" \
-    && printf '%s\n' "$handshake" | grep -Fx 'id name Stockfish 19' \
-    && printf '%s\n' "$handshake" | grep -Fx 'uciok'
+RUN if [ "$INCLUDE_STOCKFISH" != "false" ]; then \
+        handshake="$(printf 'uci\nquit\n' | /usr/local/bin/stockfish)" \
+        && printf '%s\n' "$handshake" | grep -Fx 'id name Stockfish 19' \
+        && printf '%s\n' "$handshake" | grep -Fx 'uciok'; \
+    fi
 
 COPY backend/requirements.txt ./backend/requirements.txt
 RUN pip install --no-cache-dir -r ./backend/requirements.txt
@@ -74,8 +84,11 @@ RUN pip install --no-cache-dir -r ./backend/requirements.txt
 COPY backend/ ./backend/
 COPY configs/ ./configs/
 COPY src/chess_coach/ ./src/chess_coach/
-RUN python -c "from chess_coach.api.embedded import load_settings, resolve_verified_stockfish_binary; load_settings(); resolve_verified_stockfish_binary()"
+RUN if [ "$INCLUDE_STOCKFISH" != "false" ]; then \
+        python -c "from chess_coach.api.embedded import load_settings, resolve_verified_stockfish_binary; load_settings(); resolve_verified_stockfish_binary()"; \
+    fi
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 USER humblepawn
 
-CMD ["sh", "-c", "sha256sum --check /usr/local/share/stockfish.sha256 && STOCKFISH_PATH=/usr/local/bin/stockfish exec uvicorn backend.app.main:app --host 0.0.0.0 --port \"${PORT:-10000}\""]
+# A missing binary leaves a default (local) server unable to start, which is intended.
+CMD ["sh", "-c", "if [ -e /usr/local/share/stockfish.sha256 ]; then sha256sum --check /usr/local/share/stockfish.sha256 || exit 1; export STOCKFISH_PATH=/usr/local/bin/stockfish; fi; exec uvicorn backend.app.main:app --host 0.0.0.0 --port \"${PORT:-10000}\""]
