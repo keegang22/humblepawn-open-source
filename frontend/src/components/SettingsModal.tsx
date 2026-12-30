@@ -1,6 +1,5 @@
 /** Settings dialog for theme, linked chess accounts, Elo, browser history/backups, engine cache, and signed-in security actions. */
 import { useEffect, useState, type FormEvent } from "react";
-import { preference, savePreference } from "../workspace/preferences";
 import {
   KeyRound,
   Loader2,
@@ -176,7 +175,6 @@ function SettingsModalDialog({
   );
   const [userElo, setUserElo] = useState(String(settings?.user_elo ?? 1500));
   const [themeDraft, setThemeDraft] = useState<ThemePreference>(currentTheme);
-  const [moveSounds, setMoveSounds] = useState(() => preference("sound") !== "0");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -337,15 +335,6 @@ function SettingsModalDialog({
   const panels = {
     general: (
       <form id="settings-general-form" onSubmit={handleSubmitGeneral} className="space-y-4">
-      <label className="flex min-h-6 items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200">
-        <input type="checkbox" className="h-4 w-4" checked={moveSounds}
-          onChange={(event) => {
-            savePreference("sound", event.target.checked ? "1" : "0");
-            setMoveSounds(event.target.checked);
-          }} />
-        Play move sounds
-      </label>
-
       {/* Appearance (Dark / Light Mode) */}
       <div className="space-y-1.5">
         <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300">

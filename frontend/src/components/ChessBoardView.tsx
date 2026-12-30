@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { Chess, type Square } from "chess.js";
 import { MoveEntry, PromotionDialog } from "./BoardInput";
 import { requiresPromotion, type DrawShape, type SubmitMove } from "../utils/boardInput";
-import { playMoveSound, soundFor } from "../board/moveSound";
-import { preference } from "../workspace/preferences";
 import type { Side } from "../types/api";
 
 interface ChessBoardViewProps {
@@ -46,13 +44,6 @@ function Annotation({ shape, squares }: { shape: DrawShape; squares: Square[] })
 
 // A position change also cancels any active gesture or unconfirmed promotion.
 export function ChessBoardView(props: ChessBoardViewProps) {
-  const shown = useRef(props.fen);
-  useEffect(() => {
-    const before = shown.current;
-    shown.current = props.fen;
-    const sound = soundFor(before, props.fen, props.check);
-    if (sound && preference("sound") !== "0") playMoveSound(sound);
-  }, [props.fen, props.check]);
   return <PositionBoard key={props.fen + props.orientation} {...props} />;
 }
 

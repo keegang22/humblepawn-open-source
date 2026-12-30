@@ -60,12 +60,6 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
   },
   {
     storage: "Browser localStorage",
-    keyName: "chess4_sound",
-    purpose: "Remembers whether move sounds are on. Written only when you change that setting.",
-    retention: "Persists until cleared in browser settings.",
-  },
-  {
-    storage: "Browser localStorage",
     keyName: "chess4_age_confirmed",
     purpose: "Remembers that you confirmed you meet the minimum age. Your date of birth is never requested.",
     retention: "Persists until cleared in browser settings.",
