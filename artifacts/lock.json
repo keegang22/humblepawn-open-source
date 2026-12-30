@@ -1,23 +1,5 @@
 {
   "assets": {
-    "maia3-23m.pt": {
-      "kind": "maia3",
-      "revision": "51a0145a8178046f7de23119160b136672deeb2b",
-      "sha256": "bce6cd1af5f0399ac7eed33fabb7a6a2ef6193662c2740f262bf93af7bfb3569",
-      "url": "https://huggingface.co/UofTCSSLab/Maia3-23M/resolve/51a0145a8178046f7de23119160b136672deeb2b/maia3-23m.pt"
-    },
-    "maia3-5m.pt": {
-      "kind": "maia3",
-      "revision": "b6559de2398d7140b985f28fd2c19fb5e47ddabe",
-      "sha256": "ba14208b2992d85502f5fb501934abf6aaaeb355e9f3fdf90e326911f562524f",
-      "url": "https://huggingface.co/UofTCSSLab/Maia3-5M/resolve/b6559de2398d7140b985f28fd2c19fb5e47ddabe/maia3-5m.pt"
-    },
-    "maia3-79m.pt": {
-      "kind": "maia3",
-      "revision": "a107d6ceb7b298cb04ae1da4edffe2939858b894",
-      "sha256": "3fc6181d5db789b45a15305732148757ae74efa3e0028e81ba335b462dac45c2",
-      "url": "https://huggingface.co/UofTCSSLab/Maia3-79M/resolve/a107d6ceb7b298cb04ae1da4edffe2939858b894/maia3-79m.pt"
-    },
     "sf_19.tar.gz": {
       "kind": "source",
       "revision": "edb0d9db6731067ec50ce619ff372b463bc4dd5d",
@@ -47,36 +29,6 @@
       "revision": "edb0d9db6731067ec50ce619ff372b463bc4dd5d",
       "sha256": "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7",
       "url": "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-windows-x86-64-universal.zip"
-    }
-  },
-  "maia3": {
-    "commit": "1e13597c42d4858b7cfd7cfdae01e297263364b2",
-    "repository": "https://github.com/CSSLab/maia3",
-    "upstream_files": {
-      "maia3/dataset.py": {
-        "sha256": "86259e2d11c2f68f3f6faac446906f311ef78a8dd18396bc286736be768806b3",
-        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/maia3/dataset.py"
-      },
-      "maia3/model_registry.py": {
-        "sha256": "50b555088586afeef167e996c6b686b6285a8aee7c86154ef8effa3d30950f58",
-        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/maia3/model_registry.py"
-      },
-      "maia3/models.py": {
-        "sha256": "9172bfd41e770baef734f472c6506e7615aa3f4b3f4227f41e9cf35e6ef0be0c",
-        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/maia3/models.py"
-      },
-      "maia3/utils.py": {
-        "sha256": "17fa2c9ccd5a46e52446422aebbedcb5d67353353166ecaa7c40d4cb68417388",
-        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/maia3/utils.py"
-      },
-      "pyproject.toml": {
-        "sha256": "6981ff3b29833538b4a8018501b703fc657e4081ecc1094042a6dbb7aaa716e6",
-        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/pyproject.toml"
-      },
-      "requirements.txt": {
-        "sha256": "23eb46165a020854c8521b151852f5dbc6129336eb003cf761c45a61e15ecc5c",
-        "url": "https://raw.githubusercontent.com/CSSLab/maia3/1e13597c42d4858b7cfd7cfdae01e297263364b2/requirements.txt"
-      }
     }
   },
   "python": "3.12.16",

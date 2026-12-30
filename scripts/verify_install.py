@@ -20,7 +20,6 @@ for package in (
     "pyjwt",
     "chess",
     "python-chess",
-    "maia3",
     "fastapi",
     "pydantic",
     "uvicorn",
@@ -28,9 +27,6 @@ for package in (
     "openai",
     "google-genai",
     "pytest",
-    "torch",
-    "numpy",
-    "huggingface-hub",
     "pyyaml",
     "jsonschema",
 ):
@@ -39,12 +35,9 @@ for package in (
     )
     import_module(module)
     print(f"{package}=={metadata.version(package)}")
-for module in ("chess.pgn", "chess.syzygy", "chess.engine", "maia3.models", "maia3.dataset"):
+for module in ("chess.pgn", "chess.syzygy", "chess.engine"):
     import_module(module)
 if metadata.version("chess") != "1.11.2" or metadata.version("python-chess") != "1.999":
     raise RuntimeError("unexpected chess package combination")
-direct = json.loads(metadata.distribution("maia3").read_text("direct_url.json"))
-if direct["vcs_info"]["commit_id"] != lock["maia3"]["commit"]:
-    raise RuntimeError("Maia-3 revision mismatch")
 load_settings()
-print("Imports, pinned Maia-3 revision and settings OK")
+print("Imports and settings OK")

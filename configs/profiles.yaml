@@ -11,7 +11,6 @@ profiles:
     hash_mb: 64
     isolated_hash_reset: true
     proof_max_plies: 0
-    maia_models: [maia3-5m]
     device: cpu
   balanced:
     provisional_uncalibrated: true
@@ -23,7 +22,6 @@ profiles:
     hash_mb: 128
     isolated_hash_reset: true
     proof_max_plies: 4
-    maia_models: [maia3-5m, maia3-23m]
     device: cpu
   deep:
     provisional_uncalibrated: true
@@ -35,7 +33,6 @@ profiles:
     hash_mb: 256
     isolated_hash_reset: true
     proof_max_plies: 6
-    maia_models: [maia3-23m, maia3-79m]
     device: cpu
   maximum:
     provisional_uncalibrated: true
@@ -47,11 +44,9 @@ profiles:
     hash_mb: 512
     isolated_hash_reset: true
     proof_max_plies: 8
-    maia_models: [maia3-79m]
     device: cpu
 experimental_features:
   pv_entropy: {enabled_by_default: false}
-  v_hk: {enabled_by_default: false}
   voi_scheduler: {enabled_by_default: false}
   binprop_motifs: {enabled_by_default: false}
   residual_style: {enabled_by_default: false}

@@ -9,10 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.app.contracts.common import MoveLabel, Side
 from backend.app.contracts.dossier import BoardArrow
 
-SparringEngineChoice = Literal["maia3", "stockfish_local"]
+SparringEngineChoice = Literal["stockfish_local"]
 SparringMoveSource = Literal[
     "opening_book_weakness",
-    "maia3",
     "stockfish_local",
     "stockfish_fallback",
 ]
@@ -20,10 +19,8 @@ SparringMoveSource = Literal[
 
 class CoachEngineConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-    engine_type: Literal["maia", "stockfish"]
+    engine_type: Literal["stockfish"]
     default_elo: int = Field(ge=600, le=2400)
-    temperature: float = Field(gt=0)
-    top_p: float = Field(gt=0, le=1)
 
 
 class CoachRegistryEntry(BaseModel):

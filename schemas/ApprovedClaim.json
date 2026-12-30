@@ -6,8 +6,7 @@
         "FOR_ALL",
         "EXACTLY_ONE",
         "AT_LEAST_ONE",
-        "SOME_EXAMINED",
-        "POLICY_EXPECTATION"
+        "SOME_EXAMINED"
       ],
       "title": "Quantifier",
       "type": "string"

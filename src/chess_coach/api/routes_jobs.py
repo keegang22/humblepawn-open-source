@@ -20,7 +20,7 @@ from ..contracts.audit import CapabilityStatus
 from ..contracts.epistemic import RankingVerdict
 from .authorization import JobOwner
 from .responses import BenchmarkResponse, CoachingPublication, Envelope, JobCancellation, JobProgress
-from .runtime import _get_or_init_maia, _get_or_init_stockfish
+from .runtime import _get_or_init_stockfish
 
 router = APIRouter()
 
@@ -306,14 +306,12 @@ def compute_capability_status(app_state: Any) -> CapabilityStatus:
     board = chess.Board()
     rules_ok = board.is_valid() and bool(board.legal_moves)
     pool = _get_or_init_stockfish(app_state)
-    engine = _get_or_init_maia(app_state)
     tablebase = getattr(app_state, "tablebase", None)
     providers = getattr(app_state, "provider_selection", None)
     return CapabilityStatus(
         rules="AVAILABLE" if rules_ok else "UNAVAILABLE",
         stockfish="AVAILABLE" if pool is not None else "UNAVAILABLE",
         syzygy="AVAILABLE" if tablebase is not None and tablebase.available else "UNAVAILABLE",
-        maia3="AVAILABLE" if engine is not None else "UNAVAILABLE",
         openai="AVAILABLE" if providers and providers.available("openai") else "UNAVAILABLE",
         gemini="AVAILABLE" if providers and providers.available("gemini") else "UNAVAILABLE",
         checksums=app_state.verified_assets,
@@ -419,7 +417,6 @@ class BenchmarkRunRequest(BaseModel):
 
     max_fixtures_per_split: int | None = Field(default=3, ge=1, le=23)
     use_stockfish: bool = True
-    use_maia3: bool = True
     sf_node_budget: int = Field(default=8_000, ge=1_000, le=250_000)
 
 
@@ -438,7 +435,6 @@ def run_benchmark_endpoint(req: BenchmarkRunRequest) -> dict[str, Any]:
             max_fixtures_per_split=req.max_fixtures_per_split,
             output_dir=None,
             use_stockfish=req.use_stockfish,
-            use_maia3=req.use_maia3,
             sf_node_budget=req.sf_node_budget,
         ))
     finally:

@@ -15,7 +15,6 @@ from backend.app.db import get_connection, get_critical_moment, get_game, get_ga
 from backend.app.persistence.games import store_coaching_if_current
 from backend.app.pricing import ProviderName
 from backend.app.schemas import (
-    ClientMaiaCalibrationPayload,
     ExplainResponse,
     UsageCostBreakdown,
 )
@@ -44,7 +43,6 @@ class CoachingContext:
 def explain_one(
     context: CoachingContext, moment: dict[str, Any], *, refresh: bool,
     endpoint: str, ephemeral: dict[str, Any] | None = None,
-    maia_calibration: ClientMaiaCalibrationPayload | None = None,
 ) -> ExplainResponse:
     game_id = str(moment["game_id"])
     ply = int(moment["ply"])
@@ -68,7 +66,7 @@ def explain_one(
         cache = prepare_coaching(
             current, analysis, user_id=context.user_id, user_elo=context.user_elo, leaks=context.leaks,
             provider=context.provider, model=context.model, engine_sha256=context.engine_sha256,
-            ephemeral=ephemeral is not None, calibration=maia_calibration,
+            ephemeral=ephemeral is not None,
         )
     except ValueError:
         raise HTTPException(409, "Inconsistent coaching data. Analyze the game again.") from None

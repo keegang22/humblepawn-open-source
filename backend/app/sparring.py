@@ -1,4 +1,4 @@
-"""Live sparring orchestration combining weak-opening targeting, Maia-3, Stockfish fallback, and Spot64."""
+"""Live sparring orchestration combining weak-opening targeting, Stockfish replies, and Spot64."""
 
 from __future__ import annotations
 
@@ -33,9 +33,7 @@ from backend.app.db import (
     _user_scope_clause,
     adapt_query,
     get_connection,
-    get_user_settings,
 )
-from backend.app.engines.maia_client import MaiaClient
 from backend.app.engines.stockfish_pool import (
     AnalysisProfile,
     InvalidMoveError,
@@ -62,8 +60,7 @@ from backend.app.schemas import (
 
 logger = logging.getLogger(__name__)
 
-MAIA_SPARRING_TEMPERATURE = 0.8
-MAIA_SPARRING_TOP_P = 0.95
+DEFAULT_COACH_ID = "stockfish_bot"
 TAKE_BACK_WIN_PCT_THRESHOLD = 10.0
 TAKE_BACK_CHECK_DEPTH = 12
 MAX_SPOT64_FRAMES = 12
@@ -379,7 +376,6 @@ def build_spot64_frames(
         label=label,
         eval_before=eval_before,
         eval_after=eval_after,
-        maia_client=None,
     )
 
     board_after = board_before.copy(stack=False)
@@ -586,34 +582,17 @@ def _choose_bot_move(
     db_path: Path,
     user_color: Side,
     bot_elo: int,
-    user_elo: int,
     target_weakest_openings: bool,
-    maia_client: MaiaClient | None,
     stockfish_pool: StockfishPool,
-    coach: CoachRegistryEntry,
     user_id: str | None = None,
 ) -> tuple[chess.Move, SparringMoveSource, str | None, str | None]:
-    """Select the bot's reply: weak-opening book -> Maia-3 (T=0.8, TopP=0.95) -> Stockfish fallback."""
+    """Select the bot's reply: weak-opening book, then skill-limited Stockfish."""
     if target_weakest_openings and is_opening_book_position(board):
         with closing(get_connection(db_path)) as conn:
             pick = find_weakest_opening_move(conn, board, user_color, user_id=user_id)
         if pick is not None:
             move = validate_move(board, pick.move_uci)
             return move, "opening_book_weakness", pick.opening_name, pick.opening_eco
-
-    if coach.engine_config.engine_type == "maia" and maia_client is not None:
-        maia_uci = maia_client.play_move(
-            board,
-            self_elo=bot_elo,
-            oppo_elo=user_elo,
-            temperature=coach.engine_config.temperature,
-            top_p=coach.engine_config.top_p,
-        )
-        if maia_uci is not None:
-            try:
-                return validate_move(board, maia_uci), "maia3", None, None
-            except InvalidMoveError:
-                logger.warning("Maia returned an illegal move. Asking Stockfish for a legal reply.")
 
     sf_uci = stockfish_pool.play_limited_move(board.fen(), bot_elo)
     if sf_uci is not None:
@@ -627,14 +606,11 @@ def start_sparring_session(
     *,
     db_path: Path,
     stockfish_pool: StockfishPool,
-    maia_client: MaiaClient | None,
     user_id: str | None = None,
 ) -> SparringStartResponse:
     """Initialize a new sparring game and play White's first move if the user chose Black."""
-    coach = active_coach(payload.coach_id or "maia_bot")
+    active_coach(payload.coach_id or DEFAULT_COACH_ID)
     with closing(get_connection(db_path)) as conn:
-        settings = get_user_settings(conn, user_id=user_id)
-        user_elo = int(settings["user_elo"])
         preview_pick = (
             find_weakest_opening_move(conn, chess.Board(), payload.user_color, user_id=user_id)
             if payload.target_weakest_openings
@@ -710,11 +686,8 @@ def start_sparring_session(
                 db_path=db_path,
                 user_color=payload.user_color,
                 bot_elo=payload.bot_elo,
-                user_elo=user_elo,
                 target_weakest_openings=payload.target_weakest_openings,
-                maia_client=maia_client,
                 stockfish_pool=stockfish_pool,
-                coach=coach,
                 user_id=user_id,
             )
             bot_move_uci = bot_move.uci()
@@ -767,14 +740,13 @@ def handle_sparring_move(
     *,
     db_path: Path,
     stockfish_pool: StockfishPool,
-    maia_client: MaiaClient | None,
     genai_client: Any | None = None,
     take_back_depth: int = TAKE_BACK_CHECK_DEPTH,
     spot64_timeout_seconds: float = SPOT64_TIMEOUT_SECONDS,
     user_id: str | None = None,
 ) -> SparringMoveResponse:
     """Validate a user move, run optional fast take-back check with Spot64 hints, and reply."""
-    coach = active_coach(payload.coach_id or "maia_bot")
+    coach = active_coach(payload.coach_id or DEFAULT_COACH_ID)
     board_before, prior_moves_uci = _replay_or_validate_board(payload.fen, payload.moves_uci)
     expected_turn = chess.WHITE if payload.user_color == "white" else chess.BLACK
     if board_before.turn != expected_turn:
@@ -967,19 +939,13 @@ def handle_sparring_move(
             result="*",
         )
     else:
-        with closing(get_connection(db_path)) as conn:
-            user_elo = int(get_user_settings(conn, user_id=user_id)["user_elo"])
-
         bot_move, bot_source, targeted_name, targeted_eco = _choose_bot_move(
             board=board_after_user,
             db_path=db_path,
             user_color=payload.user_color,
             bot_elo=payload.bot_elo,
-            user_elo=user_elo,
             target_weakest_openings=payload.target_weakest_openings,
-            maia_client=maia_client,
             stockfish_pool=stockfish_pool,
-            coach=coach,
             user_id=user_id,
         )
     bot_move_uci = bot_move.uci()

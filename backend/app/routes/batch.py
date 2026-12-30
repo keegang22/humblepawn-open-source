@@ -89,7 +89,7 @@ async def batch_import_games(
             )
 
     context = AnalysisContext(
-        resolved_db, state.stockfish_pool, state.maia_client,
+        resolved_db, state.stockfish_pool,
         state.fast_profile, state.focused_profile, uid, elo,
         player_model_store=getattr(state, "player_model_store", None),
     )
@@ -174,7 +174,7 @@ async def start_job(request: Request, selection: ArchiveSelection, job_id: str |
     lease = import_jobs.claim(state.db_path, uid or "", selection, job_id)
     if not lease:
         raise HTTPException(409, "An import already exists or is still pausing. Refresh and resume it.")
-    context = AnalysisContext(state.db_path, state.stockfish_pool, state.maia_client,
+    context = AnalysisContext(state.db_path, state.stockfish_pool,
                               state.fast_profile, state.focused_profile, uid, elo,
                               player_model_store=getattr(state, "player_model_store", None))
     stop = Event()

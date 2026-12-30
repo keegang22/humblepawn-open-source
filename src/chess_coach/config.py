@@ -19,7 +19,6 @@ from pydantic import (
 )
 
 from .contracts.epistemic import Digest, Probability
-from .contracts.oracles import ModelVariant
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / "artifacts/local"
@@ -61,7 +60,6 @@ class Profile(Settings):
     hash_mb: PositiveInt
     isolated_hash_reset: Literal[True]
     proof_max_plies: Literal[0, 4, 6, 8]
-    maia_models: tuple[ModelVariant, ...] = Field(min_length=1)
     device: Literal["cpu"]
 
 
@@ -73,8 +71,8 @@ class Profiles(Settings):
     provisional_uncalibrated: Literal[True]
     profiles: dict[Literal["fast", "balanced", "deep", "maximum"], Profile] = Field(min_length=4)
     experimental_features: dict[
-        Literal["pv_entropy", "v_hk", "voi_scheduler", "binprop_motifs", "residual_style"], Flag
-    ] = Field(min_length=5)
+        Literal["pv_entropy", "voi_scheduler", "binprop_motifs", "residual_style"], Flag
+    ] = Field(min_length=4)
 
 
 class Thresholds(Settings):
@@ -83,13 +81,9 @@ class Thresholds(Settings):
     subtle_floor_e: Probability
     stable_subtle_cp: tuple[PositiveInt, PositiveInt]
     max_confirmation_gap_drift_e: Probability
-    retained_reply_mass: Probability
-    top_replies: PositiveInt
-    preserve_omitted_mass: Literal[True]
     objective_loss_e_bands: tuple[Probability, Probability]
     outcome_expected_score_bands: tuple[Probability, Probability]
-    findability_mass_bands: tuple[Probability, Probability]
-    severity: dict[str, str] = Field(min_length=7, max_length=7)
+    severity: dict[str, str] = Field(min_length=6, max_length=6)
     missing_axis: Literal["UNKNOWN"]
 
 
@@ -169,7 +163,7 @@ def load_settings() -> Configuration:
 
 
 class Asset(Settings):
-    kind: Literal["stockfish", "maia3", "source"]
+    kind: Literal["stockfish", "source"]
     url: HttpUrl
     revision: str = Field(pattern=r"^[0-9a-f]{40}$")
     sha256: Digest
@@ -227,7 +221,6 @@ def verify_local(
             verified[name] = verify_file(path, expected[name])
     if require_defaults:
         binary = Path(locked[native_archive()].member).name
-        missing = {binary, "maia3-5m.pt"} - verified.keys()
-        if missing:
-            raise FileNotFoundError("missing local artifacts: " + ", ".join(sorted(missing)))
+        if binary not in verified:
+            raise FileNotFoundError("missing local artifacts: " + binary)
     return verified

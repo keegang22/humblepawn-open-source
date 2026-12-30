@@ -1,13 +1,10 @@
-"""Search, evaluation and human-policy interchange contracts."""
+"""Search and evaluation interchange contracts."""
 
-from math import isclose
 from typing import Annotated, Literal, Self
 
 from pydantic import (
     Field,
-    NonNegativeFloat,
     NonNegativeInt,
-    PositiveFloat,
     PositiveInt,
     model_validator,
 )
@@ -28,7 +25,6 @@ from .epistemic import (
 
 Bound = Literal["EXACT", "LOWERBOUND", "UPPERBOUND"]
 Permille = Annotated[int, Field(strict=True, ge=0, le=1000)]
-ModelVariant = Literal["maia3-5m", "maia3-23m", "maia3-79m"]
 
 
 class EngineConfiguration(FrozenContract):
@@ -167,105 +163,7 @@ class CandidateMove(FrozenContract):
     confirmed_eval: EvaluationScore | None
     confirmed_search_id: str | None
     pv: PrincipalVariation | None
-    human_prob_raw: Probability | None
-    human_prob_calibrated: Probability | None
     is_played_move: bool
-
-
-class HumanPolicy(FrozenContract):
-    policy_id: Identifier
-    history_id: Digest
-    model_variant: ModelVariant
-    checkpoint_sha256: Digest
-    self_elo: int
-    oppo_elo: int
-    is_hypothetical_elo: bool
-    history_frames_used: int = Field(ge=0, le=8)
-    raw_legal_probs: dict[Uci, Probability]
-    raw_legal_log_probs: dict[Uci, float]
-    calibrated_legal_probs: dict[Uci, Probability] | None
-    calibration_temperature: PositiveFloat | None
-    temperature_adjusted_probs: dict[Uci, Probability] | None
-    sampled_move_uci: Uci | None
-    value_head_wdl: WDLDistribution | None
-    status: Literal["AVAILABLE", "UNAVAILABLE"]
-    evidence_tag: EvidenceTag
-
-    @model_validator(mode="after")
-    def validate_policy(self) -> Self:
-        raw = self.raw_legal_probs
-        if raw.keys() != self.raw_legal_log_probs.keys():
-            raise ValueError("probability and log-probability moves differ")
-        if self.status == "UNAVAILABLE":
-            if raw or any(
-                v is not None
-                for v in (
-                    self.calibrated_legal_probs,
-                    self.temperature_adjusted_probs,
-                    self.sampled_move_uci,
-                    self.value_head_wdl,
-                )
-            ):
-                raise ValueError("unavailable policy cannot carry predictions")
-            return self
-        if self.evidence_tag.source != Source.HUMAN_POLICY_MODEL:
-            raise ValueError("available policy requires model provenance")
-        for dist in (raw, self.calibrated_legal_probs, self.temperature_adjusted_probs):
-            if dist is not None and (
-                dist.keys() != raw.keys() or not isclose(sum(dist.values()), 1, abs_tol=1e-6)
-            ):
-                raise ValueError("policy distributions must normalize over the same moves")
-        if self.sampled_move_uci is not None and self.sampled_move_uci not in raw:
-            raise ValueError("sampled move outside policy")
-        return self
-
-
-class PolicyCoverage(FrozenContract):
-    confirmed_acceptable_uci: tuple[Uci, ...]
-    confirmed_unacceptable_uci: tuple[Uci, ...]
-    unclassified_uci: tuple[Uci, ...]
-    f_good_lower: Probability
-    f_good_upper: Probability
-    mass_acceptable: Probability
-    mass_unacceptable: Probability
-    mass_unclassified: Probability
-    reference_action_id: Identifier
-    acceptance_policy_id: Identifier
-
-    @model_validator(mode="after")
-    def validate_partition(self) -> Self:
-        moves = (
-            self.confirmed_acceptable_uci + self.confirmed_unacceptable_uci + self.unclassified_uci
-        )
-        if len(moves) != len(set(moves)):
-            raise ValueError("move groups overlap")
-        if not isclose(
-            self.mass_acceptable + self.mass_unacceptable + self.mass_unclassified, 1, abs_tol=1e-6
-        ):
-            raise ValueError("coverage mass must sum to one")
-        if self.f_good_lower > self.f_good_upper:
-            raise ValueError("inverted coverage interval")
-        return self
-
-
-class PracticalValue(FrozenContract):
-    action_id: Identifier
-    retained_reply_count: NonNegativeInt
-    omitted_probability_mass: Probability
-    v_h1_lower: Probability
-    v_h1_upper: Probability
-    v_h1_point_retained: Probability
-    entropy_bits: NonNegativeFloat
-    surprisal_bits: NonNegativeFloat | None
-    is_zero_prob: bool
-    pv_variation_entropy_bits: NonNegativeFloat | None
-    adversarial_safety_certified: Literal[False] = False
-
-    @model_validator(mode="after")
-    def validate_interval(self) -> Self:
-        if self.v_h1_lower > self.v_h1_upper:
-            raise ValueError("inverted practical interval")
-        return self
 
 
 class RegretBounds(FrozenContract):

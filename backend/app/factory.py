@@ -16,7 +16,6 @@ from backend.app.auth import load_or_create_jwt_secret
 from backend.app.config import APP_NAME
 from backend.app.crypto import KeyVault
 from backend.app.db import init_db
-from backend.app.engines.maia_client import MaiaClient
 from backend.app.engines.stockfish_pool import AnalysisProfile, StockfishPool
 from backend.app.services.coaching_cache import OrdinaryCoachingCache
 from backend.app.services.player_model import build_player_model_store
@@ -34,7 +33,6 @@ def create_app(
     *,
     db_path: Path | str | None = None,
     stockfish_pool: StockfishPool | None = None,
-    maia_client: MaiaClient | None = None,
     genai_client: Any | None = None,
     openai_client: Any | None = None,
     http_client: httpx.Client | None = None,
@@ -52,14 +50,11 @@ def create_app(
         resolved_db = await asyncio.to_thread(init_db, db_path)
         owns_pool = stockfish_pool is None
         pool = stockfish_pool if stockfish_pool is not None else StockfishPool(db_path=resolved_db)
-        maia = maia_client if maia_client is not None else MaiaClient()
-        owns_maia = maia_client is None
         resolved_vault = key_vault or KeyVault(env_path=env_path)
         resolved_jwt_secret = jwt_secret or load_or_create_jwt_secret(env_path=env_path)
         await asyncio.to_thread(pool.start)
         application.state.db_path = resolved_db
         application.state.stockfish_pool = pool
-        application.state.maia_client = maia
         application.state.genai_client = genai_client
         application.state.openai_client = openai_client
         application.state.http_client = http_client
@@ -97,8 +92,6 @@ def create_app(
                        if "task" in job and not job["task"].done()]
             if pending:
                 await asyncio.gather(*pending)
-            if owns_maia:
-                await asyncio.to_thread(maia.close)
             if owns_pool:
                 await asyncio.to_thread(pool.close)
 

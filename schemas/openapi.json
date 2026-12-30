@@ -97,11 +97,6 @@
             "title": "Is Ephemeral",
             "type": "boolean"
           },
-          "maia3_enabled": {
-            "default": false,
-            "title": "Maia3 Enabled",
-            "type": "boolean"
-          },
           "max_decisions": {
             "anyOf": [
               {
@@ -150,28 +145,12 @@
             "title": "Is Hypothetical Elo",
             "type": "boolean"
           },
-          "maia3_enabled": {
-            "default": true,
-            "title": "Maia3 Enabled",
-            "type": "boolean"
-          },
           "moves_uci": {
             "items": {
               "type": "string"
             },
             "title": "Moves Uci",
             "type": "array"
-          },
-          "oppo_elo": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Oppo Elo"
           },
           "played_move_uci": {
             "anyOf": [
@@ -354,7 +333,6 @@
               "OBSERVABLE_ACTION",
               "OBSERVABLE_CONSEQUENCE",
               "ATTRACTIVE_CHARACTERISTIC",
-              "MODEL_PREDICTED_TENDENCY",
               "PLAYER_SELF_REPORT",
               "POSSIBLE_MISCONCEPTION",
               "ESTABLISHED_KNOWLEDGE_GAP",
@@ -504,11 +482,6 @@
             "title": "Sf Node Budget",
             "type": "integer"
           },
-          "use_maia3": {
-            "default": true,
-            "title": "Use Maia3",
-            "type": "boolean"
-          },
           "use_stockfish": {
             "default": true,
             "title": "Use Stockfish",
@@ -565,32 +538,6 @@
             "title": "Discovery Sources",
             "type": "array"
           },
-          "human_prob_calibrated": {
-            "anyOf": [
-              {
-                "maximum": 1.0,
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Human Prob Calibrated"
-          },
-          "human_prob_raw": {
-            "anyOf": [
-              {
-                "maximum": 1.0,
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Human Prob Raw"
-          },
           "is_played_move": {
             "title": "Is Played Move",
             "type": "boolean"
@@ -619,8 +566,6 @@
           "confirmed_eval",
           "confirmed_search_id",
           "pv",
-          "human_prob_raw",
-          "human_prob_calibrated",
           "is_played_move"
         ],
         "title": "CandidateMove",
@@ -648,14 +593,6 @@
               "UNAVAILABLE"
             ],
             "title": "Gemini",
-            "type": "string"
-          },
-          "maia3": {
-            "enum": [
-              "AVAILABLE",
-              "UNAVAILABLE"
-            ],
-            "title": "Maia3",
             "type": "string"
           },
           "openai": {
@@ -701,7 +638,6 @@
           "rules",
           "stockfish",
           "syzygy",
-          "maia3",
           "openai",
           "gemini",
           "checksums"
@@ -882,28 +818,12 @@
             "title": "Is Hypothetical Elo",
             "type": "boolean"
           },
-          "maia3_enabled": {
-            "default": false,
-            "title": "Maia3 Enabled",
-            "type": "boolean"
-          },
           "moves_uci": {
             "items": {
               "type": "string"
             },
             "title": "Moves Uci",
             "type": "array"
-          },
-          "oppo_elo": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Oppo Elo"
           },
           "rule_config": {
             "$ref": "#/components/schemas/RuleConfiguration"
@@ -973,6 +893,17 @@
             "title": "Degradations",
             "type": "array"
           },
+          "explanation_notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation Notice"
+          },
           "falsification_reports": {
             "items": {
               "$ref": "#/components/schemas/FalsificationReport"
@@ -1004,13 +935,6 @@
             "title": "Probe Searches",
             "type": "array"
           },
-          "reply_policies": {
-            "items": {
-              "$ref": "#/components/schemas/HumanPolicy"
-            },
-            "title": "Reply Policies",
-            "type": "array"
-          },
           "reply_searches": {
             "items": {
               "$ref": "#/components/schemas/SearchResult"
@@ -1021,11 +945,11 @@
         },
         "required": [
           "coaching",
+          "explanation_notice",
           "comparison",
           "pair_searches",
           "reply_searches",
           "probe_searches",
-          "reply_policies",
           "degradations",
           "falsification_reports",
           "hypotheses",
@@ -1414,62 +1338,6 @@
           "reference_line_uci"
         ],
         "title": "DiagnosisSubmitRequest",
-        "type": "object"
-      },
-      "Difficulty": {
-        "additionalProperties": false,
-        "description": "How hard the decision is for a modelled player. Never a winning probability.",
-        "properties": {
-          "policy_coverage": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PolicyCoverage"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "practical_meaning": {
-            "const": "EXPECTED_ENGINE_QUALITY_UNDER_MODELED_OPPONENT",
-            "title": "Practical Meaning",
-            "type": "string"
-          },
-          "practical_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Practical Reason"
-          },
-          "practical_status": {
-            "enum": [
-              "AVAILABLE",
-              "UNAVAILABLE"
-            ],
-            "title": "Practical Status",
-            "type": "string"
-          },
-          "practical_values": {
-            "items": {
-              "$ref": "#/components/schemas/PracticalValue"
-            },
-            "title": "Practical Values",
-            "type": "array"
-          }
-        },
-        "required": [
-          "policy_coverage",
-          "practical_status",
-          "practical_reason",
-          "practical_meaning",
-          "practical_values"
-        ],
-        "title": "Difficulty",
         "type": "object"
       },
       "DrawClaimReason": {
@@ -2868,7 +2736,6 @@
           "degradation_tier": {
             "enum": [
               "RULES_ONLY",
-              "OBJECTIVE_ONLY",
               "FULL_DETERMINISTIC",
               "LLM_ASSISTED_PLANNING"
             ],
@@ -2881,6 +2748,27 @@
             },
             "title": "Degradations",
             "type": "array"
+          },
+          "explanation_notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation Notice"
+          },
+          "forced_mate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "played_move_uci": {
             "anyOf": [
@@ -2926,7 +2814,9 @@
           "degradation_tier",
           "degradations",
           "severity",
+          "forced_mate",
           "coaching",
+          "explanation_notice",
           "search_statuses"
         ],
         "title": "GameDecision",
@@ -2980,7 +2870,6 @@
               {
                 "enum": [
                   "RULES_ONLY",
-                  "OBJECTIVE_ONLY",
                   "FULL_DETERMINISTIC",
                   "LLM_ASSISTED_PLANNING"
                 ],
@@ -3105,182 +2994,6 @@
           "negative_distractor_uci"
         ],
         "title": "GenerateExercisesRequest",
-        "type": "object"
-      },
-      "HumanPolicy": {
-        "additionalProperties": false,
-        "properties": {
-          "calibrated_legal_probs": {
-            "anyOf": [
-              {
-                "patternProperties": {
-                  "^[a-h][1-8][a-h][1-8][qrbn]?$": {
-                    "maximum": 1.0,
-                    "minimum": 0.0,
-                    "type": "number"
-                  }
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Calibrated Legal Probs"
-          },
-          "calibration_temperature": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Calibration Temperature"
-          },
-          "checkpoint_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Checkpoint Sha256",
-            "type": "string"
-          },
-          "evidence_tag": {
-            "$ref": "#/components/schemas/EvidenceTag"
-          },
-          "history_frames_used": {
-            "maximum": 8.0,
-            "minimum": 0.0,
-            "title": "History Frames Used",
-            "type": "integer"
-          },
-          "history_id": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "History Id",
-            "type": "string"
-          },
-          "is_hypothetical_elo": {
-            "title": "Is Hypothetical Elo",
-            "type": "boolean"
-          },
-          "model_variant": {
-            "enum": [
-              "maia3-5m",
-              "maia3-23m",
-              "maia3-79m"
-            ],
-            "title": "Model Variant",
-            "type": "string"
-          },
-          "oppo_elo": {
-            "title": "Oppo Elo",
-            "type": "integer"
-          },
-          "policy_id": {
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Policy Id",
-            "type": "string"
-          },
-          "raw_legal_log_probs": {
-            "patternProperties": {
-              "^[a-h][1-8][a-h][1-8][qrbn]?$": {
-                "type": "number"
-              }
-            },
-            "title": "Raw Legal Log Probs",
-            "type": "object"
-          },
-          "raw_legal_probs": {
-            "patternProperties": {
-              "^[a-h][1-8][a-h][1-8][qrbn]?$": {
-                "maximum": 1.0,
-                "minimum": 0.0,
-                "type": "number"
-              }
-            },
-            "title": "Raw Legal Probs",
-            "type": "object"
-          },
-          "sampled_move_uci": {
-            "anyOf": [
-              {
-                "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sampled Move Uci"
-          },
-          "schema_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
-            "title": "Schema Version",
-            "type": "string"
-          },
-          "self_elo": {
-            "title": "Self Elo",
-            "type": "integer"
-          },
-          "status": {
-            "enum": [
-              "AVAILABLE",
-              "UNAVAILABLE"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "temperature_adjusted_probs": {
-            "anyOf": [
-              {
-                "patternProperties": {
-                  "^[a-h][1-8][a-h][1-8][qrbn]?$": {
-                    "maximum": 1.0,
-                    "minimum": 0.0,
-                    "type": "number"
-                  }
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Temperature Adjusted Probs"
-          },
-          "value_head_wdl": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WDLDistribution"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "policy_id",
-          "history_id",
-          "model_variant",
-          "checkpoint_sha256",
-          "self_elo",
-          "oppo_elo",
-          "is_hypothetical_elo",
-          "history_frames_used",
-          "raw_legal_probs",
-          "raw_legal_log_probs",
-          "calibrated_legal_probs",
-          "calibration_temperature",
-          "temperature_adjusted_probs",
-          "sampled_move_uci",
-          "value_head_wdl",
-          "status",
-          "evidence_tag"
-        ],
-        "title": "HumanPolicy",
         "type": "object"
       },
       "JobAccepted": {
@@ -3456,77 +3169,6 @@
         "type": "object"
       },
       "JsonValue": {},
-      "Maia3PolicyRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "calibration_temperature": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Calibration Temperature"
-          },
-          "fen": {
-            "title": "Fen",
-            "type": "string"
-          },
-          "is_hypothetical_elo": {
-            "default": false,
-            "title": "Is Hypothetical Elo",
-            "type": "boolean"
-          },
-          "moves_uci": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Moves Uci",
-            "type": "array"
-          },
-          "oppo_elo": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Oppo Elo"
-          },
-          "self_elo": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Self Elo"
-          },
-          "target_move_uci": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Move Uci"
-          }
-        },
-        "required": [
-          "fen"
-        ],
-        "title": "Maia3PolicyRequest",
-        "type": "object"
-      },
       "MechanismStatus": {
         "enum": [
           "VERIFIED_BOARD_DIFFERENCE",
@@ -3660,154 +3302,6 @@
         "title": "PermittedClaimStrength",
         "type": "object"
       },
-      "PolicyCoverage": {
-        "additionalProperties": false,
-        "properties": {
-          "acceptance_policy_id": {
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Acceptance Policy Id",
-            "type": "string"
-          },
-          "confirmed_acceptable_uci": {
-            "items": {
-              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
-              "type": "string"
-            },
-            "title": "Confirmed Acceptable Uci",
-            "type": "array"
-          },
-          "confirmed_unacceptable_uci": {
-            "items": {
-              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
-              "type": "string"
-            },
-            "title": "Confirmed Unacceptable Uci",
-            "type": "array"
-          },
-          "f_good_lower": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "F Good Lower",
-            "type": "number"
-          },
-          "f_good_upper": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "F Good Upper",
-            "type": "number"
-          },
-          "mass_acceptable": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Mass Acceptable",
-            "type": "number"
-          },
-          "mass_unacceptable": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Mass Unacceptable",
-            "type": "number"
-          },
-          "mass_unclassified": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Mass Unclassified",
-            "type": "number"
-          },
-          "reference_action_id": {
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Reference Action Id",
-            "type": "string"
-          },
-          "schema_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
-            "title": "Schema Version",
-            "type": "string"
-          },
-          "unclassified_uci": {
-            "items": {
-              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
-              "type": "string"
-            },
-            "title": "Unclassified Uci",
-            "type": "array"
-          }
-        },
-        "required": [
-          "confirmed_acceptable_uci",
-          "confirmed_unacceptable_uci",
-          "unclassified_uci",
-          "f_good_lower",
-          "f_good_upper",
-          "mass_acceptable",
-          "mass_unacceptable",
-          "mass_unclassified",
-          "reference_action_id",
-          "acceptance_policy_id"
-        ],
-        "title": "PolicyCoverage",
-        "type": "object"
-      },
-      "PolicyResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "entropy_bits": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Entropy Bits"
-          },
-          "policy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HumanPolicy"
-              },
-              {
-                "$ref": "#/components/schemas/UnavailablePolicy"
-              }
-            ],
-            "title": "Policy"
-          },
-          "target_is_zero_prob": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Is Zero Prob"
-          },
-          "target_surprisal_bits": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Surprisal Bits"
-          }
-        },
-        "required": [
-          "policy",
-          "entropy_bits",
-          "target_surprisal_bits",
-          "target_is_zero_prob"
-        ],
-        "title": "PolicyResponse",
-        "type": "object"
-      },
       "PositionHistory": {
         "additionalProperties": false,
         "properties": {
@@ -3920,7 +3414,6 @@
           "degradation_tier": {
             "enum": [
               "RULES_ONLY",
-              "OBJECTIVE_ONLY",
               "FULL_DETERMINISTIC",
               "LLM_ASSISTED_PLANNING"
             ],
@@ -3939,31 +3432,35 @@
             "title": "Dependency Fingerprint",
             "type": "string"
           },
-          "difficulty": {
-            "$ref": "#/components/schemas/Difficulty"
-          },
-          "fen": {
-            "title": "Fen",
-            "type": "string"
-          },
-          "history_id": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "History Id",
-            "type": "string"
-          },
-          "human_policy": {
+          "explanation_notice": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/HumanPolicy"
-              },
-              {
-                "$ref": "#/components/schemas/UnavailablePolicy"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Human Policy"
+            "title": "Explanation Notice"
+          },
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "forced_mate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "History Id",
+            "type": "string"
           },
           "legal_actions": {
             "items": {
@@ -4018,8 +3515,8 @@
           "ranking_verdict",
           "objective",
           "coaching",
-          "human_policy",
-          "difficulty",
+          "explanation_notice",
+          "forced_mate",
           "tactics",
           "positional_features",
           "capabilities_used",
@@ -4232,105 +3729,6 @@
           "evidence_tag"
         ],
         "title": "PositionalFeature",
-        "type": "object"
-      },
-      "PracticalValue": {
-        "additionalProperties": false,
-        "properties": {
-          "action_id": {
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Action Id",
-            "type": "string"
-          },
-          "adversarial_safety_certified": {
-            "const": false,
-            "default": false,
-            "title": "Adversarial Safety Certified",
-            "type": "boolean"
-          },
-          "entropy_bits": {
-            "minimum": 0.0,
-            "title": "Entropy Bits",
-            "type": "number"
-          },
-          "is_zero_prob": {
-            "title": "Is Zero Prob",
-            "type": "boolean"
-          },
-          "omitted_probability_mass": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Omitted Probability Mass",
-            "type": "number"
-          },
-          "pv_variation_entropy_bits": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pv Variation Entropy Bits"
-          },
-          "retained_reply_count": {
-            "minimum": 0.0,
-            "title": "Retained Reply Count",
-            "type": "integer"
-          },
-          "schema_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
-            "title": "Schema Version",
-            "type": "string"
-          },
-          "surprisal_bits": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Surprisal Bits"
-          },
-          "v_h1_lower": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "V H1 Lower",
-            "type": "number"
-          },
-          "v_h1_point_retained": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "V H1 Point Retained",
-            "type": "number"
-          },
-          "v_h1_upper": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "V H1 Upper",
-            "type": "number"
-          }
-        },
-        "required": [
-          "action_id",
-          "retained_reply_count",
-          "omitted_probability_mass",
-          "v_h1_lower",
-          "v_h1_upper",
-          "v_h1_point_retained",
-          "entropy_bits",
-          "surprisal_bits",
-          "is_zero_prob",
-          "pv_variation_entropy_bits"
-        ],
-        "title": "PracticalValue",
         "type": "object"
       },
       "PrincipalVariation": {
@@ -4579,8 +3977,7 @@
           "FOR_ALL",
           "EXACTLY_ONE",
           "AT_LEAST_ONE",
-          "SOME_EXAMINED",
-          "POLICY_EXPECTATION"
+          "SOME_EXAMINED"
         ],
         "title": "Quantifier",
         "type": "string"
@@ -4773,7 +4170,6 @@
           "SPECIFIC_CONTINUATION",
           "EXAMINED_CONTINUATIONS",
           "ALL_LEGAL_RESPONSES",
-          "POLICY_WEIGHTED_CONTINUATIONS",
           "DECLARED_HORIZON",
           "SPECIFIC_PLAYER_HISTORY"
         ],
@@ -4974,7 +4370,7 @@
       },
       "SeverityBreakdown": {
         "additionalProperties": false,
-        "description": "Seven strictly orthogonal severity axes (Section 7 Algorithm 8, REQ-013).",
+        "description": "Six strictly orthogonal severity axes (Section 7 Algorithm 8, REQ-013).",
         "properties": {
           "conversion_difficulty": {
             "title": "Conversion Difficulty",
@@ -4986,10 +4382,6 @@
           },
           "educational_significance": {
             "title": "Educational Significance",
-            "type": "string"
-          },
-          "human_findability": {
-            "title": "Human Findability",
             "type": "string"
           },
           "objective_deterioration": {
@@ -5016,7 +4408,6 @@
           "tactical_consequence",
           "conversion_difficulty",
           "defensive_difficulty",
-          "human_findability",
           "educational_significance"
         ],
         "title": "SeverityBreakdown",
@@ -5029,7 +4420,6 @@
           "EXACT_TABLEBASE",
           "EXHAUSTIVE_PROOF",
           "STOCKFISH_SEARCH",
-          "HUMAN_POLICY_MODEL",
           "PLAYER_SELF_REPORT",
           "SYMBOLIC_DETECTOR",
           "EDUCATIONAL_RULE",
@@ -5054,7 +4444,6 @@
           "VERIFIED",
           "SEARCH_SUPPORTED",
           "SEARCH_STABLE",
-          "MODEL_PREDICTED",
           "CONDITIONAL",
           "HYPOTHESIZED",
           "REFUTED",
@@ -5160,6 +4549,98 @@
         "title": "TacticalBoardFact",
         "type": "object"
       },
+      "TacticalEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_square": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Actor Square",
+            "type": "string"
+          },
+          "attack_predicate_level": {
+            "maximum": 9.0,
+            "minimum": 1.0,
+            "title": "Attack Predicate Level",
+            "type": "integer"
+          },
+          "branch_id": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Branch Id",
+            "type": "string"
+          },
+          "concept_id": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "evidence_id": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "evidence_tag": {
+            "$ref": "#/components/schemas/EvidenceTag"
+          },
+          "position_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1.0.0",
+            "default": "1.0.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "see_net_material": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "See Net Material"
+          },
+          "tactically_validated_branch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tactically Validated Branch Id"
+          },
+          "target_squares": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Target Squares",
+            "type": "array"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "concept_id",
+          "position_id",
+          "branch_id",
+          "actor_square",
+          "target_squares",
+          "attack_predicate_level",
+          "see_net_material",
+          "tactically_validated_branch_id",
+          "evidence_tag"
+        ],
+        "title": "TacticalEvidence",
+        "type": "object"
+      },
       "TacticalProofRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5187,6 +4668,17 @@
             },
             "title": "Moves Uci",
             "type": "array"
+          },
+          "profile_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Name"
           },
           "prove_minimality": {
             "default": false,
@@ -5235,6 +4727,13 @@
             "title": "Double Attacks",
             "type": "array"
           },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/TacticalEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
           "mate_in_one": {
             "items": {
               "type": "string"
@@ -5254,76 +4753,10 @@
           "mate_in_one",
           "checking_moves",
           "double_attacks",
-          "validated"
+          "validated",
+          "evidence"
         ],
         "title": "Tactics",
-        "type": "object"
-      },
-      "UnavailablePolicy": {
-        "additionalProperties": false,
-        "properties": {
-          "calibrated_legal_probs": {
-            "title": "Calibrated Legal Probs",
-            "type": "null"
-          },
-          "checkpoint_sha256": {
-            "title": "Checkpoint Sha256",
-            "type": "null"
-          },
-          "history_id": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "History Id",
-            "type": "string"
-          },
-          "raw_legal_log_probs": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "title": "Raw Legal Log Probs",
-            "type": "object"
-          },
-          "raw_legal_probs": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "title": "Raw Legal Probs",
-            "type": "object"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "sampled_move_uci": {
-            "title": "Sampled Move Uci",
-            "type": "null"
-          },
-          "status": {
-            "const": "UNAVAILABLE",
-            "title": "Status",
-            "type": "string"
-          },
-          "temperature_adjusted_probs": {
-            "title": "Temperature Adjusted Probs",
-            "type": "null"
-          },
-          "value_head_wdl": {
-            "title": "Value Head Wdl",
-            "type": "null"
-          }
-        },
-        "required": [
-          "status",
-          "reason",
-          "history_id",
-          "checkpoint_sha256",
-          "raw_legal_probs",
-          "raw_legal_log_probs",
-          "calibrated_legal_probs",
-          "temperature_adjusted_probs",
-          "sampled_move_uci",
-          "value_head_wdl"
-        ],
-        "title": "UnavailablePolicy",
         "type": "object"
       },
       "VerificationResult": {
@@ -5692,7 +5125,7 @@
     },
     "/v1/analyze/position": {
       "post": {
-        "description": "Analyze a single position with clean 4-tier degradation.",
+        "description": "Analyze a single position with clean 3-tier degradation.",
         "operationId": "analyze_position_v1_analyze_position_post",
         "requestBody": {
           "content": {
@@ -7876,8 +7309,7 @@
                         "FOR_ALL",
                         "EXACTLY_ONE",
                         "AT_LEAST_ONE",
-                        "SOME_EXAMINED",
-                        "POLICY_EXPECTATION"
+                        "SOME_EXAMINED"
                       ],
                       "title": "Quantifier",
                       "type": "string"
@@ -7900,7 +7332,6 @@
                         "SPECIFIC_CONTINUATION",
                         "EXAMINED_CONTINUATIONS",
                         "ALL_LEGAL_RESPONSES",
-                        "POLICY_WEIGHTED_CONTINUATIONS",
                         "DECLARED_HORIZON",
                         "SPECIFIC_PLAYER_HISTORY"
                       ],
@@ -7914,7 +7345,6 @@
                         "EXACT_TABLEBASE",
                         "EXHAUSTIVE_PROOF",
                         "STOCKFISH_SEARCH",
-                        "HUMAN_POLICY_MODEL",
                         "PLAYER_SELF_REPORT",
                         "SYMBOLIC_DETECTOR",
                         "EDUCATIONAL_RULE",
@@ -7928,7 +7358,6 @@
                         "VERIFIED",
                         "SEARCH_SUPPORTED",
                         "SEARCH_STABLE",
-                        "MODEL_PREDICTED",
                         "CONDITIONAL",
                         "HYPOTHESIZED",
                         "REFUTED",
@@ -8267,115 +7696,6 @@
           }
         ],
         "summary": "Delete Player Data"
-      }
-    },
-    "/v1/policy/maia3": {
-      "post": {
-        "description": "Return legal-masked FP32 Maia-3 human policy distribution, or UNAVAILABLE cleanly.",
-        "operationId": "maia3_policy_v1_policy_maia3_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Maia3PolicyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PolicyResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundEnvelope"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "Maia3 Policy"
       }
     },
     "/v1/proof/tactical": {

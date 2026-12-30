@@ -12,7 +12,6 @@ from chess_coach.contracts.epistemic import EvalType
 from chess_coach.eval_norm import CERTIFIED_EVAL_TYPES
 from chess_coach.contracts.oracles import (
     EvaluationScore,
-    PolicyCoverage,
     RegretBounds,
     SearchStability,
 )
@@ -28,14 +27,13 @@ RegretKind = Literal[
 
 @dataclass(frozen=True)
 class SeverityBreakdown:
-    """Seven strictly orthogonal severity axes (Section 7 Algorithm 8, REQ-013)."""
+    """Six strictly orthogonal severity axes (Section 7 Algorithm 8, REQ-013)."""
 
     objective_deterioration: str
     outcome_transition: str
     tactical_consequence: str
     conversion_difficulty: str
     defensive_difficulty: str
-    human_findability: str
     educational_significance: str
     provisional_uncalibrated: bool = True
 
@@ -46,7 +44,6 @@ class SeverityBreakdown:
             "tactical_consequence": self.tactical_consequence,
             "conversion_difficulty": self.conversion_difficulty,
             "defensive_difficulty": self.defensive_difficulty,
-            "human_findability": self.human_findability,
             "educational_significance": self.educational_significance,
             "provisional_uncalibrated": self.provisional_uncalibrated,
         }
@@ -250,11 +247,10 @@ def classify_multi_axis_severity(
     played_eval: EvaluationScore | None = None,
     has_validated_tactical_consequence: bool | None = None,
     acceptable_alternative_count: int | None = None,
-    policy_coverage: PolicyCoverage | None = None,
     has_verified_teaching_concept: bool = False,
     thresholds: Thresholds | None = None,
 ) -> SeverityBreakdown:
-    """Classify decision significance across 7 strictly orthogonal axes (REQ-013)."""
+    """Classify decision significance across 6 strictly orthogonal axes (REQ-013)."""
     cfg = thresholds if thresholds is not None else load_settings().thresholds
     missing = cfg.missing_axis
 
@@ -330,17 +326,7 @@ def classify_multi_axis_severity(
             conv_axis = "NOT_WINNING"
             def_axis = "ALREADY_LOSING"
 
-    # 6. Human findability (coverage-aware interval when Maia-3 policy is available)
-    if policy_coverage is None:
-        find_axis = missing
-    elif policy_coverage.f_good_upper < cfg.findability_mass_bands[0]:
-        find_axis = "VERY_HARD_TO_FIND"
-    elif policy_coverage.f_good_lower >= cfg.findability_mass_bands[1]:
-        find_axis = "HIGH_FINDABILITY"
-    else:
-        find_axis = f"INTERVAL_{policy_coverage.f_good_lower:.2f}_{policy_coverage.f_good_upper:.2f}"
-
-    # 7. Educational significance (includes stable subtle 10-30 cp shifts with verified concepts!)
+    # 6. Educational significance (includes stable subtle 10-30 cp shifts with verified concepts!)
     cp_low, cp_high = cfg.stable_subtle_cp
     is_stable_subtle_cp = (
         regret is not None
@@ -366,7 +352,6 @@ def classify_multi_axis_severity(
         tactical_consequence=tactical_axis,
         conversion_difficulty=conv_axis,
         defensive_difficulty=def_axis,
-        human_findability=find_axis,
         educational_significance=edu_axis,
         provisional_uncalibrated=cfg.provisional_uncalibrated,
     )

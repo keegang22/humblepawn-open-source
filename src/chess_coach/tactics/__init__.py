@@ -941,6 +941,45 @@ def extract_tactical_evidence(
     return tuple(out)
 
 
+def sound_capture_evidence(
+    history: PositionHistory, capture_uci: str, *, validated_branch_id: str,
+) -> tuple[TacticalEvidence, ...]:
+    """Emit predicate 5 for a capture that an examined branch showed to be sound.
+
+    The caller names the branch. SEE is reported beside it and never decides anything.
+    """
+    concept_id = "defended_target_capture"
+    if concept_id not in load_settings().concepts_registry.active_concept_ids():
+        return ()
+    board = board_from_history(history)
+    move = chess.Move.from_uci(capture_uci)
+    if not board.is_legal(move) or not board.is_capture(move):
+        raise ValueError(f"{capture_uci!r} is not a legal capture in current position")
+    position_id = history.current_position.position_id
+    level = int(AttackPredicateLevel.TACTICALLY_SOUND_CAPTURE)
+    actor, target = chess.square_name(move.from_square), chess.square_name(move.to_square)
+    return (TacticalEvidence(
+        evidence_id=identity_digest(
+            "tactical_evidence", concept_id, position_id, validated_branch_id, actor, (target,), level),
+        concept_id=concept_id,
+        position_id=position_id,
+        branch_id=validated_branch_id,
+        actor_square=actor,
+        target_squares=(target,),
+        attack_predicate_level=level,
+        see_net_material=static_exchange_evaluation(board, move),
+        tactically_validated_branch_id=validated_branch_id,
+        evidence_tag=EvidenceTag(
+            source=Source.STOCKFISH_SEARCH,
+            scope=Scope.EXAMINED_CONTINUATIONS,
+            status=Status.SEARCH_SUPPORTED,
+            quantifier=Quantifier.SOME_EXAMINED,
+            relation=ExplanatoryRelation.CONDITIONAL_CONSEQUENCE,
+            conditions=(f"capture:{capture_uci}",),
+        ),
+    ),)
+
+
 __all__ = [
     "AttackPredicateLevel",
     "SettledLine",
@@ -970,5 +1009,6 @@ __all__ = [
     "opponent_threats",
     "persistent_material_delta_on_branch",
     "settle_line",
+    "sound_capture_evidence",
     "static_exchange_evaluation",
 ]

@@ -2,10 +2,30 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
+from typing import get_args
 
-from backend.app.contracts.sparring import MatchRevision, SavedMatch
+from backend.app.contracts.sparring import (
+    MatchRevision,
+    SavedMatch,
+    SparringEngineChoice,
+    SparringMoveSource,
+)
 from backend.app.persistence.adapter import adapt_query
+
+
+def _without_retired_engines(raw: str) -> str:
+    """A saved match can name an engine that has since been removed. Keep the game playable."""
+    match = json.loads(raw)
+    for section, field, known in (
+        ("settings", "engine_choice", get_args(SparringEngineChoice)),
+        ("position", "bot_move_source", get_args(SparringMoveSource)),
+    ):
+        values = match.get(section) if isinstance(match, dict) else None
+        if isinstance(values, dict) and isinstance(values.get(field), str) and values[field] not in known:
+            values[field] = None
+    return json.dumps(match)
 
 
 def get_match(
@@ -24,7 +44,7 @@ def get_match(
     ), (owner or "",)).fetchone()
     if row is None:
         return None
-    match = SavedMatch.model_validate_json(row["match_json"], strict=True)
+    match = SavedMatch.model_validate_json(_without_retired_engines(row["match_json"]), strict=True)
     if (match.session_id, match.revision) != (row["session_id"], row["revision"]):
         raise ValueError("Saved match revision mismatch")
     return match

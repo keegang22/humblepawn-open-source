@@ -22,15 +22,11 @@ def _mate_status_changed(line_before: EngineLine, line_after: EngineLine, mover:
     return False
 
 
-def _priority(candidate: CriticalMomentCandidate) -> tuple[int, float, float, float]:
-    # Compare errors within a band by disagreement and uncertainty. No arbitrary
+def _priority(candidate: CriticalMomentCandidate) -> tuple[int, float, float]:
+    # Compare errors within a band by uncertainty. No arbitrary
     # coefficients convert information in bits into expected game points.
     band = {"blunder": 3, "mistake": 2, "inaccuracy": 1}.get(candidate.label, 0)
-    divergence = candidate.policy_kl_bits or 0.0
-    entropy = candidate.human_entropy_bits
-    if entropy is None:
-        entropy = candidate.engine_entropy_bits
-    return band, divergence, entropy or 0.0, candidate.impact_score
+    return band, candidate.engine_entropy_bits or 0.0, candidate.impact_score
 
 
 def select_critical_moments(
@@ -66,14 +62,11 @@ def select_critical_moments(
             reasons.append(f"Expected points lost {item.expected_points_loss:.3f}")
         if mate_changed:
             reasons.append("Forced mate status changed")
-        if item.policy_kl_bits is not None:
-            reasons.append(f"Policy divergence {item.policy_kl_bits:.2f} bits")
         candidates.append(CriticalMomentCandidate(
             ply=item.ply, mover=item.mover, played_uci=item.played_uci, played_san=item.played_san,
             best_uci=item.best_uci, best_san=item.best_san, win_pct_before=item.win_pct_before,
             win_pct_after=item.win_pct_after, win_pct_drop=item.win_pct_drop,
             expected_points_loss=item.expected_points_loss, engine_entropy_bits=item.engine_entropy_bits,
-            human_entropy_bits=item.human_entropy_bits, policy_kl_bits=item.policy_kl_bits,
             win_pct_swing=swing, mate_changed=mate_changed, impact_score=loss,
             label=item.label, reason=" · ".join(reasons),
         ))

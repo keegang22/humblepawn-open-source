@@ -10,7 +10,13 @@ from backend.app.analysis.openings import identify_opening, is_opening_book_posi
 from backend.app.db import get_match
 from backend.app.engines.stockfish_pool import InvalidMoveError
 from backend.app.schemas import MatchRevision, SavedMatch, SparringStartResponse
-from backend.app.sparring import _build_pgn, _game_termination_status, _replay_or_validate_board
+from backend.app.sparring import (
+    DEFAULT_COACH_ID,
+    _build_pgn,
+    _game_termination_status,
+    _replay_or_validate_board,
+    active_coach,
+)
 
 
 def load_saved_match(
@@ -19,6 +25,13 @@ def load_saved_match(
     saved = get_match(conn, owner, lock_revision=lock_revision)
     if saved is not None:
         validate_saved_match(saved)
+        if saved.settings.coach_id is not None:
+            try:
+                active_coach(saved.settings.coach_id)
+            except InvalidMoveError:
+                # The chosen opponent has been retired. Continue against the default one.
+                settings = saved.settings.model_copy(update={"coach_id": DEFAULT_COACH_ID})
+                saved = saved.model_copy(update={"settings": settings})
     return saved
 
 

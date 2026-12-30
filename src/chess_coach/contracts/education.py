@@ -14,7 +14,6 @@ class BehavioralHypothesis(FrozenContract):
         "OBSERVABLE_ACTION",
         "OBSERVABLE_CONSEQUENCE",
         "ATTRACTIVE_CHARACTERISTIC",
-        "MODEL_PREDICTED_TENDENCY",
         "PLAYER_SELF_REPORT",
         "POSSIBLE_MISCONCEPTION",
         "ESTABLISHED_KNOWLEDGE_GAP",

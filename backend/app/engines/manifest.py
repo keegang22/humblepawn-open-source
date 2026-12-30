@@ -20,7 +20,7 @@ class Asset(BaseModel):
 
 class Tier(BaseModel):
     id: str
-    family: Literal["stockfish", "maia3"]
+    family: Literal["stockfish"]
     totalBytes: int = Field(gt=0)
     assets: list[Asset] = Field(min_length=1)
 
@@ -30,20 +30,16 @@ class EngineManifest(BaseModel):
     manifestVersion: str = Field(min_length=1)
     baseUrl: str
     stockfish: dict[str, Tier] = Field(min_length=1)
-    maia3: dict[str, Tier]
 
     @model_validator(mode="after")
     def check_inventory(self) -> EngineManifest:
-        if not {"maia3-5m", "maia3-23m"} <= self.maia3.keys():
-            raise ValueError("Missing required Maia-3 tier")
-        for family, tiers in (("maia3", self.maia3), ("stockfish", self.stockfish)):
-            for name, tier in tiers.items():
-                if tier.id != name or tier.family != family:
-                    raise ValueError("Tier identity mismatch")
-                if sum(asset.bytes for asset in tier.assets) != tier.totalBytes:
-                    raise ValueError("Tier byte count mismatch")
-                if any(not a.url.startswith(self.baseUrl.rstrip("/") + "/engines/") for a in tier.assets):
-                    raise ValueError("Asset outside the configured engine directory")
+        for name, tier in self.stockfish.items():
+            if tier.id != name:
+                raise ValueError("Tier identity mismatch")
+            if sum(asset.bytes for asset in tier.assets) != tier.totalBytes:
+                raise ValueError("Tier byte count mismatch")
+            if any(not a.url.startswith(self.baseUrl.rstrip("/") + "/engines/") for a in tier.assets):
+                raise ValueError("Asset outside the configured engine directory")
         return self
 
 

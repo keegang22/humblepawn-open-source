@@ -76,7 +76,7 @@ export function EngineEvidenceDetails({ engine }: { engine: EngineEvidence }) {
           {result.capabilities.stockfish === "UNAVAILABLE" && <p>Stockfish analysis is unavailable.</p>}
           {ranking && <p>{ranking}</p>}
           {result.sections.length === 0 && (
-            <p>The engine check found no mate, check, pin or double-attack difference to report for this move.</p>
+            <p>The engine check found no verified explanation to report for this move.</p>
           )}
           {result.sections.map((section, index) => (
             <div key={`${section.section}-${index}`}>

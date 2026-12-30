@@ -26,23 +26,31 @@ class CachedSearchPool:
 
     `slot` caps concurrent engine use and is taken only for a search that really runs.
     Setting `cancel` raises SearchCancelled from the current or next search.
+    `hash_mb` is this request's hash size. Leave it out to use the pool's own size.
     """
 
     def __init__(
         self, pool: StockfishPool, cache: ResultCache | None = None, *,
         slot: Callable[[], AbstractContextManager[None]] = nullcontext,
         cancel: threading.Event | None = None,
+        hash_mb: int | None = None,
     ) -> None:
         self._pool = pool
         self._cache = cache
         self._slot = slot
         self._cancel = cancel
+        self._hash_mb = hash_mb
         self.reused_nodes = 0
         self.searched_nodes = 0
 
     @property
     def engine_config(self) -> EngineConfiguration:
-        return self._pool.engine_config
+        config = self._pool.engine_config
+        return config if self._hash_mb is None else config.model_copy(update={"hash_mb": self._hash_mb})
+
+    @property
+    def binary_sha256(self) -> str:
+        return self._pool.engine_config.binary_sha256
 
     @property
     def ready(self) -> bool:
@@ -63,11 +71,13 @@ class CachedSearchPool:
             raise SearchCancelled("cancelled between searches")
 
         def search() -> SearchResult:
-            withdrawal = {} if self._cancel is None else {"cancel": self._cancel}
+            options = {} if self._cancel is None else {"cancel": self._cancel}
+            if self._hash_mb is not None:
+                options["hash_mb"] = self._hash_mb
             with self._slot():
                 result = self._pool.search_sync(
                     history, node_budget=node_budget, multipv=multipv, restricted_root_move=restricted_root_move,
-                    clear_hash=clear_hash, phase=phase, root_side=root_side, **withdrawal,
+                    clear_hash=clear_hash, phase=phase, root_side=root_side, **options,
                 )
             self.searched_nodes += result.nodes_searched
             return result

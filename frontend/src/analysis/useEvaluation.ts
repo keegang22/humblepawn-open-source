@@ -1,5 +1,5 @@
-/** Combines semantic arrow derivation, game win% lookup, and opt-in browser Stockfish/Maia-3 evaluation (paused under Active Recall). */
-import { useCallback, useMemo, useState } from "react";
+/** Combines semantic arrow derivation, game win% lookup, and opt-in browser Stockfish evaluation (paused under Active Recall). */
+import { useMemo, useState } from "react";
 import type { GameDetailResponse } from "../types/api";
 import {
   buildArrowsForMoment,
@@ -7,7 +7,6 @@ import {
   buildWhatIfArrows,
 } from "../utils/chessHelpers";
 import {
-  useBrowserMaia3,
   useBrowserStockfish,
   useEnginePreferences,
 } from "../engines/useBrowserEngines";
@@ -15,18 +14,18 @@ import { useToggle } from "../workspace/preferences";
 import type { Review } from "./useReview";
 
 export function useEvaluation(
-  review: Review, activeGame: GameDetailResponse | null, analysisElo: number, visible: boolean,
+  review: Review, activeGame: GameDetailResponse | null, visible: boolean,
 ) {
   const {
     activeCriticalMoment, activeRecallAttempt, activeRecallMode, activeWhatIfThread,
     clampedPly, displayedPosition, explorePosition, isRecallLocked, recallViewState,
-    variationPlayback, whatIfViewState, timeline,
+    variationPlayback, whatIfViewState,
   } = review;
   const [showRedArrows, setShowRedArrows] = useToggle("threats");
   const [showBlueArrows, setShowBlueArrows] = useToggle("plans");
   const [showGreenArrows, setShowGreenArrows] = useToggle("best");
 
-  // Optional browser-side R2-cached engine toggles (Stockfish OFF on load; Maia-3 persists per device)
+  // Optional browser-side R2-cached engine toggle (OFF on load)
   const {
     prefs: enginePrefs,
     quota: engineQuota,
@@ -34,14 +33,6 @@ export function useEvaluation(
     updatePrefs: updateEnginePrefs,
   } = useEnginePreferences();
   const [localStockfishEnabled, setLocalStockfishEnabled] = useState(false);
-  const localMaiaEnabled = enginePrefs.maiaEnabled;
-  const setLocalMaiaEnabled = useCallback(
-    (next: boolean | ((prev: boolean) => boolean)) => {
-      const resolved = typeof next === "function" ? next(enginePrefs.maiaEnabled) : next;
-      updateEnginePrefs({ maiaEnabled: resolved });
-    },
-    [enginePrefs.maiaEnabled, updateEnginePrefs],
-  );
   const semanticArrows = useMemo(() => {
     const visibility = {
       showRed: showRedArrows,
@@ -129,13 +120,6 @@ export function useEvaluation(
     variationPlayback,
   ]);
 
-  const analysisHistoryFens = useMemo(() => {
-    // Drop mainline history on branched positions so Maia-3 never conditions on unrelated moves.
-    if (explorePosition || variationPlayback || activeWhatIfThread) return [displayedPosition.fen];
-    const end = displayedPosition.ply + 1;
-    return timeline.slice(Math.max(0, end - 8), end).map((position) => position.fen);
-  }, [activeWhatIfThread, displayedPosition, explorePosition, timeline, variationPlayback]);
-
   const browserStockfish = useBrowserStockfish({
     enabled: localStockfishEnabled && visible && !isRecallLocked,
     fen: displayedPosition.fen,
@@ -144,19 +128,6 @@ export function useEvaluation(
     crossOriginIsolated,
     depth: 12,
     multipv: 3,
-  });
-
-  const browserMaia3 = useBrowserMaia3({
-    enabled: localMaiaEnabled && visible && !isRecallLocked,
-    fen: displayedPosition.fen,
-    historyFens: analysisHistoryFens,
-    selfElo: analysisElo,
-    oppoElo: analysisElo,
-    prefs: enginePrefs,
-    quota: engineQuota,
-    multipv: 5,
-    temperature: 0.0,
-    topP: 1.0,
   });
 
   const evalBarWinPctWhite =
@@ -170,8 +141,8 @@ export function useEvaluation(
   return {
     showRedArrows, setShowRedArrows, showBlueArrows, setShowBlueArrows, showGreenArrows,
     setShowGreenArrows, semanticArrows, evalBarSource, evalBarWinPctWhite, localStockfishEnabled,
-    setLocalStockfishEnabled, localMaiaEnabled, setLocalMaiaEnabled, browserStockfish, browserMaia3,
-    enginePrefs, engineQuota, updateEnginePrefs, analysisElo,
+    setLocalStockfishEnabled, browserStockfish,
+    enginePrefs, engineQuota, updateEnginePrefs,
   };
 }
 

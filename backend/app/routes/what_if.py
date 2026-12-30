@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 
-from backend.app.analysis.dossier import apply_client_maia_calibration, build_position_dossier
+from backend.app.analysis.dossier import build_position_dossier
 from backend.app.analysis.leaks import get_top_leak_descriptions
 from backend.app.analysis.win_accuracy import classify_move
 from backend.app.auth import check_rate_limit
@@ -16,7 +16,6 @@ from backend.app.coach.router import explain_critical_moment_with_usage, get_spe
 from backend.app.crypto import KeyVault
 from backend.app.db import get_connection, get_game, get_user_settings
 from backend.app.dependencies import _active_user_id, _get_ephemeral_entry, _resolve_byok_headers
-from backend.app.engines.maia_client import MaiaClient
 from backend.app.engines.stockfish_pool import (
     AnalysisProfile,
     InvalidMoveError,
@@ -45,7 +44,6 @@ async def what_if_refutation(
 ) -> WhatIfResponse:
     resolved_db: Path = request.app.state.db_path
     pool: StockfishPool = request.app.state.stockfish_pool
-    maia: MaiaClient | None = getattr(request.app.state, "maia_client", None)
     client = getattr(request.app.state, "genai_client", None)
     openai_client = getattr(request.app.state, "openai_client", None)
     vault: KeyVault | None = getattr(request.app.state, "key_vault", None)
@@ -115,10 +113,8 @@ async def what_if_refutation(
             opening_eco=game.get("opening_eco"),
             opening_name=game.get("opening_name"),
             user_elo=int(settings["user_elo"]),
-            maia_client=maia,
             recurring_leaks=top_leaks if not is_ephemeral else [],
         )
-        built, _ = apply_client_maia_calibration(built, payload.maia_calibration)
         return (
             built,
             best_uci,

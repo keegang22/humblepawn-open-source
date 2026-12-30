@@ -68,13 +68,12 @@ async def explain_move(
 ) -> ExplainResponse:
     context, rows, entry = _load_moments(request, game_id, ply)
     refresh = force_refresh or (body is not None and body.force_refresh)
-    maia_calibration = body.maia_calibration if body is not None else None
     if not rows:
         state = request.app.state
         return await explain_ordinary_move(
             context, game_id, ply, pool=state.stockfish_pool, focused_profile=state.focused_profile,
             saved_cache=state.ordinary_coaching, entries=state.ephemeral_games, ephemeral=entry,
-            refresh=refresh, calibration=maia_calibration, limiter=state.llm_limit,
+            refresh=refresh, limiter=state.llm_limit,
         )
     if not rows[0].get("dossier_json"):
         raise HTTPException(400, f"Critical moment ply {ply} has no dossier. Analyze the game again.")
@@ -86,7 +85,6 @@ async def explain_move(
             refresh=refresh,
             endpoint="api.explain",
             ephemeral=entry,
-            maia_calibration=maia_calibration,
         )
 
 

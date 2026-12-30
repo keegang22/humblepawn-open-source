@@ -15,7 +15,7 @@ from chess_coach.contracts.evidence_graph import (
     AdjudicationEvidence, ComparisonBudgetEvidence, DecisionObservation, EvidenceArtifact, EvidenceGraphSnapshot, EvidenceNode,
     ObjectiveClaim, ProbeObservation, ReplyEvidence, SearchBudgetEvidence,
 )
-from chess_coach.contracts.oracles import HumanPolicy, SearchEvent, SearchResult
+from chess_coach.contracts.oracles import SearchEvent, SearchResult
 from chess_coach.contracts.reasoning import (
     CounterfactualComparison, DecisionDependency, ExplanationCertificate, ExplanationHypothesis, FeatureDifference,
 )
@@ -33,7 +33,7 @@ _KINDS = {
     SearchBudgetEvidence: "SEARCH_BUDGET", ComparisonBudgetEvidence: "SEARCH_BUDGET",
     SearchResult: "STOCKFISH_SEARCH",
     SearchEvent: "STOCKFISH_SEARCH", AdjudicationEvidence: "ADJUDICATION",
-    HumanPolicy: "HUMAN_POLICY_MODEL", ReplyEvidence: "REPLY_COVERAGE",
+    ReplyEvidence: "REPLY_COVERAGE",
 }
 _LEAF_TYPES = (PositionHistory, RuleConfiguration, SearchBudgetEvidence)
 
@@ -120,10 +120,6 @@ def _validate(node: EvidenceNode, mandatory: tuple[EvidenceArtifact, ...]) -> No
                 replay.push_uci(move)
     elif isinstance(artifact, SearchEvent):
         _require_refs((artifact.search_id,), tuple(p for p in mandatory if isinstance(p, SearchResult)))
-    elif isinstance(artifact, HumanPolicy):
-        history = _history(artifact.history_id, mandatory)
-        if artifact.status == "AVAILABLE" and set(artifact.raw_legal_probs) != set(history.current_position.legal_moves_uci):
-            raise ValueError("Maia policy does not cover the legal moves")
     elif isinstance(artifact, AdjudicationEvidence):
         history = _history(artifact.history_id, mandatory)
         score = artifact.evaluation
@@ -148,9 +144,9 @@ def _validate(node: EvidenceNode, mandatory: tuple[EvidenceArtifact, ...]) -> No
         history = _history(artifact.history_id, mandatory)
         if artifact.position_id != history.current_position.position_id:
             raise ValueError("fact position differs from replay")
-        if artifact.evidence_tag.source in (Source.STOCKFISH_SEARCH, Source.HUMAN_POLICY_MODEL):
+        if artifact.evidence_tag.source == Source.STOCKFISH_SEARCH:
             if artifact.verification_state == Status.VERIFIED or artifact.evidence_tag.status == Status.VERIFIED:
-                raise ValueError("search and policy estimates cannot become verified chess facts")
+                raise ValueError("search estimates cannot become verified chess facts")
         _require_refs(artifact.supporting_artifact_ids, mandatory)
     elif isinstance(artifact, EvidenceRelationship):
         _require_refs((artifact.from_fact_id, artifact.to_fact_id),
@@ -205,7 +201,7 @@ def _validate(node: EvidenceNode, mandatory: tuple[EvidenceArtifact, ...]) -> No
             if any(
                 isinstance(parent, EvidenceFact) and (
                     parent.evidence_tag.quantifier in (Quantifier.EXISTS, Quantifier.SOME_EXAMINED)
-                    or parent.evidence_tag.source in (Source.STOCKFISH_SEARCH, Source.HUMAN_POLICY_MODEL)
+                    or parent.evidence_tag.source == Source.STOCKFISH_SEARCH
                 )
                 for parent in mandatory
             ):
@@ -443,7 +439,7 @@ class EvidenceGraph(FactTopology):
         return graph
 
     def reconstruct(self, node_id: str) -> tuple[EvidenceNode, ...]:
-        """Replay the live support subgraph without rerunning Stockfish or Maia."""
+        """Replay the live support subgraph without rerunning Stockfish."""
         with self._lock:
             nodes: dict[str, EvidenceNode] = {}
             queue = deque((node_id,))

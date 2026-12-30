@@ -4,7 +4,7 @@ import type { Square as Key } from "chess.js";
 import type { SavedMatch, Side, SparringMoveSource, Spot64Hint } from "../types/api";
 import { computeLegalDests, parseUci } from "../utils/chessHelpers";
 import type { DrawShape } from "../utils/boardInput";
-import { BookOpen, Bot, Cpu } from "lucide-react";
+import { BookOpen, Cpu, type LucideIcon } from "lucide-react";
 
 export interface PendingBlunder {
   fenBefore: string;
@@ -26,7 +26,7 @@ export function clampElo(value: number): number {
 export function sourceBadge(source: SparringMoveSource | null): {
   label: string;
   classes: string;
-  Icon: typeof Bot;
+  Icon: LucideIcon;
 } | null {
   if (!source) return null;
   if (source === "opening_book_weakness") {
@@ -35,14 +35,6 @@ export function sourceBadge(source: SparringMoveSource | null): {
       classes:
         "border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300",
       Icon: BookOpen,
-    };
-  }
-  if (source === "maia3") {
-    return {
-      label: "Maia-3 · Local",
-      classes:
-        "border-sky-400 bg-sky-100 text-sky-900 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300",
-      Icon: Bot,
     };
   }
   if (source === "stockfish_local") {

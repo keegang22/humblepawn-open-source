@@ -7,7 +7,7 @@ from typing import Literal
 
 import chess
 
-from backend.app.analysis.dossier import HUMAN_BEST_WIN_PCT_TOLERANCE
+from backend.app.analysis.dossier import CLOSE_CANDIDATE_WIN_PCT_TOLERANCE
 from backend.app.analysis.leaks import LocalLeakDescription
 from backend.app.coach.ordinary_move import ordinary_move_facts
 from backend.app.schemas import (
@@ -172,13 +172,6 @@ def _check_selection(
             or before.san(played) != dossier.played_san or before.san(best) != dossier.best_san):
         return ["Inconsistent dossier board transition or move notation"]
 
-    if ordinary_move and (dossier.maia_best_move_uci is not None or dossier.maia_best_move_san is not None):
-        try:
-            maia = before.parse_uci(dossier.maia_best_move_uci or "")
-        except ValueError:
-            return ["Illegal Maia candidate"]
-        if not maia or before.san(maia) != dossier.maia_best_move_san:
-            return ["Maia candidate SAN does not match replay"]
     is_template = isinstance(card, CoachingExplanation) and card.explanation_outcome == "template_fallback"
     strict_evidence = ordinary_move or require_complete_evidence or not is_template
     lines: dict[Literal["before", "after"], list[CandidateLine]] = {"before": [], "after": []}
@@ -224,19 +217,14 @@ def _check_selection(
             citation.purpose != "other"
             or (state == "after" and line.rank != 1)
             or (state == "before" and best_line is not None and line.first_move_uci != played.uci()
-                and best_line.win_pct - line.win_pct > HUMAN_BEST_WIN_PCT_TOLERANCE)
+                and best_line.win_pct - line.win_pct > CLOSE_CANDIDATE_WIN_PCT_TOLERANCE)
         ):
             return ["Unsupported ordinary-move claim or teaching line"]
         root = (state, line.first_move_uci)
         if root in selected_roots:
             return ["Repeated variation root"]
         selected_roots.add(root)
-        if citation.purpose != "other" and line.rank != 1 and not (
-            state == "before" and best_line is not None
-            and best_line.win_pct - line.win_pct <= HUMAN_BEST_WIN_PCT_TOLERANCE
-            and line.first_move_uci == dossier.human_best_move_uci
-            and line.first_move_san == dossier.human_best_move_san
-        ):
+        if citation.purpose != "other" and line.rank != 1:
             return ["Unsupported recommendation or reply"]
         uci = line.first_move_uci
         allowed_arrows.add((state, uci[:2], uci[2:4], citation.purpose))

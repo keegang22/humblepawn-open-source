@@ -90,7 +90,7 @@ class MatchedStageH:
         self.audits.append(AnalysisAuditLog(
             audit_id=uuid4().hex, request_id=uuid4().hex, timestamp_utc=datetime.now(timezone.utc),
             dependency_fingerprint=binding.evidence_set_hash, engine_versions={},
-            artifact_digests={}, profile_name="stage_h", nodes_spent=row.nodes, maia_batches=0,
+            artifact_digests={}, profile_name="stage_h", nodes_spent=row.nodes,
             llm_tokens_in=usage.input_tokens, llm_tokens_cached=usage.cached_tokens, llm_tokens_out=usage.output_tokens,
             llm_tokens_reasoning=usage.reasoning_tokens, llm_cost_usd=float(usage.known_usd),
             latency_ms=(time.perf_counter() - start[0]) * 1000,

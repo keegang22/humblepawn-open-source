@@ -83,8 +83,6 @@ export interface PositionAnalysis {
 export interface DecisionMetrics {
   expected_points_loss: number | null;
   engine_entropy_bits: number | null;
-  human_entropy_bits: number | null;
-  policy_kl_bits: number | null;
 }
 
 export interface MoveClassification {
@@ -264,13 +262,6 @@ export interface PositionDossier {
   negative_spatial_facts: string[];
   candidate_lines: CandidateLine[];
   refutation_lines: CandidateLine[];
-  maia_best_move_uci: string | null;
-  maia_best_move_san: string | null;
-  practical_trap_score: number | null;
-  human_best_move_uci: string | null;
-  human_best_move_san: string | null;
-  human_best_move_prob: number | null;
-  best_move_human_prob: number | null;
   recurring_leaks: string[];
 }
 
@@ -329,7 +320,7 @@ export interface WebsiteEngineAnalysis {
   game_id: string;
   ply: number;
   played_san: string;
-  tier: "RULES_ONLY" | "OBJECTIVE_ONLY" | "FULL_DETERMINISTIC";
+  tier: "RULES_ONLY" | "FULL_DETERMINISTIC";
   ranking_verdict: "UNRESOLVED" | "UNAVAILABLE" | "PRACTICALLY_CLOSE" |
     "STABLE_SEARCH_PREFERENCE" | "PROVEN_OUTCOME_DIFFERENCE";
   capabilities: Record<string, "AVAILABLE" | "UNAVAILABLE">;
@@ -691,18 +682,8 @@ export interface PricingCatalogResponse {
   models: PricingModelInfo[];
 }
 
-export interface ClientMaiaCalibrationPayload {
-  tier_id: "maia3-5m" | "maia3-23m" | "maia3-79m";
-  maia_best_move_uci?: string | null;
-  human_best_move_uci?: string | null;
-  human_best_move_prob?: number | null;
-  best_move_human_prob?: number | null;
-  practical_trap_score?: number | null;
-}
-
 export interface ExplainRequest {
   force_refresh?: boolean;
-  maia_calibration?: ClientMaiaCalibrationPayload | null;
 }
 
 export interface ExplainResponse {
@@ -742,7 +723,6 @@ export interface WhatIfRequest {
   candidate_move_uci: string;
   user_question?: string;
   chat_history?: ChatMessage[];
-  maia_calibration?: ClientMaiaCalibrationPayload | null;
 }
 
 export interface WhatIfResponse {
@@ -917,11 +897,10 @@ export interface DrillAttemptResponse {
 // Live Sparring & Spot64 Zero-Prose Take-Back Coach Contracts
 // ---------------------------------------------------------------------------
 
-export type SparringEngineChoice = "maia3" | "stockfish_local";
+export type SparringEngineChoice = "stockfish_local";
 
 export type SparringMoveSource =
   | "opening_book_weakness"
-  | "maia3"
   | "stockfish_local"
   | "stockfish_fallback";
 
@@ -1132,7 +1111,7 @@ export interface CoachRegistryEntry {
   avatar_url: string;
   category: "bot" | "ai_coach";
   is_ai_persona: boolean;
-  engine_config: { engine_type: "maia" | "stockfish"; default_elo: number; temperature: number; top_p: number };
+  engine_config: { engine_type: "stockfish"; default_elo: number };
   personality_prompt: string | null;
   proactive_triggers: string[];
   status: "active" | "coming_soon";

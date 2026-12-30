@@ -1,4 +1,4 @@
-"""Elo-calibrated coaching prompts, Maia-3 practical-move priority, and deterministic fallback templates."""
+"""Elo-calibrated coaching prompts and deterministic fallback templates."""
 
 from __future__ import annotations
 
@@ -73,19 +73,6 @@ def get_elo_band(user_elo: int | None) -> EloBand:
     return "2200+"
 
 
-_UNNATURAL_ENGINE_PROB_THRESHOLD = 0.10
-
-
-def should_prioritize_human_move(dossier: PositionDossier) -> bool:
-    """Return True when SF #1 is unnatural (<10% human probability) and a human move exists."""
-    return (
-        dossier.best_move_human_prob is not None
-        and dossier.best_move_human_prob < _UNNATURAL_ENGINE_PROB_THRESHOLD
-        and dossier.human_best_move_san is not None
-        and dossier.human_best_move_san != dossier.best_san
-    )
-
-
 def build_system_prompt(
     user_elo: int | None = None,
     recurring_leaks: Sequence[str] = (),
@@ -124,8 +111,7 @@ def build_system_prompt(
             '  * color="red" (board_state="after") for opponent threat / punishment.\n'
             '  * color="green" (board_state="before") for recommended best move.\n'
             '  * color="blue" for a supporting positional plan or key piece function.\n'
-            "- Select rank one for recommendations and replies. For a documented practical alternative "
-            "within 4.0 Win% when the top move has <10% human probability, select human_best_move_san FIRST."
+            "- Select rank one for recommendations and replies."
         )
     return (
         f"{task_guidance}"
@@ -143,8 +129,8 @@ def build_system_prompt(
         "- Every CitedVariation.moves_san must be an exact legal SAN prefix taken from the "
         "dossier's candidate_lines (for board_state='before') or refutation_lines (for board_state='after'), "
         "preserving exact '+', 'x', and '#' symbols.\n"
-        "- Every ReferencedPiece must match the exact square, piece letter (P/N/B/R/Q/K), and color "
-        "in board_before_inventory (if board_state='before') or board_after_inventory (if board_state='after').\n"
+        "- Every ReferencedPiece must be copied exactly from the dossier's citable_pieces, including its "
+        "board_state. Leave referenced_pieces empty if none fits.\n"
         "- Every BoardArrow must use lowercase algebraic squares a1-h8 with from_sq != to_sq.\n"
         f"{tagging_rules}"
         f"{leak_block}"
@@ -163,6 +149,23 @@ def _what_if_focus(question: str | None) -> str:
     return "Explain why the proposed move works or fails."
 
 
+def _citable_pieces(evidence: object, dossier: PositionDossier) -> list[dict[str, str]]:
+    """Say which board holds each piece the evidence already names, without naming any other."""
+    named = sorted(set(re.findall(
+        r"\b(white|black) (pawn|knight|bishop|rook|queen|king) on ([a-h][1-8])\b", json.dumps(evidence),
+    )))
+    citable: list[dict[str, str]] = []
+    for state, fen in (("before", dossier.fen_before), ("after", dossier.fen_after)):
+        board = chess.Board(fen)
+        for color, name, square in named:
+            piece = chess.Piece(chess.PIECE_NAMES.index(name), color == "white")
+            if board.piece_at(chess.parse_square(square)) == piece:
+                citable.append({
+                    "board_state": state, "square": square, "piece": piece.symbol().upper(), "color": color,
+                })
+    return citable
+
+
 def format_dossier_prompt(
     dossier: PositionDossier,
     retry_errors: Sequence[str] | None = None,
@@ -171,7 +174,12 @@ def format_dossier_prompt(
     chat_history: Sequence[dict[str, str]] | None = None,
     what_if: bool = False,
 ) -> str:
-    """Build the provider prompt, keeping What If conversation text local."""
+    """Build the provider prompt, keeping What If conversation text local.
+
+    The prompt never holds a FEN, a list of all pieces, every contested square or the spatial
+    facts, because together those give away the raw position. The provider only selects lines and
+    highlights. The local verifier still checks them against the full boards.
+    """
     what_if = what_if or user_question is not None or chat_history is not None
     payload = {
         "ply": dossier.ply,
@@ -190,46 +198,21 @@ def format_dossier_prompt(
         "clock_seconds": dossier.clock_seconds,
         "clock_bucket": dossier.clock_bucket,
         "user_elo": dossier.user_elo,
-        "board_before_summary": dossier.board_before_summary,
-        "board_after_summary": dossier.board_after_summary,
-        "board_before_inventory": dossier.board_before_inventory,
-        "board_after_inventory": dossier.board_after_inventory,
         "top_concepts": dossier.top_concepts,
         "tactical_motifs": [m.model_dump() for m in dossier.tactical_motifs],
-        "contested_squares": [c.model_dump() for c in dossier.contested_squares],
+        "contested_squares": [c.model_dump() for c in dossier.contested_squares if c.is_hanging],
         "positional_factors": [p.model_dump() for p in dossier.positional_factors],
-        "negative_spatial_facts": dossier.negative_spatial_facts,
         "candidate_lines_start_board_before": [c.model_dump() for c in dossier.candidate_lines],
         "refutation_lines_start_board_after": [r.model_dump() for r in dossier.refutation_lines],
-        "maia_best_move_san": dossier.maia_best_move_san,
-        "human_best_move_san": dossier.human_best_move_san,
-        "human_best_move_prob": dossier.human_best_move_prob,
-        "best_move_human_prob": dossier.best_move_human_prob,
-        "practical_trap_score": dossier.practical_trap_score,
         "recurring_leaks": [] if what_if else dossier.recurring_leaks,
     }
+    payload["citable_pieces"] = _citable_pieces(payload, dossier)
 
     prompt = (
         "Select variations and highlights below using ONLY the verified facts in this PositionDossier.\n"
         "Return JSON matching the response schema.\n\n"
         f"VERIFIED_POSITION_DOSSIER:\n{json.dumps(payload, indent=2)}"
     )
-
-    if should_prioritize_human_move(dossier):
-        best_pct = (dossier.best_move_human_prob or 0.0) * 100.0
-        human_prob_clause = (
-            f" ({dossier.human_best_move_prob * 100.0:.0f}% human frequency)"
-            if dossier.human_best_move_prob is not None
-            else ""
-        )
-        prompt += (
-            "\n\nHUMAN-PLAYABLE MOVE PRIORITY (MAIA-3 CALIBRATION):\n"
-            f"Stockfish's #1 move {dossier.best_san} is an unnatural computer line "
-            f"(only {best_pct:.1f}% human probability at this Elo), while "
-            f"{dossier.human_best_move_san}{human_prob_clause} is within 4.0 Win% of Stockfish #1.\n"
-            f"In cited_variations, select {dossier.human_best_move_san} FIRST as the practical human move, "
-            f"and cite {dossier.best_san} as the engine line."
-        )
 
     if what_if:
         prompt += f"\n\nWHAT_IF_FOCUS:\n{_what_if_focus(user_question)}"
@@ -362,27 +345,12 @@ class TemplateExplanationProvider:
             (line for line in candidates if line.rank == 1 and line.first_move_uci == dossier.best_uci
              and line.first_move_san == dossier.best_san), None
         )
-        human_line = next(
-            (line for line in candidates if best_line is not None
-             and line.first_move_san == dossier.human_best_move_san
-             and line.first_move_uci != dossier.best_uci
-             and dossier.human_best_move_uci in (None, line.first_move_uci)), None
-        )
-        prefer_human = human_line is not None and should_prioritize_human_move(dossier)
-        ordered = (human_line, best_line) if prefer_human else (best_line, human_line)
         better_parts: list[str] = []
-        recommendation = None
-        for line in ordered:
-            if line is None:
-                continue
-            role = "engine line" if line is best_line else "practical alternative"
-            better_parts.append(f"Study the {role} beginning with {' '.join(line.pv_san[:4])}.")
+        if best_line is not None:
+            better_parts.append(f"Study the engine line beginning with {' '.join(best_line.pv_san[:4])}.")
             cited_variations.append(CitedVariation(
-                board_state="before", moves_san=line.pv_san,
-                purpose="better_plan" if recommendation is None else "other",
+                board_state="before", moves_san=best_line.pv_san, purpose="better_plan",
             ))
-            if recommendation is None:
-                recommendation = line
         if not better_parts:
             better_parts.append("No candidate line could be verified. Compare the legal checks and captures.")
 
@@ -398,9 +366,9 @@ class TemplateExplanationProvider:
         _add_verified_piece(
             referenced_pieces, seen_pieces, board_after, "after", dossier.played_uci[2:4]
         )
-        if recommendation:
+        if best_line is not None:
             _add_verified_piece(
-                referenced_pieces, seen_pieces, board_before, "before", recommendation.first_move_uci[:2]
+                referenced_pieces, seen_pieces, board_before, "before", best_line.first_move_uci[:2]
             )
         for contested in hanging[:2]:
             _add_verified_piece(
@@ -408,8 +376,8 @@ class TemplateExplanationProvider:
             )
 
         arrows: list[BoardArrow] = []
-        if recommendation:
-            uci = recommendation.first_move_uci
+        if best_line is not None:
+            uci = best_line.first_move_uci
             arrows.append(BoardArrow(from_sq=uci[:2], to_sq=uci[2:4], color="green", board_state="before"))
         if error and ref_line:
             uci = ref_line.first_move_uci
@@ -485,8 +453,6 @@ def build_representative_explain_prompt(user_elo: int = 1500) -> str:
         clock_seconds=215.0,
         clock_bucket="normal",
         user_elo=user_elo,
-        board_before_summary="White pawns on c4, d4, e3; Black knights on c6, f6.",
-        board_after_summary="White pawn captures on d5; Black knight on c6 gains e5.",
         top_concepts=["hanging_piece", "king_safety"],
     )
     sys_prompt = build_system_prompt(user_elo=user_elo)

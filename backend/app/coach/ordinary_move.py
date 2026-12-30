@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import chess
 
-from backend.app.analysis.dossier import HUMAN_BEST_WIN_PCT_TOLERANCE
+from backend.app.analysis.dossier import CLOSE_CANDIDATE_WIN_PCT_TOLERANCE
 from backend.app.schemas import CandidateLine, PositionDossier
 
 
@@ -63,7 +63,7 @@ def ordinary_move_facts(
     alternatives = [
         line for line in dossier.candidate_lines
         if line.first_move_uci != played.uci()
-        and best.win_pct - line.win_pct <= HUMAN_BEST_WIN_PCT_TOLERANCE
+        and best.win_pct - line.win_pct <= CLOSE_CANDIDATE_WIN_PCT_TOLERANCE
     ][:2]
     comparisons = [
         f"{line.first_move_san} is ranked {line.rank} ({line.win_pct:.1f}% on the Win% scale). "
@@ -72,11 +72,9 @@ def ordinary_move_facts(
     ]
     if not comparisons:
         comparisons.append(
-            f"The search found no other candidate within {HUMAN_BEST_WIN_PCT_TOLERANCE:g} "
+            f"The search found no other candidate within {CLOSE_CANDIDATE_WIN_PCT_TOLERANCE:g} "
             "Win% points of its top move."
         )
-    if dossier.maia_best_move_san is not None:
-        comparisons.append(f"The local Maia-3 estimate favors {dossier.maia_best_move_san} for human play.")
 
     cited = [line for line in (played_line, *alternatives, reply) if line is not None]
     return OrdinaryMoveFacts(

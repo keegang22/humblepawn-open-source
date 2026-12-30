@@ -15,34 +15,24 @@ from uuid import uuid4
 import chess
 
 from ..contracts.audit import AnalysisAuditLog
-from ..contracts.oracles import EngineConfiguration, HumanPolicy
+from ..contracts.oracles import EngineConfiguration
 
 
-def engine_versions(
-    stockfish: EngineConfiguration | None = None, policy: HumanPolicy | None = None,
-) -> dict[str, str]:
+def engine_versions(stockfish: EngineConfiguration | None = None) -> dict[str, str]:
     """Name every engine the request could have used, and say so when one was not used."""
     return {
         "rules": f"python-chess {chess.__version__}",
         "stockfish": stockfish.engine_version if stockfish is not None else "UNAVAILABLE",
-        "maia3": policy.model_variant if policy is not None and policy.status == "AVAILABLE" else "UNAVAILABLE",
     }
 
 
-def artifact_digests(
-    stockfish: EngineConfiguration | None = None, policy: HumanPolicy | None = None,
-) -> dict[str, str]:
-    digests = {}
-    if stockfish is not None:
-        digests["stockfish"] = stockfish.binary_sha256
-    if policy is not None and policy.status == "AVAILABLE":
-        digests["maia3"] = policy.checkpoint_sha256
-    return digests
+def artifact_digests(stockfish: EngineConfiguration | None = None) -> dict[str, str]:
+    return {"stockfish": stockfish.binary_sha256} if stockfish is not None else {}
 
 
 def record_request(
     app_state: Any, *, request_id: str | None, fingerprint: str, profile_name: str, started: float,
-    versions: Mapping[str, str], digests: Mapping[str, str], nodes_spent: int = 0, maia_batches: int = 0,
+    versions: Mapping[str, str], digests: Mapping[str, str], nodes_spent: int = 0,
     verification_failures: int = 0, abstentions: int = 0, degradations: Sequence[str] = (),
     search_budget: Sequence[Mapping[str, object]] = (),
 ) -> None:
@@ -53,7 +43,7 @@ def record_request(
     store.record_audit_log(AnalysisAuditLog(
         audit_id=uuid4().hex, timestamp_utc=datetime.now(timezone.utc), request_id=request_id or uuid4().hex,
         dependency_fingerprint=fingerprint, engine_versions=dict(versions), artifact_digests=dict(digests),
-        profile_name=profile_name, nodes_spent=nodes_spent, maia_batches=maia_batches,
+        profile_name=profile_name, nodes_spent=nodes_spent,
         llm_tokens_in=0, llm_tokens_cached=0, llm_tokens_out=0, llm_tokens_reasoning=0, llm_cost_usd=0.0,
         latency_ms=(time.perf_counter() - started) * 1000.0, verification_failures=verification_failures,
         abstentions=abstentions, degradations=tuple(degradations),

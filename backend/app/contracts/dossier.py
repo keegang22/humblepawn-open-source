@@ -113,7 +113,8 @@ class PositionalDeltaReport(BaseModel):
 class PositionDossier(BaseModel):
     """Grounded symbolic dossier handed to the coach LLM and Tier 3 deterministic verifier."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    # Dossiers are stored with a game, so older records can hold fields that no longer exist.
+    model_config = ConfigDict(frozen=True, extra="ignore")
 
     fen_before: str = Field(min_length=1)
     fen_after: str = Field(min_length=1)
@@ -156,28 +157,12 @@ class PositionDossier(BaseModel):
     candidate_lines: list[CandidateLine] = Field(default_factory=list)
     refutation_lines: list[CandidateLine] = Field(default_factory=list)
 
-    # Optional Layer 2 (Maia-3) calibration fields
-    maia_best_move_uci: str | None = None
-    maia_best_move_san: str | None = None
-    practical_trap_score: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
-    human_best_move_uci: str | None = None
-    human_best_move_san: str | None = None
-    human_best_move_prob: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
-    best_move_human_prob: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
-
     # Optional Layer 4 longitudinal pattern memory
     recurring_leaks: list[str] = Field(default_factory=list, max_length=3)
 
     @field_validator("played_uci", "best_uci")
     @classmethod
     def _check_required_uci(cls, value: str) -> str:
-        return _validate_uci_move(value)
-
-    @field_validator("maia_best_move_uci", "human_best_move_uci")
-    @classmethod
-    def _check_optional_uci(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
         return _validate_uci_move(value)
 
 
@@ -242,26 +227,6 @@ class CoachingExplanation(BaseModel):
     explanation_outcome: Literal["llm_verified", "llm_retry_verified", "template_fallback"]
     explanation_reason: str
     explanation_model: str
-
-
-class ClientMaiaCalibrationPayload(BaseModel):
-    """Client-computed on-device Maia-3 probabilities supplied for AI coaching context only."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    tier_id: Literal["maia3-5m", "maia3-23m", "maia3-79m"]
-    maia_best_move_uci: str | None = None
-    human_best_move_uci: str | None = None
-    human_best_move_prob: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
-    best_move_human_prob: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
-    practical_trap_score: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
-
-    @field_validator("maia_best_move_uci", "human_best_move_uci")
-    @classmethod
-    def _check_optional_uci(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        return _validate_uci_move(value)
 
 
 class VerificationResult(BaseModel):

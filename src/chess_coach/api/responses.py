@@ -10,11 +10,11 @@ from ..contracts.communication import ApprovedClaim, CoachingReport, EvidenceFac
 from ..contracts.education import BehavioralHypothesis
 from ..contracts.epistemic import Digest, RankingVerdict
 from ..contracts.oracles import (
-    CandidateMove, HumanPolicy, PolicyCoverage, PracticalValue, RegretBounds, SearchResult, SearchStability,
+    CandidateMove, RegretBounds, SearchResult, SearchStability,
 )
 from ..contracts.reasoning import (
     CounterfactualComparison, DecisionDependency, ExplanationCertificate, ExplanationHypothesis,
-    PermittedClaimStrength, PositionalFeature, ProofCertificate,
+    PermittedClaimStrength, PositionalFeature, ProofCertificate, TacticalEvidence,
 )
 from ..decision import SeverityBreakdown
 from ..education import ExercisePublic, FourLevelLesson
@@ -41,29 +41,17 @@ class CoachingPublication(Envelope):
     challenge: FalsificationReport
 
 
-class UnavailablePolicy(Envelope):
-    status: Literal["UNAVAILABLE"]
-    reason: str
-    history_id: Digest
-    checkpoint_sha256: None
-    raw_legal_probs: dict[str, float]
-    raw_legal_log_probs: dict[str, float]
-    calibrated_legal_probs: None
-    temperature_adjusted_probs: None
-    sampled_move_uci: None
-    value_head_wdl: None
-
-
-class PolicyResponse(Envelope):
-    policy: HumanPolicy | UnavailablePolicy
-    entropy_bits: float | None
-    target_surprisal_bits: float | None
-    target_is_zero_prob: bool | None
-
-
 class ProofResponse(Envelope):
     certificate: ProofCertificate
     verification: VerificationResult
+
+
+EXPLANATION_NOTICE = {
+    RankingVerdict.STABLE_SEARCH_PREFERENCE:
+        "The engine search prefers one move, but no verified human-understandable reason was established.",
+    RankingVerdict.PROVEN_OUTCOME_DIFFERENCE:
+        "The outcomes of the moves are proven to differ, but no verified human-understandable reason was established.",
+}
 
 
 class Objective(Envelope):
@@ -85,19 +73,11 @@ class Tactics(Envelope):
     double_attacks: list[TacticalBoardFact]
     # Predicates 5, 6, 8 and 9 that held on the examined lines. Each names the line it rests on.
     validated: list[TacticalBoardFact]
+    # Active registry concepts on the board, plus captures that a confirmed branch validated.
+    evidence: list[TacticalEvidence]
 
 
-class Difficulty(Envelope):
-    """How hard the decision is for a modelled player. Never a winning probability."""
-
-    policy_coverage: PolicyCoverage | None
-    practical_status: Availability
-    practical_reason: str | None
-    practical_meaning: Literal["EXPECTED_ENGINE_QUALITY_UNDER_MODELED_OPPONENT"]
-    practical_values: list[PracticalValue]
-
-
-Tier = Literal["RULES_ONLY", "OBJECTIVE_ONLY", "FULL_DETERMINISTIC", "LLM_ASSISTED_PLANNING"]
+Tier = Literal["RULES_ONLY", "FULL_DETERMINISTIC", "LLM_ASSISTED_PLANNING"]
 
 
 class PositionResponse(Envelope):
@@ -109,8 +89,10 @@ class PositionResponse(Envelope):
     ranking_verdict: RankingVerdict
     objective: Objective | None
     coaching: CoachingPublication | None
-    human_policy: HumanPolicy | UnavailablePolicy | None
-    difficulty: Difficulty
+    # Says that a preference is established while its reason is not (Section 9). Null otherwise.
+    explanation_notice: str | None
+    # A forced mate that the search found and an independent checker confirmed, within the profile's depth.
+    forced_mate: ProofResponse | None
     tactics: Tactics
     positional_features: list[PositionalFeature]
     capabilities_used: dict[str, Availability]
@@ -121,12 +103,13 @@ class PositionResponse(Envelope):
 
 class CompareResponse(Envelope):
     coaching: CoachingPublication | None
+    # Says that a preference is established while its reason is not (Section 9). Null otherwise.
+    explanation_notice: str | None
     comparison: CounterfactualComparison
     pair_searches: list[SearchResult]
     reply_searches: list[SearchResult]
-    # Searches behind the reply, control and resource probes named in the comparison.
+    # Searches behind the comparison's probes and behind the challenges to its hypotheses.
     probe_searches: list[SearchResult]
-    reply_policies: list[HumanPolicy]
     degradations: list[str]
     falsification_reports: list[FalsificationReport]
     hypotheses: list[ExplanationHypothesis]
@@ -144,7 +127,10 @@ class GameDecision(Envelope):
     degradation_tier: Tier
     degradations: list[str]
     severity: SeverityBreakdown
+    forced_mate: ProofResponse | None
     coaching: CoachingPublication | None
+    # Says that a preference is established while its reason is not (Section 9). Null otherwise.
+    explanation_notice: str | None
     search_statuses: list[str]
 
 

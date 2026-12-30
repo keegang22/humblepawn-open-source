@@ -13,11 +13,14 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..audit import AuditStore
+from ..audit.results import ResultCache
+from ..config import Profile
 from ..contracts.chess_domain import DecisionAction, PositionHistory, RuleConfiguration, identity_digest
-from ..contracts.epistemic import DecisionActionKind, RankingVerdict, Side, StabilityClass
-from ..contracts.oracles import EvaluationScore, HumanPolicy, PolicyCoverage, SearchResult
+from ..contracts.epistemic import (
+    AttributionStatus, DecisionActionKind, ProofVerdict, RankingVerdict, Side, StabilityClass,
+)
+from ..contracts.oracles import EvaluationScore, SearchResult
 from ..decision import classify_multi_axis_severity, compute_e_sf_from_score
-from ..difficulty import compute_policy_coverage
 from ..stability import evaluate_search_stability
 from ..counterfactual import compare_counterfactual
 from ..evidence import (
@@ -27,9 +30,10 @@ from ..evidence import (
     count_independent_mistakes,
     schedule_game_compute_priorities,
 )
-from ..falsification import falsify_hypothesis
+from ..falsification import AlternativeSearch, falsify_hypothesis, search_alternatives
 from ..hypotheses import assess_mechanism_strength, generate_and_rank_hypotheses, rank_hypotheses
 from ..ingest import IngestError, ingest_fen, ingest_pgn
+from ..proof import certify_proof_certificate
 from ..state import (
     DEFAULT_RULE_CONFIGURATION, adjudicate_terminal, advance_history, board_from_history, enumerate_decision_actions,
 )
@@ -44,15 +48,18 @@ from ..stockfish import (
 from ..tactics import TacticalBoardFact, find_mate_in_one_moves
 from .auditing import artifact_digests, engine_versions, record_request
 from .routes_jobs import AnalysisJob, JobCapacityError, JobManager
-from .runtime import _get_or_init_maia, _get_or_init_stockfish, request_pool, unavailable_maia_result
-from .practical import PracticalAssessment, assess_practical_values
+from .runtime import _get_or_init_stockfish, request_pool
 from .publication import publish_board_contrast
-from .reuse import DETECTOR_VERSIONS, human_policies, human_policy, legal_actions as enumerate_legal, symbolic_facts
-from .responses import CompareResponse, JobAccepted, PositionResponse
-from .tactical_lines import tactical_consequence, validated_tactics
+from .reuse import (
+    DETECTOR_VERSIONS, forced_mate_proof, legal_actions as enumerate_legal, symbolic_facts,
+)
+from .responses import EXPLANATION_NOTICE, CompareResponse, JobAccepted, PositionResponse
+from .tactical_lines import tactical_consequence, tactical_evidence, validated_tactics
 from ..tactics import find_moves_preventing_opponent_mate_in_one
 
 router = APIRouter()
+# Keeps an automatic proof to a few seconds. /v1/proof/tactical takes its own limit.
+_ANALYSIS_PROOF_NODES = 50_000
 
 
 class AnalyzePositionRequest(BaseModel):
@@ -62,10 +69,8 @@ class AnalyzePositionRequest(BaseModel):
     moves_uci: list[str] = Field(default_factory=list)
     played_move_uci: str | None = None
     self_elo: int | None = None
-    oppo_elo: int | None = None
     is_hypothetical_elo: bool = False
     stockfish_enabled: bool = True
-    maia3_enabled: bool = True
     profile_name: str = "fast"
     selector_provider: str = Field(default="deterministic", max_length=32)
     rule_config: RuleConfiguration = Field(default_factory=lambda: DEFAULT_RULE_CONFIGURATION)
@@ -79,7 +84,6 @@ class AnalyzeGameRequest(BaseModel):
     analysis_cutoff_ply: int | None = None
     max_decisions: int | None = Field(default=None, ge=1)
     stockfish_enabled: bool = False
-    maia3_enabled: bool = False
     profile_name: str = "fast"
     rule_config: RuleConfiguration = Field(default_factory=lambda: DEFAULT_RULE_CONFIGURATION)
 
@@ -92,26 +96,24 @@ class CompareRequest(BaseModel):
     action_a_uci: str
     action_b_uci: str
     stockfish_enabled: bool = False
-    maia3_enabled: bool = False
     self_elo: int | None = None
-    oppo_elo: int | None = None
     is_hypothetical_elo: bool = False
     selector_provider: str = Field(default="deterministic", max_length=32)
     rule_config: RuleConfiguration = Field(default_factory=lambda: DEFAULT_RULE_CONFIGURATION)
 
 
 def _decision_severity(
-    analysis: AdaptiveDecisionAnalysis, policy: HumanPolicy | None, played: str | None,
+    analysis: AdaptiveDecisionAnalysis, played: str | None,
     *, tactical: bool | None = None, taught: bool = False,
-) -> tuple[dict[str, object], PolicyCoverage | None]:
-    """Use repeated isolated evidence only. Keep unexamined policy mass unknown.
+) -> dict[str, object]:
+    """Use repeated isolated evidence only.
 
     tactical says whether confirmed lines show a tactical consequence, or None when they do not
     settle it. taught says whether a verified lesson was published for this decision.
     """
     regret = analysis.regret_decision
     if played is None or regret is None:
-        return classify_multi_axis_severity().as_dict(), None
+        return classify_multi_axis_severity().as_dict()
     stable = analysis.stability.stability_class in {
         StabilityClass.SEARCH_PREFERRED, StabilityClass.WITHIN_PRACTICAL_TOLERANCE,
     }
@@ -121,7 +123,7 @@ def _decision_severity(
             regret=regret, ref_eval=confirmed.get(analysis.reference_action_id),
             played_eval=confirmed.get("play:" + played),
             has_validated_tactical_consequence=tactical, has_verified_teaching_concept=taught,
-        ).as_dict(), None
+        ).as_dict()
     rounds = [
         {"play:" + r.restricted_root_move: r.lines[0].evaluation
          for r in analysis.search_results if r.phase == phase and r.restricted_root_move
@@ -129,35 +131,56 @@ def _decision_severity(
         for phase in (3, 5)
     ]
     ref = analysis.reference_action_id
-    good, bad = [], []
+    acceptable = 0
     for aid in rounds[0].keys() & rounds[1].keys():
         verdict = evaluate_search_stability(
             analysis.decision_id, ref_action_id=ref, target_action_id=aid, phase_evals=rounds,
         ).stability_class
-        if verdict == StabilityClass.WITHIN_PRACTICAL_TOLERANCE:
-            good.append(aid.removeprefix("play:"))
-        elif verdict == StabilityClass.SEARCH_PREFERRED:
-            bad.append(aid.removeprefix("play:"))
-    coverage = None
-    if policy is not None and policy.status == "AVAILABLE" and good:
-        coverage = compute_policy_coverage(
-            policy, acceptable_uci=good, unacceptable_uci=bad,
-            reference_action_id=ref, acceptance_policy_id="isolated_direct_tolerance_v1",
-        )
+        acceptable += verdict == StabilityClass.WITHIN_PRACTICAL_TOLERANCE
     return classify_multi_axis_severity(
         regret=regret, stability=analysis.stability, ref_eval=rounds[-1].get(ref),
-        played_eval=rounds[-1].get("play:" + played), acceptable_alternative_count=len(good) or None,
-        policy_coverage=coverage,
+        played_eval=rounds[-1].get("play:" + played), acceptable_alternative_count=acceptable or None,
         has_validated_tactical_consequence=tactical, has_verified_teaching_concept=taught,
-    ).as_dict(), coverage
+    ).as_dict()
 
 
 def _tier(capabilities: dict[str, str]) -> str:
     if capabilities["stockfish"] != "AVAILABLE":
         return "RULES_ONLY"
-    if capabilities["maia3"] != "AVAILABLE":
-        return "OBJECTIVE_ONLY"
     return "FULL_DETERMINISTIC"
+
+
+def _forced_mate(
+    history: PositionHistory, analysis: AdaptiveDecisionAnalysis, profile: Profile,
+    rule_config: RuleConfiguration, cache: ResultCache | None, failed_checks: list[str],
+) -> dict[str, Any] | None:
+    """Prove a mate the search reported, when it is short enough for the profile."""
+    reported = [(c.action.action_id, c.confirmed_eval) for c in analysis.candidates
+                if c.confirmed_eval is not None and c.confirmed_eval.mate_in_moves]
+    # A winning mate can start from any candidate. Being mated must hold for the best one.
+    best = min((score for _, score in reported if score.mate_delivering),
+               key=lambda score: score.mate_in_moves, default=None)
+    if best is None:
+        best = next((score for action, score in reported if action == analysis.reference_action_id), None)
+    if best is None:
+        return None
+    side = history.current_position.turn
+    # The side to move mates on an odd ply, and is mated on an even one.
+    plies = 2 * best.mate_in_moves - int(bool(best.mate_delivering))
+    if plies > profile.proof_max_plies:
+        return None
+    attacker = side if best.mate_delivering else ("BLACK" if side == "WHITE" else "WHITE")
+    raw, _ = forced_mate_proof(
+        cache, history, proving_side=attacker, horizon_plies=plies, rule_config=rule_config,
+        max_nodes=_ANALYSIS_PROOF_NODES, prove_minimality=False,
+    )
+    certificate, verification = certify_proof_certificate(history, raw)
+    if not verification.passed:
+        failed_checks.append("FORCED_MATE_PROOF")
+        return None
+    if certificate.verdict != ProofVerdict.PROVED:
+        return None
+    return {"certificate": certificate.model_dump(mode="json"), "verification": verification.model_dump(mode="json")}
 
 
 def _analyze_position_sync(
@@ -172,7 +195,6 @@ def _analyze_position_sync(
     confirmation_searches: list[SearchResult] | None = None,
     request_id: str | None = None,
     cancel: threading.Event | None = None,
-    include_practical: bool = True,
 ) -> dict[str, Any]:
     request_id = request_id or uuid4().hex
     limits = getattr(app_state, "engine_limits", None)
@@ -207,53 +229,10 @@ def _analyze_position_sync(
     degradations: list[str] = []
     capabilities_used: dict[str, str] = {"rules": "AVAILABLE"}
     nodes_spent = 0
-    maia_batches = 0
     tablebase = getattr(app_state, "tablebase", None)
     exact_artifacts = {}
 
     analysis = None
-    policy = None
-    # The policy comes first so that human-likely moves can join the candidates. It never changes
-    # what the engine searches or how it scores a move.
-    maia_payload: dict[str, Any] | None = None
-    maia_notes: list[str] = []
-    reply_policies: dict[str, HumanPolicy] = {}
-    if req.maia3_enabled:
-        maia = _get_or_init_maia(app_state)
-        if maia is None:
-            capabilities_used["maia3"] = "UNAVAILABLE"
-            maia_notes.append("MAIA3_UNAVAILABLE")
-            if app_state.maia_failure:
-                maia_notes.append(app_state.maia_failure)
-            maia_payload = unavailable_maia_result(app_state, history.history_id)
-        else:
-            # The opponent moves next in a child position, so the ratings swap sides there.
-            questions = [(history, req.self_elo, req.oppo_elo)]
-            if include_practical and req.stockfish_enabled and req.played_move_uci is not None:
-                child = advance_history(history, req.played_move_uci)
-                if adjudicate_terminal(child, req.rule_config) is None:
-                    questions.append((child, req.oppo_elo, req.self_elo))
-            (policy, *replies), inferred = human_policies(
-                cache, maia, questions, is_hypothetical_elo=req.is_hypothetical_elo, limits=limits, cancel=cancel,
-            )
-            if replies:
-                reply_policies[req.played_move_uci] = replies[0]
-            capabilities_used["maia3"] = policy.status
-            if policy.status == "AVAILABLE":
-                maia_batches = int(inferred)
-            else:
-                reasons = policy.evidence_tag.conditions
-                if "MISSING_PLAYER_RATINGS" in reasons:
-                    maia_notes.append("MAIA3_RATINGS_UNAVAILABLE")
-                elif "NO_LEGAL_BOARD_MOVES" in reasons:
-                    maia_notes.append("MAIA3_NO_LEGAL_BOARD_MOVES")
-                else:
-                    maia_notes.append("MAIA3_UNAVAILABLE")
-            maia_payload = policy.model_dump(mode="json")
-    else:
-        capabilities_used["maia3"] = "UNAVAILABLE"
-        maia_notes.append("MAIA3_DISABLED")
-
     objective_payload: dict[str, Any] | None = None
     ranking_verdict = RankingVerdict.UNAVAILABLE.value
     if req.stockfish_enabled and node_cap == 0 and screening is None:
@@ -269,12 +248,11 @@ def _analyze_position_sync(
                 degradations.append(app_state.stockfish_failure)
         else:
             capabilities_used["stockfish"] = "AVAILABLE"
-            pool = request_pool(app_state, pool, cache=cache, cancel=cancel)
+            pool = request_pool(app_state, pool, cache=cache, cancel=cancel, profile=profile)
             analysis = run_adaptive_decision_analysis(
                 pool,
                 history,
                 played_move_uci=req.played_move_uci,
-                maia_policy=policy,
                 rule_config=req.rule_config,
                 profile=profile,
                 node_cap=node_cap,
@@ -330,14 +308,12 @@ def _analyze_position_sync(
         capabilities_used["stockfish"] = "UNAVAILABLE"
         degradations.append("STOCKFISH_DISABLED")
 
-    degradations.extend(maia_notes)
     if analysis is not None and objective_payload is not None:
         objective_payload["search_statuses"] = [r.status for r in analysis.search_results]
     dep_fp = compute_dependency_fingerprint(
         root_history_id=history.history_id,
         rule_config=req.rule_config,
-        engine_rev=pool.engine_config.binary_sha256 if analysis is not None else "none",
-        checkpoint_rev=maia.checkpoint_sha256 if capabilities_used["maia3"] == "AVAILABLE" else "none",
+        engine_rev=pool.binary_sha256 if analysis is not None else "none",
         concept_registry_ver=app_state.settings.concepts_registry.version,
         detector_versions=DETECTOR_VERSIONS,
         upstream_artifact_digests=exact_artifacts,
@@ -345,9 +321,10 @@ def _analyze_position_sync(
     audit_store: AuditStore | None = getattr(app_state, "audit_store", None)
     publication = None
     searched = analysis.search_results[0].engine_config if analysis is not None and analysis.search_results else None
-    versions = engine_versions(searched, policy)
+    versions = engine_versions(searched)
     digests = {
-        **exact_artifacts, **artifact_digests(pool.engine_config if analysis is not None else None, policy),
+        **exact_artifacts,
+        **({"stockfish": pool.binary_sha256} if analysis is not None else {}),
     }
     failed_checks: list[str] = []
     actions = {a.action_id: a for a in legal_actions if a.kind == DecisionActionKind.PLAY_MOVE}
@@ -375,61 +352,26 @@ def _analyze_position_sync(
                 first_is_reference=True, engine_versions=versions, artifact_digests=digests,
                 failed_checks=failed_checks,
             )
-    coverage = None
+    forced_mate = None
+    if analysis is not None:
+        forced_mate = _forced_mate(history, analysis, profile, req.rule_config, cache, failed_checks)
     tactical_facts: tuple[TacticalBoardFact, ...] = ()
-    practical = PracticalAssessment()
-    practical_reason = "NOT_REQUESTED"
     if analysis is not None and objective_payload is not None:
         tactical_facts = validated_tactics(history, analysis, req.played_move_uci)
-        objective_payload["severity"], coverage = _decision_severity(
-            analysis, policy, req.played_move_uci,
+        objective_payload["severity"] = _decision_severity(
+            analysis, req.played_move_uci,
             tactical=tactical_consequence(
                 history, analysis, req.played_move_uci,
                 tolerance_e=app_state.settings.thresholds.practical_tolerance_e,
             ),
             taught=publication is not None,
         )
-    if include_practical:
-        practical_reason = None
-        if analysis is None or capabilities_used["stockfish"] != "AVAILABLE":
-            practical_reason = "OBJECTIVE_ENGINE_UNAVAILABLE"
-        elif policy is None or policy.status != "AVAILABLE":
-            practical_reason = "MAIA3_UNAVAILABLE"
-        elif analysis.budget_exhausted:
-            practical_reason = "BUDGET_EXHAUSTED"
-        else:
-            reference = analysis.reference_action_id.removeprefix("play:")
-            if analysis.reference_action_id in actions and reference != req.played_move_uci:
-                child = advance_history(history, reference)
-                if adjudicate_terminal(child, req.rule_config) is None:
-                    (reply_policies[reference],), inferred = human_policies(
-                        cache, maia, [(child, req.oppo_elo, req.self_elo)],
-                        is_hypothetical_elo=req.is_hypothetical_elo, limits=limits, cancel=cancel,
-                    )
-                    maia_batches += int(inferred)
-            before = pool.searched_nodes
-            session = profile.max_nodes_per_game if node_cap is None else min(profile.max_nodes_per_game, node_cap)
-            practical = assess_practical_values(
-                history, policy, reply_policies, pool=pool, syzygy=tablebase, profile=profile,
-                thresholds=app_state.settings.thresholds, rule_config=req.rule_config,
-                node_cap=max(0, session - analysis.nodes_spent),
-            )
-            nodes_spent += pool.searched_nodes - before
-            if practical.failed_checks:
-                failed_checks.append("PRACTICAL_VALUE")
-            if not practical.values:
-                practical_reason = (
-                    "NO_OPPONENT_REPLY" if not reply_policies
-                    else "BUDGET_EXHAUSTED" if practical.budget_exhausted
-                    else "VERIFICATION_FAILED" if practical.failed_checks else "NO_USABLE_REPLY_SEARCH"
-                )
     record_request(
         app_state, request_id=request_id, fingerprint=dep_fp, profile_name=req.profile_name, started=t0,
-        versions=versions, digests=digests, nodes_spent=nodes_spent, maia_batches=maia_batches,
+        versions=versions, digests=digests, nodes_spent=nodes_spent,
         verification_failures=len(failed_checks), abstentions=int(played is not None and publication is None),
         degradations=degradations,
-        search_budget=search_budget_observations(
-            (*analysis.search_results, *practical.searches)) if analysis is not None else (),
+        search_budget=search_budget_observations(analysis.search_results) if analysis is not None else (),
     )
 
     assisted = publication is not None and publication["report"]["selection_provider"] != "deterministic"
@@ -442,19 +384,15 @@ def _analyze_position_sync(
         "ranking_verdict": ranking_verdict,
         "objective": objective_payload,
         "coaching": publication,
-        "human_policy": maia_payload,
-        "difficulty": {
-            "policy_coverage": coverage.model_dump(mode="json") if coverage is not None else None,
-            "practical_status": "AVAILABLE" if practical.values else "UNAVAILABLE",
-            "practical_reason": practical_reason,
-            "practical_meaning": "EXPECTED_ENGINE_QUALITY_UNDER_MODELED_OPPONENT",
-            "practical_values": [value.model_dump(mode="json") for value in practical.values],
-        },
+        "explanation_notice": EXPLANATION_NOTICE.get(ranking_verdict) if publication is None else None,
+        "forced_mate": forced_mate,
         "tactics": {
             "mate_in_one": list(mate_in_one),
             "checking_moves": [asdict(c) for c in checking_moves],
             "double_attacks": [asdict(d) for d in double_attacks],
             "validated": [asdict(fact) for fact in tactical_facts],
+            "evidence": [
+                item.model_dump(mode="json") for item in tactical_evidence(history, analysis, tactical_facts)],
         },
         "positional_features": [f.model_dump(mode="json") for f in positional_features],
         "capabilities_used": capabilities_used,
@@ -466,7 +404,7 @@ def _analyze_position_sync(
 
 @router.post("/v1/analyze/position", response_model=PositionResponse)
 async def analyze_position(req: AnalyzePositionRequest, request: Request) -> dict[str, Any]:
-    """Analyze a single position with clean 4-tier degradation."""
+    """Analyze a single position with clean 3-tier degradation."""
     return await asyncio.to_thread(_analyze_position_sync, req, request.app.state, request_id=request.state.request_id)
 
 
@@ -474,9 +412,8 @@ def _game_capabilities(
     decisions: list[dict[str, Any]], req: AnalyzeGameRequest,
 ) -> tuple[dict[str, str], str, list[str]]:
     caps = {"rules": "AVAILABLE"}
-    for key in ("stockfish", "maia3"):
-        statuses = {d["capabilities_used"][key] for d in decisions}
-        caps[key] = "PARTIAL" if len(statuses) > 1 else next(iter(statuses), "UNAVAILABLE")
+    statuses = {d["capabilities_used"]["stockfish"] for d in decisions}
+    caps["stockfish"] = "PARTIAL" if len(statuses) > 1 else next(iter(statuses), "UNAVAILABLE")
     tiers = {decision["degradation_tier"] for decision in decisions}
     tier = "MIXED" if len(tiers) > 1 else next(iter(tiers), "UNAVAILABLE")
     reasons = list(dict.fromkeys(code for d in decisions for code in d["degradations"]))
@@ -484,8 +421,6 @@ def _game_capabilities(
         reasons.append("NO_DECISIONS")
         if not req.stockfish_enabled:
             reasons.append("STOCKFISH_DISABLED")
-        if not req.maia3_enabled:
-            reasons.append("MAIA3_DISABLED")
     return caps, tier, reasons
 
 
@@ -568,7 +503,7 @@ def _run_game_job(
     # for isolated searches when a game is too long for full baseline grants.
     pool = _get_or_init_stockfish(app_state) if req.stockfish_enabled and total else None
     if pool is not None:
-        pool = request_pool(app_state, pool, cancel=job.cancel_event)
+        pool = request_pool(app_state, pool, cancel=job.cancel_event, profile=profile)
     screenings: dict[int, SearchResult] = {}
     priorities: list[GameDecisionRecord] = []
     index: dict[str, int] = {}
@@ -627,9 +562,7 @@ def _run_game_job(
             moves_uci=list(snap.history.moves_uci),
             played_move_uci=snap.played_move_uci,
             self_elo=ratings[mover],
-            oppo_elo=ratings[1 - mover],
             stockfish_enabled=req.stockfish_enabled,
-            maia3_enabled=req.maia3_enabled,
             profile_name=req.profile_name,
             rule_config=req.rule_config,
         )
@@ -639,8 +572,7 @@ def _run_game_job(
             screening=screening, history=snap.history,
             game_id=ingested.context.game_id, decision_id=decision_id,
             confirmation_searches=confirmation_searches, cancel=job.cancel_event,
-            # A game shares one node budget, so it goes to judging moves, not to modelling replies.
-            request_id=request_id, include_practical=False,
+            request_id=request_id,
         )
         objective = pos_result["objective"]
         spent = objective["nodes_spent"] if objective is not None else baseline_cost
@@ -699,7 +631,9 @@ def _run_game_job(
             "degradation_tier": pos_result["degradation_tier"],
             "degradations": pos_result["degradations"],
             "severity": objective["severity"] if objective else classify_multi_axis_severity().as_dict(),
+            "forced_mate": pos_result["forced_mate"],
             "coaching": pos_result["coaching"],
+            "explanation_notice": pos_result["explanation_notice"],
             "search_statuses": objective["search_statuses"] if objective else [],
         }
         decisions_out.append(entry)
@@ -830,32 +764,6 @@ async def analyze_game(
     }
 
 
-def _likely_replies(
-    req: CompareRequest, app_state: Any, children: tuple[PositionHistory, ...],
-) -> tuple[list[HumanPolicy], int, list[str]]:
-    """Predict the opponent's replies to each candidate, with new inference runs and degradations."""
-    if not req.maia3_enabled:
-        return [], 0, []
-    maia = _get_or_init_maia(app_state)
-    if maia is None:
-        return [], 0, [app_state.maia_failure or "MAIA3_UNAVAILABLE"]
-    policies, batches = [], 0
-    for child in children:
-        # The opponent moves next, so the ratings swap sides.
-        policy, inferred = human_policy(
-            getattr(app_state, "result_cache", None), maia, child,
-            self_elo=req.oppo_elo, oppo_elo=req.self_elo, is_hypothetical_elo=req.is_hypothetical_elo,
-            limits=getattr(app_state, "engine_limits", None),
-        )
-        policies.append(policy)
-        batches += int(inferred and policy.status == "AVAILABLE")
-    missing = sorted({
-        "MAIA3_" + reason for policy in policies if policy.status != "AVAILABLE"
-        for reason in policy.evidence_tag.conditions
-    })
-    return policies, batches, missing
-
-
 def _compare_sync(req: CompareRequest, app_state: Any, *, request_id: str | None = None) -> dict[str, Any]:
     started = time.perf_counter()
     request_id = request_id or uuid4().hex
@@ -896,12 +804,12 @@ def _compare_sync(req: CompareRequest, app_state: Any, *, request_id: str | None
     if action_a.action_id == action_b.action_id:
         raise HTTPException(status_code=422, detail={"code": "IDENTICAL_ACTIONS"})
     pool = _get_or_init_stockfish(app_state) if req.stockfish_enabled else None
+    profile = app_state.settings.profiles.profiles["fast"]
     if pool is not None:
-        pool = request_pool(app_state, pool, cache=cache)
+        pool = request_pool(app_state, pool, cache=cache, profile=profile)
     objective_available = pool is not None
     pair_searches = []
     if pool is not None:
-        profile = app_state.settings.profiles.profiles["fast"]
         remaining = profile.max_nodes_per_game
         for phase, budget in ((3, profile.baseline_nodes), (4, profile.confirmation_nodes)):
             if remaining < 2 * max(MIN_SEARCH_NODES, budget):
@@ -936,13 +844,6 @@ def _compare_sync(req: CompareRequest, app_state: Any, *, request_id: str | None
                 critical_replies.extend(pv.moves_uci[0] for pv in result.lines if pv.moves_uci)
         objective_available = len(pair_searches) == 4 and all(s.status == "COMPLETE" for s in pair_searches)
 
-    # A finished game has no reply to predict.
-    children = tuple(
-        child for child in (advance_history(history, a.move_uci) for a in (action_a, action_b))
-        if adjudicate_terminal(child, req.rule_config) is None
-    )
-    policies, maia_batches, maia_missing = _likely_replies(req, app_state, children)
-    likely = next((policy for policy in policies if policy.status == "AVAILABLE"), None)
     bundle = compare_counterfactual(
         history,
         action_a,
@@ -955,7 +856,6 @@ def _compare_sync(req: CompareRequest, app_state: Any, *, request_id: str | None
         profile=profile if pool is not None else None,
         node_cap=remaining if pool is not None else None,
         rule_config=req.rule_config,
-        reply_policies=policies,
     )
     hyps = generate_and_rank_hypotheses(
         bundle.comparison,
@@ -978,6 +878,15 @@ def _compare_sync(req: CompareRequest, app_state: Any, *, request_id: str | None
         for s in pair_searches if s.phase == 4 and s.status == "COMPLETE"
         and s.lines and s.lines[0].evaluation.expected_score is not None
     }
+    # A claim is also tested against other moves that share the problem it names.
+    alternatives = AlternativeSearch({})
+    if len(confirmed_values) == 2:
+        earlier = (*pair_searches, *reply_searches, *bundle.searches)
+        left = 0 if any(search_stops_session(s) for s in earlier) else profile.max_nodes_per_game - sum(
+            s.nodes_searched for s in earlier)
+        alternatives = search_alternatives(
+            hyps, history, (action_a.move_uci, action_b.move_uci), pool=pool, profile=profile, node_cap=left,
+        )
     falsified = []
     challenges = []
     for hyp in hyps:
@@ -988,7 +897,8 @@ def _compare_sync(req: CompareRequest, app_state: Any, *, request_id: str | None
             action_a=action_a,
             action_b=action_b,
             discovery_continuations=discovery,
-            candidate_evals_e=confirmed_values if len(confirmed_values) == 2 else None,
+            candidate_evals_e={**alternatives.expected_scores, **confirmed_values} if len(confirmed_values) == 2 else None,
+            alternatives_complete=alternatives.complete,
             audit_store=audit_store,
         )
         challenges.append(asdict(res))
@@ -1013,11 +923,10 @@ def _compare_sync(req: CompareRequest, app_state: Any, *, request_id: str | None
     fingerprint = compute_dependency_fingerprint(
         root_history_id=history.history_id, rule_config=req.rule_config,
         engine_rev=pool.engine_config.binary_sha256 if pool else "none",
-        checkpoint_rev=likely.checkpoint_sha256 if likely is not None else "none",
         concept_registry_ver=registry.version, detector_versions={"tactics": "1.0.0"},
     )
     config = pool.engine_config if pool is not None else None
-    versions, digests = engine_versions(config, likely), artifact_digests(config, likely)
+    versions, digests = engine_versions(config), artifact_digests(config)
     failed_checks: list[str] = []
     publication = publish_board_contrast(
         history, action_a, action_b, registry=registry, fingerprint=fingerprint,
@@ -1028,24 +937,27 @@ def _compare_sync(req: CompareRequest, app_state: Any, *, request_id: str | None
         request_id=request_id, cache=cache, limits=getattr(app_state, "engine_limits", None),
         engine_versions=versions, artifact_digests=digests, failed_checks=failed_checks,
     )
-    searches = (*pair_searches, *reply_searches, *bundle.searches)
-    degradations = sorted({s.status for s in searches if s.status != "COMPLETE"} | set(maia_missing))
+    searches = (*pair_searches, *reply_searches, *bundle.searches, *alternatives.searches)
+    degradations = sorted({s.status for s in searches if s.status != "COMPLETE"})
     unavailable = () if pool is not None else (
         "STOCKFISH_UNAVAILABLE" if req.stockfish_enabled else "STOCKFISH_DISABLED",
     )
     record_request(
         app_state, request_id=request_id, fingerprint=fingerprint, profile_name="fast", started=started,
         versions=versions, digests=digests, nodes_spent=pool.searched_nodes if pool is not None else 0,
-        maia_batches=maia_batches, verification_failures=len(failed_checks), abstentions=int(publication is None),
+        verification_failures=len(failed_checks), abstentions=int(publication is None),
         degradations=(*unavailable, *degradations),
     )
+    # An illustrative difference is shown beside the preference. It is not a reason for it.
+    unexplained = publication is None and strength.attribution_status in (
+        AttributionStatus.ILLUSTRATIVE_DIFFERENCE, AttributionStatus.UNESTABLISHED)
     return {
         "coaching": publication,
+        "explanation_notice": EXPLANATION_NOTICE.get(strength.ranking_verdict) if unexplained else None,
         "comparison": bundle.comparison.model_dump(mode="json"),
         "pair_searches": [search.model_dump(mode="json") for search in pair_searches],
         "reply_searches": [search.model_dump(mode="json") for search in reply_searches],
-        "probe_searches": [search.model_dump(mode="json") for search in bundle.searches],
-        "reply_policies": [policy.model_dump(mode="json") for policy in policies],
+        "probe_searches": [search.model_dump(mode="json") for search in (*bundle.searches, *alternatives.searches)],
         "degradations": degradations,
         "falsification_reports": challenges,
         "hypotheses": [h.model_dump(mode="json") for h in ranked],
@@ -1053,7 +965,6 @@ def _compare_sync(req: CompareRequest, app_state: Any, *, request_id: str | None
         "capabilities_used": {
             "rules": "AVAILABLE",
             "stockfish": "AVAILABLE" if objective_available else "UNAVAILABLE",
-            "maia3": "AVAILABLE" if likely is not None else "UNAVAILABLE",
         },
     }
 

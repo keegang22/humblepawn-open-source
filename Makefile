@@ -1,5 +1,4 @@
 PYTHON := uv run --frozen python
-MODELS ?= maia3-5m
 .PHONY: install fetch-artifacts verify-checksums export-schemas test test-regression test-metamorphic test-integration bench
 
 install:
@@ -8,7 +7,7 @@ install:
 	$(PYTHON) scripts/verify_install.py
 
 fetch-artifacts:
-	$(PYTHON) scripts/artifacts.py fetch --models $(MODELS)
+	$(PYTHON) scripts/artifacts.py fetch
 
 verify-checksums:
 	$(PYTHON) scripts/artifacts.py verify

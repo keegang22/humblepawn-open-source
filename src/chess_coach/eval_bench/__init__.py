@@ -1,4 +1,4 @@
-"""27. Scientific benchmark, calibration, AURC, and 9-stage ablation harness (REQ-032, REQ-034).
+"""27. Scientific benchmark, calibration, AURC, and 8-stage ablation harness (REQ-032, REQ-034).
 
 Enforces leak-free experimental rigor:
 - Strictly disjoint dev_fixtures and held_out splits verified by `game_id`, `player_id`,
@@ -6,10 +6,8 @@ Enforces leak-free experimental rigor:
 - Covers all 23 Section 14 analytical categories.
 - Cluster-aware bootstrap 95% confidence intervals accounting for game/player correlation.
 - Selective risk-coverage curves and AURC (Geifman & El-Yaniv).
-- Real Maia-3 stratified evaluation (NLL, multi-class Brier, ECE, top-1/3/5) + post-hoc
-  temperature scaling fitted on dev and evaluated on held-out.
 - Real Stockfish 19 latency, node consumption, and stability telemetry.
-- 9-stage ablation ladder (Stages A-I) at matched compute budgets.
+- 8-stage ablation ladder (Stages A, B and D-I) at matched compute budgets.
 - REQ-034 experimental feature gate enforcing `enabled_by_default == False` unless
   measured ablation lift exceeds simpler baselines.
 - Honest report generation strictly separating proposed release targets, actual measured
@@ -22,7 +20,6 @@ from chess_coach.config import MatchedAblation
 
 import json
 import platform
-import math
 import random
 import statistics
 import time
@@ -37,13 +34,12 @@ import chess
 import psutil
 
 from .ablation import Observation, observe, replay_pv, rooted_variations, summarize
-from .metrics import calibration_intervals, operational_summary
+from .metrics import operational_summary
 from chess_coach.education import load_active_teaching_concepts
 from chess_coach.exact import local_tablebase
 from chess_coach.config import ROOT, Profiles, load_settings
 from chess_coach.contracts.chess_domain import identity_digest
 from chess_coach.ingest import ingest_fen
-from chess_coach.maia import Maia3Engine
 from chess_coach.proof.checker import verify_proof_certificate
 from chess_coach.proof.prover import prove_forced_mate
 from chess_coach.state import board_from_history, enumerate_decision_actions
@@ -77,7 +73,6 @@ REQUIRED_23_CATEGORIES: tuple[str, ...] = (
 
 EXPERIMENTAL_FEATURE_KEYS: tuple[str, ...] = (
     "pv_entropy",
-    "v_hk",
     "voi_scheduler",
     "binprop_motifs",
     "residual_style",
@@ -310,153 +305,12 @@ def compute_selective_risk_coverage(
     return {"aurc": round(aurc, 6), "points": points}
 
 
-def _softmax_with_temperature(log_probs: Mapping[str, float], temperature: float) -> dict[str, float]:
-    t = max(1e-4, float(temperature))
-    scaled = {m: lp / t for m, lp in log_probs.items()}
-    max_v = max(scaled.values())
-    exps = {m: math.exp(v - max_v) for m, v in scaled.items()}
-    total = sum(exps.values())
-    return {m: v / total for m, v in exps.items()}
-
-
-def fit_temperature_scaling(
-    dev_policy_records: Sequence[tuple[Mapping[str, float], str]],
-) -> float:
-    """Fit single-parameter temperature scaling T > 0 minimizing NLL on dev split (Guo et al. 2017)."""
-    if not dev_policy_records:
-        return 1.0
-
-    def _nll(temp: float) -> float:
-        total = 0.0
-        for log_probs, target_uci in dev_policy_records:
-            probs = _softmax_with_temperature(log_probs, temp)
-            p = max(1e-12, probs.get(target_uci, 1e-12))
-            total += -math.log(p)
-        return total / len(dev_policy_records)
-
-    # Coarse grid search over [0.25, 4.0] followed by local refinement
-    best_t = 1.0
-    best_loss = _nll(1.0)
-    for step in range(25, 401, 5):
-        cand = step / 100.0
-        loss = _nll(cand)
-        if loss < best_loss:
-            best_loss = loss
-            best_t = cand
-
-    lo = max(0.1, best_t - 0.1)
-    hi = min(5.0, best_t + 0.1)
-    for step in range(41):
-        cand = lo + (hi - lo) * (step / 40.0)
-        loss = _nll(cand)
-        if loss < best_loss:
-            best_loss = loss
-            best_t = cand
-    return round(best_t, 4)
-
-
-def evaluate_maia3_calibration(
-    records: Sequence[dict[str, Any]],
-    *,
-    temperature: float = 1.0,
-    n_bins: int = 10,
-) -> dict[str, Any]:
-    """Compute NLL, multi-class Brier, ECE, top-1/3/5 accuracy, and stratified breakdown."""
-    if not records:
-        return {
-            "count": 0,
-            "temperature": temperature,
-            "nll": None,
-            "brier": None,
-            "ece": None,
-            "top1_acc": None,
-            "top3_acc": None,
-            "top5_acc": None,
-            "stratified_by_rating_band": {},
-            "stratified_by_phase": {},
-        }
-
-    def _metrics(subset: Sequence[dict[str, Any]]) -> dict[str, Any]:
-        nlls: list[float] = []
-        briers: list[float] = []
-        top1_hits: list[float] = []
-        top3_hits: list[float] = []
-        top5_hits: list[float] = []
-        top1_confs: list[float] = []
-        by_game: dict[str, list[float]] = defaultdict(list)
-
-        bin_confs: list[list[float]] = [[] for _ in range(n_bins)]
-        bin_accs: list[list[float]] = [[] for _ in range(n_bins)]
-
-        for rec in subset:
-            probs = _softmax_with_temperature(rec["raw_legal_log_probs"], temperature)
-            target = rec["played_move_uci"]
-            ranked = sorted(probs.items(), key=lambda kv: (-kv[1], kv[0]))
-            p_target = max(1e-12, probs.get(target, 1e-12))
-            nll = -math.log(p_target)
-            brier = sum((p - (1.0 if m == target else 0.0)) ** 2 for m, p in probs.items())
-            t1 = 1.0 if ranked and ranked[0][0] == target else 0.0
-            t3 = 1.0 if any(m == target for m, _ in ranked[:3]) else 0.0
-            t5 = 1.0 if any(m == target for m, _ in ranked[:5]) else 0.0
-            conf = ranked[0][1] if ranked else 0.0
-
-            nlls.append(nll)
-            briers.append(brier)
-            top1_hits.append(t1)
-            top3_hits.append(t3)
-            top5_hits.append(t5)
-            top1_confs.append(conf)
-            by_game[rec["game_id"]].append(t1)
-
-            b_idx = min(n_bins - 1, int(conf * n_bins))
-            bin_confs[b_idx].append(conf)
-            bin_accs[b_idx].append(t1)
-
-        n = len(subset)
-        ece = 0.0
-        for b_c, b_a in zip(bin_confs, bin_accs, strict=True):
-            if b_c:
-                ece += (len(b_c) / float(n)) * abs((sum(b_a) / len(b_a)) - (sum(b_c) / len(b_c)))
-
-        confidence_intervals = calibration_intervals(subset, {
-            "nll": nlls, "brier": briers, "top1_acc": top1_hits, "top3_acc": top3_hits, "top5_acc": top5_hits,
-        }, top1_confs, n_bins, compute_selective_risk_coverage)
-        aurc_res = compute_selective_risk_coverage(top1_confs, [1.0 - h for h in top1_hits])
-        return {
-            "count": n,
-            "nll": round(sum(nlls) / n, 6),
-            "brier": round(sum(briers) / n, 6),
-            "ece": round(ece, 6),
-            "top1_acc": round(sum(top1_hits) / n, 6),
-            "top1_cluster_ci_95": confidence_intervals.get("top1_acc"),
-            "cluster_ci_95": confidence_intervals,
-            "risk_coverage_curve": aurc_res["points"],
-            "reliability_bins": [
-                dict(bin=i, count=len(c), confidence=statistics.mean(c), accuracy=statistics.mean(a))
-                for i, (c, a) in enumerate(zip(bin_confs, bin_accs, strict=True)) if c
-            ],
-            "top3_acc": round(sum(top3_hits) / n, 6),
-            "top5_acc": round(sum(top5_hits) / n, 6),
-            "aurc": aurc_res["aurc"],
-        }
-
-    overall = _metrics(records)
-    breakdowns = {}
-    for field in ("rating_band", "phase", "platform", "time_control", "opening_familiarity",
-                  "tactical_category", "history_context"):
-        groups = defaultdict(list)
-        for record in records:
-            groups[record.get(field, "UNAVAILABLE")].append(record)
-        breakdowns["stratified_by_" + field] = {key: _metrics(group) for key, group in sorted(groups.items())}
-    return {"temperature": temperature, **overall, **breakdowns}
-
-
 def check_experimental_gates(
     profiles_cfg: Profiles | None = None,
     ablation_lift_by_feature: Mapping[str, float] | None = None,
     experiments: tuple[MatchedAblation, ...] = (),
 ) -> dict[str, Any]:
-    """Enforce REQ-034: all 5 experimental flags default to False and require measured lift."""
+    """Enforce REQ-034: all 4 experimental flags default to False and require measured lift."""
     cfg = profiles_cfg if profiles_cfg is not None else load_settings().profiles
     features_status: dict[str, dict[str, Any]] = {}
     all_disabled = True
@@ -503,26 +357,13 @@ def _render_markdown_report(report: Mapping[str, Any]) -> str:
         f"median_latency_ms=`{sf.get('median_latency_ms')}`, p95_latency_ms=`{sf.get('p95_latency_ms')}`, "
         f"total_nodes=`{sf.get('total_nodes_spent', 0)}`, illegal_variation_rate=`{sf.get('illegal_variation_rate')}`"
     )
-    maia_raw = meas.get("maia3_held_out_raw", {})
-    maia_cal = meas.get("maia3_held_out_calibrated", {})
-    lines.append(
-        f"- **Maia-3 Held-Out (Raw T=1.0):** count=`{maia_raw.get('count', 0)}`, NLL=`{maia_raw.get('nll')}`, "
-        f"Brier=`{maia_raw.get('brier')}`, ECE=`{maia_raw.get('ece')}`, Top-1=`{maia_raw.get('top1_acc')}`, "
-        f"AURC=`{maia_raw.get('aurc')}`"
-    )
-    lines.append(
-        f"- **Maia-3 Held-Out (Calibrated T={maia_cal.get('temperature')}):** NLL=`{maia_cal.get('nll')}`, "
-        f"Brier=`{maia_cal.get('brier')}`, ECE=`{maia_cal.get('ece')}`, Top-1=`{maia_cal.get('top1_acc')}`, "
-        f"AURC=`{maia_cal.get('aurc')}`"
-    )
-
     sizes = meas["sample_sizes"]
     lines.extend(["", "### Paired ablations with a common node cap and 2-second deadline",
         f"Evaluated {sizes['N_decisions']} curated decisions. Game and player labels are synthetic.",
         f"Validated {len(sizes['category_predicates_matched'])} category predicates. Other labels remain unconfirmed.",
-        "Costs include extra model and verification work in each applicable arm.",
+        "Costs include extra verification work in each applicable arm.",
         "The JSON report includes paired observations and cluster intervals.", ""])
-    for stage in meas.get("ablation_ladder_9_stages", []):
+    for stage in meas.get("ablation_ladder", []):
         lines.append(f"- **Stage {stage['stage']} ({stage['name']}):** status=`{stage['status']}` — {stage['summary']}")
 
     for observation in meas["paired_observations"]:
@@ -546,7 +387,6 @@ def run_benchmark_suite(
     max_fixtures_per_split: int | None = None,
     output_dir: Path | None = None,
     use_stockfish: bool = True,
-    use_maia3: bool = True,
     sf_node_budget: int = 12_000,
     ablation_split: Literal["dev", "held_out"] = "held_out",
     stage_h=None,
@@ -585,7 +425,6 @@ def run_benchmark_suite(
 
     observations = {}
     failed_observations: dict[str, Observation] = {}
-    policies = {}
     validated_categories = set()
     category_checks = {}
     table_count = 0
@@ -682,68 +521,6 @@ def run_benchmark_suite(
         "stability_distribution": dict(sorted(sf_stability_counts.items())),
     }
 
-    # 2. Real Maia-3-5M evaluation + dev-fitted temperature calibration -> held-out
-    maia_status = "UNAVAILABLE"
-    fitted_temp = 1.0
-    maia_dev_records: list[tuple[Mapping[str, float], str]] = []
-    maia_ho_records: list[dict[str, Any]] = []
-    maia_latencies_ms: list[float] = []
-
-    if use_maia3 and ho_run:
-        try:
-            maia = Maia3Engine(model_variant="maia3-5m")
-        except FileNotFoundError:
-            maia = None
-        if maia is not None:
-            for fx in dev_run:
-                ing = ingest_fen(fx.fen, moves=fx.moves_uci, is_ephemeral=True)
-                cpu_before = time.process_time()
-                t0 = time.perf_counter()
-                pol = maia.predict(
-                    ing.histories[-1],
-                    self_elo=fx.self_elo,
-                    oppo_elo=fx.oppo_elo,
-                    is_hypothetical_elo=True,
-                )
-                if pol.status == "AVAILABLE":
-                    maia_dev_records.append((pol.raw_legal_log_probs, fx.played_move_uci))
-                    if ablation_split == "dev":
-                        policies[fx.fixture_id] = (
-                            pol, 1000 * (time.perf_counter() - t0), 1000 * (time.process_time() - cpu_before),
-                        )
-            fitted_temp = fit_temperature_scaling(maia_dev_records)
-
-            for fx in ho_run:
-                ing = ingest_fen(fx.fen, moves=fx.moves_uci, is_ephemeral=True)
-                cpu_before = time.process_time()
-                t0 = time.perf_counter()
-                pol = maia.predict(
-                    ing.histories[-1],
-                    self_elo=fx.self_elo,
-                    oppo_elo=fx.oppo_elo,
-                    is_hypothetical_elo=True,
-                )
-                if pol.status == "AVAILABLE":
-                    maia_latencies_ms.append((time.perf_counter() - t0) * 1000.0)
-                    if ablation_split == "held_out":
-                        policies[fx.fixture_id] = (pol, maia_latencies_ms[-1], 1000 * (time.process_time()-cpu_before))
-                    maia_ho_records.append(
-                        {
-                            "fixture_id": fx.fixture_id,
-                            "game_id": fx.game_id, "player_id": fx.player_id,
-                            "time_control": fx.time_control, "tactical_category": fx.category,
-                            "history_context": "prefix" if fx.moves_uci else "fen_only",
-                            "rating_band": fx.rating_band,
-                            "phase": fx.phase,
-                            "played_move_uci": fx.played_move_uci,
-                            "raw_legal_log_probs": pol.raw_legal_log_probs,
-                        }
-                    )
-
-    if maia_ho_records:
-        maia_status = "EXECUTED" if len(maia_ho_records) == len(ho_run) else "PARTIAL"
-    maia_raw_metrics = evaluate_maia3_calibration(maia_ho_records, temperature=1.0)
-    maia_cal_metrics = evaluate_maia3_calibration(maia_ho_records, temperature=fitted_temp)
     exp_gates = check_experimental_gates(settings.profiles)
 
     concepts = load_active_teaching_concepts()
@@ -751,8 +528,7 @@ def run_benchmark_suite(
     for f in active_run:
         if f.fixture_id in observations:
             rows.append(observe(
-                f, *observations[f.fixture_id], *policies.get(f.fixture_id, (None, 0, 0)),
-                concepts, sf_node_budget * 4, stage_h=stage_h, stage_i_pilot=stage_i_pilot,
+                f, *observations[f.fixture_id], concepts, sf_node_budget * 4, stage_h=stage_h, stage_i_pilot=stage_i_pilot,
             ))
         elif f.fixture_id in failed_observations:
             rows.append(failed_observations[f.fixture_id])
@@ -763,10 +539,7 @@ def run_benchmark_suite(
     if stage_h is not None:
         return {"input_sha256": provenance}
     ablation_ladder = summarize(rows, sf_node_budget * 4, len(active_run))
-    executed = [f for f in active_run if f.fixture_id in observations or f.fixture_id in failed_observations or f.fixture_id in policies]
-    raw_nll = maia_raw_metrics.get("nll")
-    cal_nll = maia_cal_metrics.get("nll")
-    temp_promoted = bool(raw_nll is not None and cal_nll is not None and cal_nll < raw_nll)
+    executed = [f for f in active_run if f.fixture_id in observations or f.fixture_id in failed_observations]
     report: dict[str, Any] = {
         "input_sha256": provenance,
         "schema_version": "1.0.0",
@@ -776,13 +549,11 @@ def run_benchmark_suite(
             "illegal_variation_rate": "0.0 (zero illegal published variations)",
             "unsupported_causal_connective_rate": "0.0",
             "mind_reading_violation_rate": "0.0",
-            "maia3_calibration_objective": "Post-hoc temperature scaling reduces held-out NLL/ECE without distorting legal support",
-            "experimental_gate": "All 5 REQ-034 features disabled by default unless ablation lift > 0 at matched compute",
+            "experimental_gate": "All 4 REQ-034 features disabled by default unless ablation lift > 0 at matched compute",
         },
         "measured_results": {
             "sample_sizes": {
                 "dev_fixtures_total": len(dev_all),
-                "dev_fixtures_evaluated": len(maia_dev_records),
                 "held_out_fixtures_total": len(ho_all),
                 "held_out_fixtures_evaluated": len(executed),
                 "N_games": len({f.game_id for f in executed}),
@@ -794,21 +565,12 @@ def run_benchmark_suite(
                 "category_predicates_matched": sorted(validated_categories),
             },
             f"stockfish_{ablation_split}": sf_summary,
-            "maia3_status": maia_status,
-            "maia3_median_latency_ms": (
-                round(statistics.median(maia_latencies_ms), 2) if maia_latencies_ms else None
-            ),
-            "maia3_dev_fitted_temperature": fitted_temp,
-            "maia3_temperature_promoted": temp_promoted,
-            "maia3_held_out_raw": maia_raw_metrics,
-            "maia3_held_out_calibrated": maia_cal_metrics,
             "experimental_gates": exp_gates,
-            "ablation_ladder_9_stages": ablation_ladder,
+            "ablation_ladder": ablation_ladder,
             "paired_observations": [asdict(r) for r in rows],
             "operational_metrics": operational_summary(active_run, rows),
             "category_validation": category_checks,
             "syzygy_hits": table_count,
-            "maia3_p95_latency_ms": sorted(maia_latencies_ms)[math.ceil(.95*len(maia_latencies_ms))-1] if maia_latencies_ms else None,
             "hardware": {"platform": platform.platform(), "cpu": platform.processor(), "device": "cpu",
                          "process_cpu_seconds": time.process_time() - cpu_start, "gpu": "UNAVAILABLE"},
             "paid_provider_calls": 0, "llm_usd": 0.0,
@@ -847,9 +609,8 @@ def run_benchmark_suite(
             "All arms reuse the same Stockfish searches. Paired times include incremental CPU work, not repeated oracle runs.",
             "Explanation coverage counts only independently checked immediate board contrasts (mate-in-one, prevents-mate-in-one, check, newly created bound absolute pin, newly created bound double attack). Deeper multi-ply strategic/positional mechanisms remain unverified.",
             "No expert labels for factual precision, causal precision, relevance or false positive/negative rates.",
-            "Maia ratings are hypothetical. Calibration measures curated move targets, not human population performance; fitted temperature is retained at T=1.0 whenever held-out NLL does not strictly improve.",
             "Syzygy coverage is limited to installed three-piece tables. Larger tables and GPU profiles remain unmeasured.",
-            "Copyleft redistribution and SaaS legal gates (GPL-3.0 Stockfish/python-chess, AGPL-3.0 Maia-3) remain open in artifacts/licenses_audit.md.",
+            "Copyleft redistribution and SaaS legal gates (GPL-3.0 Stockfish/python-chess) remain open in artifacts/licenses_audit.md.",
         ],
     }
 
@@ -878,8 +639,6 @@ __all__ = [
     "check_experimental_gates",
     "cluster_bootstrap_ci",
     "compute_selective_risk_coverage",
-    "evaluate_maia3_calibration",
-    "fit_temperature_scaling",
     "load_fixtures",
     "near_duplicate_position_hash",
     "run_benchmark_suite",

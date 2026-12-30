@@ -11,7 +11,6 @@ Architectural boundary (strict isolation):
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 
 import chess
@@ -44,9 +43,6 @@ from chess_coach.contracts.epistemic import (
 )
 from chess_coach.contracts.oracles import (
     EvaluationScore,
-    HumanPolicy,
-    PolicyCoverage,
-    PracticalValue,
     RegretBounds,
     SearchStability,
     SearchResult,
@@ -69,7 +65,6 @@ STATUS_ORDER: dict[Status, int] = {
     Status.REFUTED: 0,
     Status.HYPOTHESIZED: 1,
     Status.CONDITIONAL: 2,
-    Status.MODEL_PREDICTED: 2,
     Status.SEARCH_SUPPORTED: 3,
     Status.SEARCH_STABLE: 4,
     Status.VERIFIED: 5,
@@ -77,7 +72,6 @@ STATUS_ORDER: dict[Status, int] = {
 
 QUANTIFIER_ORDER: dict[Quantifier, int] = {
     Quantifier.SOME_EXAMINED: 1,
-    Quantifier.POLICY_EXPECTATION: 2,
     Quantifier.EXISTS: 2,
     Quantifier.AT_LEAST_ONE: 2,
     Quantifier.EXACTLY_ONE: 4,
@@ -517,10 +511,9 @@ def verify_forbidden_conversions(
     certificate: ExplanationCertificate | None = None,
     proofs_by_id: Mapping[str, ProofCertificate] | None = None,
     stability: SearchStability | None = None,
-    practical_value: PracticalValue | None = None,
     checked_relation_ids: frozenset[str] = frozenset(),
 ) -> VerificationResult:
-    """Enforce all 4 Section 9 machine-enforceable forbidden epistemic conversions.
+    """Enforce all 3 Section 9 machine-enforceable forbidden epistemic conversions.
 
     1. Bounded Search -> Universal Exactness:
        Source.STOCKFISH_SEARCH cannot carry Status.VERIFIED or Quantifier.FOR_ALL.
@@ -529,28 +522,22 @@ def verify_forbidden_conversions(
     3. Unverified/Direct Difference -> Causal Explanation:
        SUPPORTED_CONTRIBUTING_MECHANISM / EXACT_OUTCOME_EXPLANATION requires a verified causal
        EvidenceRelationship or PROVED proof (not mere UNESTABLISHED_ATTRIBUTION or DIRECT_BOARD_CHANGE).
-    4. Model Policy / One-Reply Practical Value -> Objective Engine Evaluation / Safety Certification:
-       Source.HUMAN_POLICY_MODEL cannot carry objective search/verified status, and
-       PracticalValue MUST have adversarial_safety_certified == False.
     """
     violations: list[VerificationViolation] = []
     checked = [
         "forbidden_conversion_1_search_to_exact",
         "forbidden_conversion_2_witness_to_forced",
         "forbidden_conversion_3_diff_to_causal",
-        "forbidden_conversion_4_policy_to_objective",
     ]
     target_id = certificate.certificate_id if certificate is not None else "evidence_set"
 
-    # Rule 1 & Rule 4 on individual EvidenceFacts
+    # Rule 1 on individual EvidenceFacts
     for fact in (*facts, *relations):
         ident = fact.fact_id if isinstance(fact, EvidenceFact) else fact.relation_id
         tag = fact.evidence_tag
-        if (tag.status == Status.MODEL_PREDICTED and fact.verification_state != Status.MODEL_PREDICTED
-                or tag.source in (Source.STOCKFISH_SEARCH, Source.HUMAN_POLICY_MODEL)
-                and tag.quantifier in (Quantifier.FOR_ALL, Quantifier.EXACTLY_ONE)):
+        if tag.source == Source.STOCKFISH_SEARCH and tag.quantifier in (Quantifier.FOR_ALL, Quantifier.EXACTLY_ONE):
             violations.append(VerificationViolation(code="FORBIDDEN_CONVERSION", severity="ERROR",
-                detail="Model or search assertion exceeds its evidence", offending_id=ident))
+                detail="Search assertion exceeds its evidence", offending_id=ident))
         if tag.source == Source.STOCKFISH_SEARCH and (
             tag.status == Status.VERIFIED
             or tag.quantifier == Quantifier.FOR_ALL
@@ -564,30 +551,6 @@ def verify_forbidden_conversions(
                     offending_id=ident,
                 )
             )
-        if tag.source == Source.HUMAN_POLICY_MODEL and any(state in (
-            Status.VERIFIED,
-            Status.SEARCH_SUPPORTED,
-            Status.SEARCH_STABLE,
-        ) for state in (tag.status, fact.verification_state)):
-            violations.append(
-                VerificationViolation(
-                    code="EVAL_TYPE_CONFUSION",
-                    severity="ERROR",
-                    detail="human policy model output cannot claim objective search or verified status",
-                    offending_id=ident,
-                )
-            )
-
-    # Rule 4 on PracticalValue
-    if practical_value is not None and practical_value.adversarial_safety_certified:
-        violations.append(
-            VerificationViolation(
-                code="FORBIDDEN_CONVERSION",
-                severity="ERROR",
-                detail="bounded one-reply V_H1 cannot certify adversarial safety",
-                offending_id=practical_value.action_id,
-            )
-        )
 
     # Rules 1, 2, 3 on ExplanationCertificate
     if certificate is not None:
@@ -769,22 +732,15 @@ def verify_decision_arithmetic(
     *,
     score: EvaluationScore | None = None,
     regret: RegretBounds | None = None,
-    human_policy: HumanPolicy | None = None,
-    coverage: PolicyCoverage | None = None,
-    practical_value: PracticalValue | None = None,
     expected_perspective: str | None = None,
-    reply_bounds: Mapping[str, tuple[float, float]] | None = None,
-    opponent_probs: Mapping[str, float] | None = None,
     tol: float = 1e-5,
 ) -> VerificationResult:
-    """Independently re-verify Section 6 arithmetic, perspective, and probability mass."""
+    """Independently re-verify Section 6 arithmetic and perspective."""
     violations: list[VerificationViolation] = []
     checked = [
         "eval_score_arithmetic",
         "perspective_check",
         "regret_interval_check",
-        "policy_mass_integrity",
-        "coverage_and_vh1_bounds",
     ]
     target_id = "decision_arithmetic"
 
@@ -854,108 +810,6 @@ def verify_decision_arithmetic(
                         offending_id=regret.action_id,
                     )
                 )
-
-    if human_policy is not None and human_policy.status == "AVAILABLE":
-        target_id = human_policy.policy_id
-        mass = sum(human_policy.raw_legal_probs.values())
-        if abs(mass - 1.0) > 1e-6:
-            violations.append(
-                VerificationViolation(
-                    code="PROB_MASS_ERROR",
-                    severity="ERROR",
-                    detail=f"HumanPolicy probability sum {mass:.8f} deviates from 1.0",
-                    offending_id=human_policy.policy_id,
-                )
-            )
-        for mv, p in human_policy.raw_legal_probs.items():
-            if not math.isfinite(p) or p < 0.0 or p > 1.0 + 1e-9:
-                violations.append(
-                    VerificationViolation(
-                        code="PROB_MASS_ERROR",
-                        severity="ERROR",
-                        detail=f"invalid probability {p} for move {mv}",
-                        offending_id=human_policy.policy_id,
-                    )
-                )
-                break
-
-    if coverage is not None:
-        cov_sum = coverage.mass_acceptable + coverage.mass_unacceptable + coverage.mass_unclassified
-        if abs(cov_sum - 1.0) > 1e-5:
-            violations.append(
-                VerificationViolation(
-                    code="PROB_MASS_ERROR",
-                    severity="ERROR",
-                    detail=f"PolicyCoverage partition mass {cov_sum:.8f} != 1.0",
-                    offending_id=coverage.reference_action_id,
-                )
-            )
-        if abs(coverage.f_good_lower - coverage.mass_acceptable) > tol:
-            violations.append(
-                VerificationViolation(
-                    code="ARITHMETIC_MISMATCH",
-                    severity="ERROR",
-                    detail="f_good_lower != mass_acceptable",
-                    offending_id=coverage.reference_action_id,
-                )
-            )
-        expected_upper = min(1.0, coverage.mass_acceptable + coverage.mass_unclassified)
-        if abs(coverage.f_good_upper - expected_upper) > tol:
-            violations.append(
-                VerificationViolation(
-                    code="ARITHMETIC_MISMATCH",
-                    severity="ERROR",
-                    detail="f_good_upper != mass_acceptable + mass_unclassified",
-                    offending_id=coverage.reference_action_id,
-                )
-            )
-
-    if practical_value is not None:
-        if practical_value.adversarial_safety_certified:
-            violations.append(
-                VerificationViolation(
-                    code="FORBIDDEN_CONVERSION",
-                    severity="ERROR",
-                    detail="PracticalValue cannot set adversarial_safety_certified=True",
-                    offending_id=practical_value.action_id,
-                )
-            )
-        if practical_value.v_h1_lower > practical_value.v_h1_upper + tol:
-            violations.append(
-                VerificationViolation(
-                    code="ARITHMETIC_MISMATCH",
-                    severity="ERROR",
-                    detail="v_h1_lower > v_h1_upper",
-                    offending_id=practical_value.action_id,
-                )
-            )
-        # Width includes uncertainty inside retained branches as well as omitted mass.
-        eps = practical_value.omitted_probability_mass
-        bad = (practical_value.v_h1_upper - practical_value.v_h1_lower < eps - tol
-               or practical_value.v_h1_lower > 1 - eps + tol)
-        if reply_bounds is not None or opponent_probs is not None:
-            if (reply_bounds is None or opponent_probs is None
-                    or not reply_bounds.keys() <= opponent_probs.keys()
-                    or len(reply_bounds) != practical_value.retained_reply_count
-                    or any(not 0 <= p <= 1 for p in opponent_probs.values())
-                    or abs(sum(opponent_probs.values()) - 1) > tol
-                    or any(not 0 <= lo <= hi <= 1 for lo, hi in reply_bounds.values())):
-                bad = True
-            else:
-                missing = 1 - sum(opponent_probs[m] for m in reply_bounds)
-                lower = sum(opponent_probs[m] * b[0] for m, b in reply_bounds.items())
-                upper = sum(opponent_probs[m] * b[1] for m, b in reply_bounds.items()) + missing
-                bad |= max(abs(eps - missing), abs(lower - practical_value.v_h1_lower),
-                           abs(upper - practical_value.v_h1_upper)) > tol
-        if bad:
-            violations.append(
-                VerificationViolation(
-                    code="ARITHMETIC_MISMATCH",
-                    severity="ERROR",
-                    detail="Practical interval inconsistent with retained and omitted probability mass",
-                    offending_id=practical_value.action_id,
-                )
-            )
 
     return VerificationResult(
         verification_id=identity_digest("verify_arithmetic", target_id, len(violations)),

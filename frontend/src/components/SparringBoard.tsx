@@ -57,7 +57,7 @@ export function SparringBoard({ defaultElo, visible, onAnalyzeFinishedGame }: Sp
     return (
       <LiveMatch
         key={match.session_id}
-        {...{ visible, defaultElo, coach, match, onAnalyzeFinishedGame }}
+        {...{ visible, coach, match, onAnalyzeFinishedGame }}
         updateMatch={setMatch}
         openMenu={() => setInMatch(false)}
       />

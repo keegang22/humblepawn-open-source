@@ -63,13 +63,10 @@ def fetch_tables() -> None:
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("command", choices=["fetch", "verify", "startup"])
-    cli.add_argument(
-        "--models", nargs="+", default=["maia3-5m"], choices=["maia3-5m", "maia3-23m", "maia3-79m"]
-    )
     cli.add_argument("--all", action="store_true", help="also fetch non-native builds and source")
     args = cli.parse_args()
     if args.command == "fetch":
-        fetch(list(assets()) if args.all else [native_archive(), *(m + ".pt" for m in args.models)])
+        fetch(list(assets()) if args.all else [native_archive()])
         fetch_tables()
     else:
         for filename, digest in verify_local(require_defaults=args.command == "verify").items():

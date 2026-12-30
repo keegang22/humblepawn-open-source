@@ -6,7 +6,6 @@ from collections import Counter
 import hashlib
 import io
 import json
-import math
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -14,9 +13,7 @@ import chess
 import chess.pgn
 from pydantic import BaseModel, ConfigDict, Field
 
-from chess_coach.eval_bench import (
-    evaluate_maia3_calibration, fit_temperature_scaling, near_duplicate_position_hash,
-)
+from chess_coach.eval_bench import near_duplicate_position_hash
 from chess_coach.eval_bench.metrics import intervals
 
 
@@ -214,59 +211,3 @@ def _pgn_sample(path, split, *, position_hashes=None):
     if chess.pgn.read_game(handle) is not None:
         raise ValueError("undeclared PGN games")
     return rows, game_ids, participants
-
-
-def calibrate_human_pgn(provenance: Path, dev_pgn: Path, held_out_pgn: Path):
-    raw = provenance.read_bytes()
-    source = HumanCorpus.model_validate_json(raw)
-    dev, dev_games, dev_players = _pgn_sample(dev_pgn, source.dev)
-    held, held_games, held_players = _pgn_sample(held_out_pgn, source.held_out)
-    dev_positions = {near_duplicate_position_hash(board.fen()) for _, _, board, _ in dev}
-    held_positions = {near_duplicate_position_hash(board.fen()) for _, _, board, _ in held}
-    if dev_games & held_games or dev_players & held_players or dev_positions & held_positions:
-        raise ValueError("human dev and held-out splits overlap by game, player or position")
-
-    from chess_coach.ingest import ingest_fen
-    from chess_coach.maia import Maia3Engine
-
-    maia = Maia3Engine(model_variant="maia3-5m")
-
-    def predict(sample):
-        for meta, ratings, board, played in sample:
-            history = ingest_fen(board.root().fen(), moves=[move.uci() for move in board.move_stack],
-                                 is_ephemeral=True).histories[-1]
-            rating = ratings[board.turn]
-            policy = maia.predict(history, self_elo=rating, oppo_elo=ratings[not board.turn],
-                                  is_hypothetical_elo=False)
-            log_probs = policy.raw_legal_log_probs
-            if (policy.status != "AVAILABLE" or log_probs is None
-                    or set(log_probs) != {move.uci() for move in board.legal_moves}
-                    or not all(math.isfinite(value) for value in log_probs.values())):
-                raise ValueError("real Maia-3 legal policy is unavailable for a human decision")
-            material_pieces = sum(len(board.pieces(piece, side)) for piece in range(2, 6) for side in chess.COLORS)
-            yield {
-                "game_id": meta.game_id, "player_id": meta.white_id if board.turn else meta.black_id,
-                "player_ids": (meta.white_id, meta.black_id),
-                "rating_band": f"{rating // 200 * 200}-{rating // 200 * 200 + 199}",
-                "platform": meta.platform, "time_control": meta.time_control,
-                "phase": "opening" if board.ply() < 16 else "endgame" if material_pieces <= 6 else "middlegame",
-                "history_context": "prefix" if board.move_stack else "initial",
-                "played_move_uci": played.uci(), "raw_legal_log_probs": log_probs,
-            }
-
-    dev_records = list(predict(dev))
-    temperature = fit_temperature_scaling([(row["raw_legal_log_probs"], row["played_move_uci"])
-                                           for row in dev_records])
-    held_records = list(predict(held))
-    raw_metrics = evaluate_maia3_calibration(held_records)
-    calibrated = evaluate_maia3_calibration(held_records, temperature=temperature)
-    # For one observed move per position, KL from the empirical one-hot target equals log loss.
-    raw_metrics["one_hot_kl"] = raw_metrics["nll"]
-    calibrated["one_hot_kl"] = calibrated["nll"]
-    return {
-        "kind": source.kind, "sha256": hashlib.sha256(raw).hexdigest(),
-        "dev_pgn_sha256": source.dev.pgn_sha256, "held_out_pgn_sha256": source.held_out.pgn_sha256,
-        "dev_games": len(dev_games), "held_out_games": len(held_games),
-        "dev_decisions": len(dev_records), "held_out_decisions": len(held_records),
-        "raw": raw_metrics, "calibrated": calibrated,
-    }

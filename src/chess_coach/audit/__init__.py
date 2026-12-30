@@ -1,16 +1,14 @@
-"""26. Immutable audit logs, reproducibility manifests, SQLite WAL + blob store, and 8 isolated caches.
+"""26. Immutable audit logs, reproducibility manifests, SQLite WAL + blob store, and 7 isolated caches.
 
 Implements Section 12 isolated cache namespaces with composite history-aware keys:
 1. `rules`:            (canonical_fide_key, halfmove_clock, repetition_count, rule_config_hash, history_id)
 2. `stockfish`:        (root_history_id, restricted_move, engine_sha256, nnue_name, threads,
                         hash_mb, multipv, node_budget, syzygy_hash)
-3. `maia3`:            (prior_8_fens_hash, self_elo, oppo_elo, model_variant, checkpoint_sha256,
-                        calibration_ver)
-4. `syzygy`:           (canonical_fide_key, halfmove_clock, syzygy_manifest_sha256)
-5. `symbolic`:         (position_id, history_flag, concept_registry_ver, detector_pkg_ver)
-6. `certificates`:     (decision_id, candidate_pair, dependency_fingerprint)
-7. `edu_plans`:        (certificate_id, player_profile_hash, edu_rule_ver)
-8. `rendered_reports`: (plan_id, style_id, detail_level, renderer_ver)
+3. `syzygy`:           (canonical_fide_key, halfmove_clock, syzygy_manifest_sha256)
+4. `symbolic`:         (position_id, history_flag, concept_registry_ver, detector_pkg_ver)
+5. `certificates`:     (decision_id, candidate_pair, dependency_fingerprint)
+6. `edu_plans`:        (certificate_id, player_profile_hash, edu_rule_ver)
+7. `rendered_reports`: (plan_id, style_id, detail_level, renderer_ver)
 
 Also provides:
 - ContentAddressedBlobStore (SHA-256 verified serialized blobs on disk).
@@ -49,7 +47,6 @@ T = TypeVar("T")
 CACHE_NAMESPACES: tuple[str, ...] = (
     "rules",
     "stockfish",
-    "maia3",
     "syzygy",
     "symbolic",
     "certificates",
@@ -60,7 +57,6 @@ CACHE_NAMESPACES: tuple[str, ...] = (
 RulesCacheKey = tuple[tuple[str, str, int, str | None], int, int, str, str]
 StockfishCacheKey = tuple[str, str | None, str, str, int, int, int, int, str]
 SyzygyCacheKey = tuple[tuple[str, str, int, str | None], int, str]
-Maia3CacheKey = tuple[str, int, int, str, str, str]
 SymbolicCacheKey = tuple[str, bool, str, str]
 CertificatesCacheKey = tuple[str, tuple[str, str], str]
 EduPlansCacheKey = tuple[str, str, str]
@@ -118,26 +114,6 @@ def make_syzygy_cache_key(
         history.current_position.canonical_fide_key,
         history.current_position.halfmove_clock,
         syzygy_manifest_sha256,
-    )
-
-
-def make_maia3_cache_key(
-    history: PositionHistory,
-    *,
-    self_elo: int,
-    oppo_elo: int,
-    model_variant: str,
-    checkpoint_sha256: str,
-    calibration_ver: str = "raw",
-) -> Maia3CacheKey:
-    """Build the Section 12 mandatory composite key for the `maia3` cache namespace."""
-    return (
-        identity_digest(history.prior_8_fens),
-        self_elo,
-        oppo_elo,
-        model_variant,
-        checkpoint_sha256,
-        calibration_ver,
     )
 
 
@@ -272,13 +248,6 @@ class SyzygyCache(NamespacedLRUCache[T]):
         super().__init__(namespace="syzygy", max_entries=max_entries)
 
 
-class Maia3Cache(NamespacedLRUCache[T]):
-    """Isolated `maia3` cache keyed by prior_8_fens_hash, Elos, variant, checksum, calibration."""
-
-    def __init__(self, max_entries: int = 4096) -> None:
-        super().__init__(namespace="maia3", max_entries=max_entries)
-
-
 class SymbolicCache(NamespacedLRUCache[T]):
     """Isolated `symbolic` cache keyed by (position_id, history_flag, concept_registry_ver, detector_pkg_ver)."""
 
@@ -308,12 +277,11 @@ class RenderedReportsCache(NamespacedLRUCache[T]):
 
 
 class IsolatedCacheRegistry:
-    """Manages all 8 Section 12 isolated cache namespaces with cross-namespace invalidation."""
+    """Manages all 7 Section 12 isolated cache namespaces with cross-namespace invalidation."""
 
     def __init__(self, max_entries_per_namespace: int = 4096) -> None:
         self.rules: RulesCache[Any] = RulesCache(max_entries_per_namespace)
         self.stockfish: StockfishCache[Any] = StockfishCache(max_entries_per_namespace)
-        self.maia3: Maia3Cache[Any] = Maia3Cache(max_entries_per_namespace)
         self.syzygy: SyzygyCache[Any] = SyzygyCache(max_entries_per_namespace)
         self.symbolic: SymbolicCache[Any] = SymbolicCache(max_entries_per_namespace)
         self.certificates: CertificatesCache[Any] = CertificatesCache(max_entries_per_namespace)
@@ -324,7 +292,6 @@ class IsolatedCacheRegistry:
         self._by_name: dict[str, NamespacedLRUCache[Any]] = {
             "rules": self.rules,
             "stockfish": self.stockfish,
-            "maia3": self.maia3,
             "syzygy": self.syzygy,
             "symbolic": self.symbolic,
             "certificates": self.certificates,
@@ -338,7 +305,7 @@ class IsolatedCacheRegistry:
         return self._by_name[name]
 
     def invalidate_fingerprint(self, dependency_fingerprint: str) -> dict[str, int]:
-        """Cascade-invalidate every entry matching dependency_fingerprint across all 8 namespaces."""
+        """Cascade-invalidate every entry matching dependency_fingerprint across all 7 namespaces."""
         return {
             name: cache.invalidate_fingerprint(dependency_fingerprint)
             for name, cache in self._by_name.items()
@@ -405,8 +372,15 @@ class ContentAddressedBlobStore:
         return self._blob_path(sha256_hex).is_file()
 
 
+def _audit_log(payload: str) -> AnalysisAuditLog:
+    """Load a stored row, ignoring fields that an earlier version recorded and this one retired."""
+    stored = json.loads(payload)
+    return AnalysisAuditLog.model_validate_json(json.dumps(
+        {name: value for name, value in stored.items() if name in AnalysisAuditLog.model_fields}))
+
+
 class AuditStore:
-    """SQLite WAL persistence for immutable audit logs, 8-namespace cache index, and refuted hypotheses."""
+    """SQLite WAL persistence for immutable audit logs, 7-namespace cache index, and refuted hypotheses."""
 
     def __init__(self, db_path: Path | None = None, blob_dir: Path | None = None) -> None:
         self.db_path = (
@@ -531,7 +505,7 @@ class AuditStore:
             ).fetchone()
         if row is None:
             return None
-        return AnalysisAuditLog.model_validate_json(row["payload_json"])
+        return _audit_log(row["payload_json"])
 
     def list_audit_logs(self, limit: int = 100) -> list[AnalysisAuditLog]:
         with self._lock:
@@ -539,7 +513,7 @@ class AuditStore:
                 "SELECT payload_json FROM audit_logs ORDER BY timestamp_utc DESC LIMIT ?",
                 (limit,),
             ).fetchall()
-        return [AnalysisAuditLog.model_validate_json(r["payload_json"]) for r in rows]
+        return [_audit_log(r["payload_json"]) for r in rows]
 
     def cache_put(
         self,
@@ -729,8 +703,6 @@ __all__ = [
     "EduPlansCache",
     "EduPlansCacheKey",
     "IsolatedCacheRegistry",
-    "Maia3Cache",
-    "Maia3CacheKey",
     "NamespacedLRUCache",
     "RenderedReportsCache",
     "RenderedReportsCacheKey",
@@ -744,7 +716,6 @@ __all__ = [
     "SyzygyCacheKey",
     "make_certificates_cache_key",
     "make_edu_plans_cache_key",
-    "make_maia3_cache_key",
     "make_rendered_reports_cache_key",
     "make_rules_cache_key",
     "make_stockfish_cache_key",

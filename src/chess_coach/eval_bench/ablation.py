@@ -20,7 +20,6 @@ from chess_coach.contracts.epistemic import (
 )
 from chess_coach.contracts.reasoning import ExplanationHypothesis
 from chess_coach.counterfactual import compare_counterfactual
-from chess_coach.difficulty import shannon_entropy_bits
 from chess_coach.education import build_four_level_lesson, load_active_teaching_concepts
 from chess_coach.evidence import build_explanation_certificate
 from chess_coach.falsification import falsify_hypothesis
@@ -39,7 +38,6 @@ from chess_coach.verify import verify_explanation_certificate
 STAGES = {
     "A": "Stockfish evaluations and PVs",
     "B": "Deterministic commentary",
-    "C": "Maia-3 policy and entropy",
     "D": "Tactical and positional comparison",
     "E": "Contrastive resource discovery",
     "F": "Falsification, proof and independent certificate checks",
@@ -137,7 +135,7 @@ def _report(hist, fp, claims, rating):
     return seal_selection(hist, fp, claims, select_plan_deterministic(plans))
 
 
-def observe(fx, hist, analysis, sf_ms, sf_cpu, policy, policy_ms, policy_cpu, concepts, node_budget, *,
+def observe(fx, hist, analysis, sf_ms, sf_cpu, concepts, node_budget, *,
             stage_h=None, stage_i_pilot=False):
     """Each arm pays for all ancestors. An overrun prevents delivery for this and later arms."""
     row = Observation(fx.fixture_id, analysis.nodes_spent, sf_ms, cpu_ms=sf_cpu)
@@ -145,7 +143,7 @@ def observe(fx, hist, analysis, sf_ms, sf_cpu, policy, policy_ms, policy_cpu, co
         row.abstention = "Stockfish exceeded the shared node budget"
         return row
     try:
-        return _run_arms(row, fx, hist, analysis, policy, policy_ms, policy_cpu, concepts, stage_h, stage_i_pilot)
+        return _run_arms(row, fx, hist, analysis, concepts, stage_h, stage_i_pilot)
     except BudgetExceeded:
         return row
 
@@ -235,7 +233,7 @@ def _cost_arm(row, board, analysis):
                cost_expected_score=cost.cost_value)
 
 
-def _run_arms(row, fx, hist, analysis, policy, policy_ms, policy_cpu, concepts, stage_h, stage_i_pilot=False):
+def _run_arms(row, fx, hist, analysis, concepts, stage_h, stage_i_pilot=False):
     start = (time.perf_counter(), time.process_time())
     lines = list(rooted_variations(hist, analysis.search_results))
     legal = [replay_pv(hist, moves) for moves in lines]
@@ -377,14 +375,9 @@ def _run_arms(row, fx, hist, analysis, policy, policy_ms, policy_cpu, concepts, 
         includes_ranking=int(stage_b_has_ranking),
         non_trivial_fact=int(stage_b_pred != "legal_move"),
     )
-    if policy is None or not report.verification_result.passed:
-        row.abstention = "Policy unavailable or baseline report rejected"
+    if not report.verification_result.passed:
+        row.abstention = "Baseline report rejected"
         return row
-    start = (time.perf_counter(), time.process_time())
-    row.cumulative_ms += policy_ms
-    row.cpu_ms += policy_cpu
-    row.record("C", start, entropy_bits=shannon_entropy_bits(policy.raw_legal_probs,
-        policy.raw_legal_log_probs), played_probability=policy.raw_legal_probs[played.move_uci])
     start = (time.perf_counter(), time.process_time())
     if pair_b is None:
         row.abstention = "Only one legal move" if len(actions) == 1 else "No comparative search line"

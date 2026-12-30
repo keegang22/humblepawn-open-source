@@ -141,11 +141,10 @@ def _capture(args, rows, ratings_by_decision, cluster_count):
     claim_review = {}
     with MeasuredStockfishPool() as pool, closing(local_tablebase()) as tablebase:
         state = State({"settings": load_settings(), "stockfish_pool": pool, "tablebase": tablebase,
-                       "stockfish_init_lock": threading.Lock(), "maia_init_lock": threading.Lock()})
+                       "stockfish_init_lock": threading.Lock()})
         for decision_id, row in rows.items():
-            self_elo, oppo_elo = ratings_by_decision[decision_id]
             request = AnalyzePositionRequest(fen=chess.STARTING_FEN, moves_uci=list(row.moves_uci),
-                                             played_move_uci=row.played_move_uci, self_elo=self_elo, oppo_elo=oppo_elo)
+                                             played_move_uci=row.played_move_uci, self_elo=ratings_by_decision[decision_id])
             started = perf_counter()
             nodes_before = pool.nodes
             result = PositionResponse.model_validate(_analyze_position_sync(request, state))

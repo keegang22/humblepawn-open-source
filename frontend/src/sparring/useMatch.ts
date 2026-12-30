@@ -4,31 +4,23 @@ import { Chess } from "chess.js";
 import type { Square as Key } from "chess.js";
 import { ApiError, submitSparringMove, undoSparringTurn } from "../api/client";
 import { useEnginePreferences } from "../engines/useBrowserEngines";
-import type { CoachRegistryEntry, MatchRevision, SavedMatch, Side, SparringEngineChoice } from "../types/api";
+import type { CoachRegistryEntry, MatchRevision, SavedMatch, Side } from "../types/api";
 import { computeLocalOpponentMove, disposeSparringStockfishClient } from "./localOpponent";
 import { displayedPosition, type MovePreview, type PendingBlunder } from "./position";
 
 export interface MatchProps {
   match: SavedMatch;
   coach: CoachRegistryEntry;
-  defaultElo: number;
   updateMatch: (match: SavedMatch) => void;
   openMenu: () => void;
   onAnalyzeFinishedGame: (pgn: string, userColor: Side, match: MatchRevision) => Promise<void>;
 }
 
-export function useMatch({ match, coach, defaultElo, updateMatch, onAnalyzeFinishedGame }: MatchProps) {
+export function useMatch({ match, coach, updateMatch, onAnalyzeFinishedGame }: MatchProps) {
   const { settings, position, session_id, revision } = match;
   const userColor = settings.user_color ?? "white";
-  const { prefs: enginePrefs, quota: engineQuota, resolvedMaia3TierId, resolvedStockfishTierId, updatePrefs: updateEnginePrefs } =
+  const { prefs: enginePrefs, quota: engineQuota, resolvedStockfishTierId, updatePrefs: updateEnginePrefs } =
     useEnginePreferences();
-  const [engineChoice, setEngineChoiceState] = useState<SparringEngineChoice>(
-    settings.engine_choice ?? enginePrefs.sparringEngine,
-  );
-  const setEngineChoice = (next: SparringEngineChoice) => {
-    setEngineChoiceState(next);
-    updateEnginePrefs({ sparringEngine: next });
-  };
   useEffect(() => () => {
     disposeSparringStockfishClient();
   }, []);
@@ -70,7 +62,6 @@ export function useMatch({ match, coach, defaultElo, updateMatch, onAnalyzeFinis
         live_take_back_coach: liveTakeBack,
         zero_personality: true,
         token_cap: 0,
-        engine_choice: engineChoice,
       };
       let reply = await submitSparringMove({
         ...options, fen: position.fen, moves_uci: position.moves_uci, move_uci: moveUci,
@@ -87,12 +78,8 @@ export function useMatch({ match, coach, defaultElo, updateMatch, onAnalyzeFinis
       }
       if (reply.awaiting_client_reply) {
         const localReply = await computeLocalOpponentMove({
-          engineChoice,
           fen: reply.fen_after_user,
-          movesUci: reply.moves_uci,
           botElo: settings.bot_elo ?? coach.engine_config.default_elo,
-          userElo: defaultElo,
-          coach,
           prefs: enginePrefs,
         });
         reply = await submitSparringMove({
@@ -185,8 +172,8 @@ export function useMatch({ match, coach, defaultElo, updateMatch, onAnalyzeFinis
   return {
     userColor, orientation, setOrientation, board, position, error, feedback, blocked, busy, action,
     pendingBlunder, previewBestMove, setPreviewBestMove, liveTakeBack, setLiveTakeBack,
-    targetOpenings, setTargetOpenings, engineChoice, setEngineChoice,
-    enginePrefs, engineQuota, resolvedMaia3TierId, resolvedStockfishTierId, updateEnginePrefs,
+    targetOpenings, setTargetOpenings,
+    enginePrefs, engineQuota, resolvedStockfishTierId, updateEnginePrefs,
     play, continueAnyway, canUndo, undo, analyze, canAnalyze,
   };
 }

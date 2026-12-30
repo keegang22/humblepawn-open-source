@@ -10,7 +10,7 @@ import chess
 import chess.pgn
 
 from backend.app.analysis.critical import select_critical_moments
-from backend.app.analysis.information import policy_information
+from backend.app.analysis.information import engine_entropy
 from backend.app.analysis.regret import expected_points_loss, expected_score, grade_loss
 from backend.app.engines.stockfish_pool import (
     AnalysisProfile,
@@ -357,7 +357,6 @@ def analyze_game_two_pass(
     fast_profile: AnalysisProfile | None = None,
     focused_profile: AnalysisProfile | None = None,
     max_critical_moments: int = 10,
-    human_policy: Callable[[str], dict[str, float] | None] | None = None,
     progress_callback: Callable[[str, int, int], None] | None = None,
 ) -> GameAnalysisResult:
     """Run Pass 1 (Fast) on all plies, select critical moments, then run Pass 2 (Focused)."""
@@ -463,7 +462,6 @@ def analyze_game_two_pass(
         prev_capture_squares=prev_capture_squares,
         eval_by_fen=eval_by_fen,
         critical_plies=critical_ply_set,
-        human_policy=human_policy,
     )
     final_critical = select_critical_moments(
         [ply for ply in final_plies if ply.ply in critical_ply_set],
@@ -509,7 +507,6 @@ def _score_all_plies(
     prev_capture_squares: Sequence[chess.Square | None],
     eval_by_fen: dict[str, PositionAnalysis],
     critical_plies: set[int],
-    human_policy: Callable[[str], dict[str, float] | None] | None = None,
 ) -> list[PlyEvaluation]:
     results: list[PlyEvaluation] = []
     for idx, move in enumerate(moves):
@@ -541,18 +538,10 @@ def _score_all_plies(
             )
             for line in eval_before.lines if line.pv
         }
-        human = None
-        # Query Maia policy only on multi-PV errors to avoid unnecessary model inference.
-        if human_policy and len(scores) > 1 and classification.label in ("inaccuracy", "mistake", "blunder"):
-            human = human_policy(fen_before)
-        engine_bits, human_bits, divergence = policy_information(scores, human)
-
         results.append(
             PlyEvaluation(
                 expected_points_loss=classification.expected_points_loss,
-                engine_entropy_bits=engine_bits,
-                human_entropy_bits=human_bits,
-                policy_kl_bits=divergence,
+                engine_entropy_bits=engine_entropy(scores),
                 ply=ply,
                 mover="white" if board_before.turn == chess.WHITE else "black",
                 fen_before=fen_before,

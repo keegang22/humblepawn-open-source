@@ -61,7 +61,7 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
     storage: "Browser localStorage",
     keyName: "humblepawn_engine_prefs_v1",
     purpose:
-      "Stores only your selected Stockfish/Maia-3 engine tier and large-download opt-in choice. Contains zero personal or tracking identifiers.",
+      "Stores only your selected Stockfish engine tier and large-download opt-in choice. Contains zero personal or tracking identifiers.",
     retention: "Persists until changed in Settings or cleared in browser settings.",
   },
   {
@@ -84,7 +84,7 @@ export const STORAGE_INVENTORY: StorageInventoryRow[] = [
     storage: "Browser Cache API",
     keyName: "humblepawn-engines-v*",
     purpose:
-      "Stores optional SHA-256-verified chess engine binaries (Stockfish 19, Maia-3, and ONNX Runtime Web) fetched from the CDN so they run locally with zero personal or tracking identifiers.",
+      "Stores optional SHA-256-verified chess engine binaries (Stockfish 19) fetched from the CDN so they run locally with zero personal or tracking identifiers.",
     retention:
       "Persists until a new manifest version removes old archives or you click Settings → Clear Cache.",
   },
@@ -129,7 +129,7 @@ export const PRIVACY_POLICY_CONTENT = {
     },
     {
       heading: "3. Hosting, CDN & Local Chess Engines",
-      body: "HumblePawn uses Render to host its application service in Virginia, United States, and Neon to host its PostgreSQL database in AWS US East 1 (Northern Virginia). The Neon project is on its Free plan with a 6-hour point-in-time history window and no scheduled snapshots. Cloudflare provides DNS, network proxy/CDN, and engine asset delivery; the humblepawn.org zone is on Cloudflare's Free plan. Requests to these services can expose connection and operational metadata such as IP address, requested URL, timestamps, and security or error information; account, game, and analysis records are stored in the Neon database used by the deployment. Provider log-retention settings have not been verified. Providers may process data in the United States and other countries under their service terms and applicable data-transfer terms. Stockfish 19 and Maia run locally without sending board positions to paid cloud chess engine APIs. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit', which excludes browser credentials and HumblePawn authentication cookies, although Cloudflare still receives standard delivery metadata. Engine files are cached locally in your browser and can be deleted via Settings → Clear Cache. If you choose to connect Google Drive or Dropbox, HumblePawn sends your selected backup data to that provider for storage; backups may be plain JSON or encrypted with a passphrase you choose. OAuth credentials remain in your browser and are sent directly to the selected provider. Their processing and retention are governed by their terms. When you refresh or import games from Chess.com or Lichess, and automatically when you are signed in with a linked account, public games for that username are fetched. HumblePawn's server fetches Chess.com games. Your browser downloads Lichess games directly from lichess.org, so Lichess receives your IP address, the username and standard browser request metadata, handled under its own privacy policy. HumblePawn sends no cookies or account credentials with that request, and your browser then sends the downloaded games to HumblePawn to save.",
+      body: "HumblePawn uses Render to host its application service in Virginia, United States, and Neon to host its PostgreSQL database in AWS US East 1 (Northern Virginia). The Neon project is on its Free plan with a 6-hour point-in-time history window and no scheduled snapshots. Cloudflare provides DNS, network proxy/CDN, and engine asset delivery; the humblepawn.org zone is on Cloudflare's Free plan. Requests to these services can expose connection and operational metadata such as IP address, requested URL, timestamps, and security or error information; account, game, and analysis records are stored in the Neon database used by the deployment. Provider log-retention settings have not been verified. Providers may process data in the United States and other countries under their service terms and applicable data-transfer terms. Stockfish 19 runs locally without sending board positions to paid cloud chess engine APIs. Optional chess engine files are fetched from assets.humblepawn.org with mode: 'cors' and credentials: 'omit', which excludes browser credentials and HumblePawn authentication cookies, although Cloudflare still receives standard delivery metadata. Engine files are cached locally in your browser and can be deleted via Settings → Clear Cache. If you choose to connect Google Drive or Dropbox, HumblePawn sends your selected backup data to that provider for storage; backups may be plain JSON or encrypted with a passphrase you choose. OAuth credentials remain in your browser and are sent directly to the selected provider. Their processing and retention are governed by their terms. When you refresh or import games from Chess.com or Lichess, and automatically when you are signed in with a linked account, public games for that username are fetched. HumblePawn's server fetches Chess.com games. Your browser downloads Lichess games directly from lichess.org, so Lichess receives your IP address, the username and standard browser request metadata, handled under its own privacy policy. HumblePawn sends no cookies or account credentials with that request, and your browser then sends the downloaded games to HumblePawn to save.",
     },
     {
       heading: "4. Ephemeral Paste PGN Policy",
@@ -156,7 +156,7 @@ export const TERMS_OF_SERVICE_CONTENT = {
     },
     {
       heading: "2. Fair Play & Anti-Cheating Rule",
-      body: `${APP_NAME} is strictly an educational post-game study and training tool. You agree NEVER to use ${APP_NAME}, Stockfish 19, Maia, or AI coaching explanations during live or ongoing rated/tournament games on Chess.com, Lichess, or any over-the-board or online competition.`,
+      body: `${APP_NAME} is strictly an educational post-game study and training tool. You agree NEVER to use ${APP_NAME}, Stockfish 19, or AI coaching explanations during live or ongoing rated/tournament games on Chess.com, Lichess, or any over-the-board or online competition.`,
     },
     {
       heading: "3. BYOK Billing Responsibility",
@@ -178,7 +178,7 @@ export const LICENSES_CONTENT = {
   sourceCodeUrl: SOURCE_CODE_URL,
   // Hosted engine attribution notice shipped beside manifest.json on the engine CDN.
   engineNoticesUrl: `${ENGINE_CDN_BASE_URL}/engines/THIRD_PARTY_LICENSES.md`,
-  intro: `${APP_NAME} is built on open-source chess engines, neural models, and libraries. Browser-cached engine components execute inside separate Web Workers over arm's-length postMessage interfaces (UCI text commands for Stockfish; structured position/Elo messages for Maia-3). Technical attribution notices below are provided for transparency and open-source compliance (not legal advice).`,
+  intro: `${APP_NAME} is built on an open-source chess engine and libraries. Browser-cached engine components execute inside separate Web Workers over arm's-length postMessage interfaces (UCI text commands for Stockfish). Technical attribution notices below are provided for transparency and open-source compliance (not legal advice).`,
   coreAttribution: [
     {
       component: "Stockfish 19 & nmrugg/stockfish.js (v19.0.2)",
@@ -192,34 +192,6 @@ export const LICENSES_CONTENT = {
         { label: "stockfish.js (v19.0.2)", url: "https://github.com/nmrugg/stockfish.js/tree/v19.0.2" },
         { label: "official-stockfish/Stockfish", url: "https://github.com/official-stockfish/Stockfish" },
         { label: "GPL-3.0 Text", url: "https://www.gnu.org/licenses/gpl-3.0.html" },
-      ],
-    },
-    {
-      component: "Maia-3 (CSSLab/maia3 v0.1.0 & UofTCSSLab/Maia3-*)",
-      license: "AGPL-3.0 (code)",
-      copyright:
-        "Copyright (C) University of Toronto Computational Social Science Lab (CSSLab) and Maia-3 contributors.",
-      notes:
-        "The browser worker and conversion scripts are available through the source link. Checkpoint terms are governed by their publishers.",
-      url: "https://github.com/CSSLab/maia3",
-      links: [
-        { label: "CSSLab/maia3", url: "https://github.com/CSSLab/maia3" },
-        { label: "HF Maia3-5M", url: "https://huggingface.co/UofTCSSLab/Maia3-5M" },
-        { label: "HF Maia3-23M", url: "https://huggingface.co/UofTCSSLab/Maia3-23M" },
-        { label: "HF Maia3-79M", url: "https://huggingface.co/UofTCSSLab/Maia3-79M" },
-        { label: "AGPL-3.0 Text", url: "https://www.gnu.org/licenses/agpl-3.0.html" },
-      ],
-    },
-    {
-      component: "ONNX Runtime Web (microsoft/onnxruntime v1.31.1)",
-      license: "MIT",
-      copyright: "Copyright (c) Microsoft Corporation.",
-      notes:
-        "Browser WebGPU/WebAssembly inference runtime loaded lazily inside the Maia-3 Web Worker. Binary hashes are populated in manifest.json at upload time.",
-      url: "https://github.com/microsoft/onnxruntime",
-      links: [
-        { label: "microsoft/onnxruntime", url: "https://github.com/microsoft/onnxruntime" },
-        { label: "MIT License", url: "https://github.com/microsoft/onnxruntime/blob/main/LICENSE" },
       ],
     },
     {

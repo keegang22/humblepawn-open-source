@@ -52,7 +52,7 @@ STATUSES = set("""
     NOT_IMPLEMENTED EXPERIMENTAL REJECTED_AFTER_EVALUATION
 """.split())
 UNAVAILABLE = {
-    "STOCKFISH_UNAVAILABLE", "MAIA3_UNAVAILABLE", "SYZYGY_UNAVAILABLE", "LLM_API_KEY_UNAVAILABLE",
+    "STOCKFISH_UNAVAILABLE", "SYZYGY_UNAVAILABLE", "LLM_API_KEY_UNAVAILABLE",
 }
 WIRE_SIMULATIONS = {
     TESTS / "metamorphic/test_comm_attacks.py": "Adversarial selector wire simulation and deterministic replay",
@@ -156,7 +156,7 @@ def check_imports(path, module, targets, parents, report):
                 report(path, item.lineno, f"mock import outside unit tests: {name}")
         if not module:
             continue
-        if root in {"backend", "app", "legacy", "maia2", "chess_coach_v1"} or root.startswith("legacy_"):
+        if root in {"backend", "app", "legacy", "chess_coach_v1"} or root.startswith("legacy_"):
             report(path, item.lineno, f"legacy import: {name}")
         if module[0] in {"tactics", "positional"}:
             if (RANKING.intersection(parts) or name == "chess_coach.*"
@@ -404,7 +404,7 @@ def check_registry(doc):
     return inactive
 
 
-FEATURE = re.compile(r"(?:^|_)(?:s_pv|pv_entropy|continuation_entropy|v_hk|vhk|multi_ply|"
+FEATURE = re.compile(r"(?:^|_)(?:s_pv|pv_entropy|continuation_entropy|"
                      r"voi|binprop|bin_prop|residual_style)(?:_|$)")
 
 
@@ -527,8 +527,6 @@ def evidence_role(case):
         if is_crash_injection(name):
             return "Stockfish subprocess crash injection"
         return "Stockfish protocol test fixtures"
-    if matches("tests/integration/test_maia3.py", case):
-        return "Local Maia-3 inference with verified weights"
     if matches("tests/integration/test_api_e2e.py", case):
         return "In-process engine API and runtime checks"
     if case[0].startswith("tests.unit.") or case[1].startswith("tests.unit."):
@@ -560,12 +558,11 @@ def check_benchmark_report():
                 return False
         results = data["measured_results"]
         rows = results["paired_observations"]
-        stages = results["ablation_ladder_9_stages"]
+        stages = results["ablation_ladder"]
         if (not data["split_disjointness"]["is_disjoint"] or not rows
                 or len(rows) != len({r["fixture"] for r in rows})
                 or len(rows) != data["split_disjointness"]["held_out_count"]
-                or results["maia3_held_out_raw"]["count"] != len(rows)
-                or [s["stage"] for s in stages] != list("ABCDEFGHI")
+                or [s["stage"] for s in stages] != list("ABDEFGHI")
                 or len({s["node_cap_per_decision"] for s in stages}) != 1):
             return False
         for stage in stages:
@@ -589,9 +586,7 @@ def check_benchmark_report():
 
 M8_EXTERNAL_INPUTS = {
     "adjudicated_labels": "external adjudicated labels and factual/causal evaluation",
-    "human_calibration": "human Maia-3 dev and held-out calibration PGNs and metrics",
     "profile_laptop": "PROFILE_LAPTOP",
-    "matched_gpu_profile": "matched GPU hardware profile",
     "stage_h": "Stage H live LLM-assisted ablation",
     "docker_build": "Docker application and CPU engine builds",
     "docker_image_scan": "Docker image scan",
@@ -632,25 +627,24 @@ def offline_ablation(value, split):
                 return False
         measured = report["measured_results"]
         rows = measured["paired_observations"]
-        stages = measured["ablation_ladder_9_stages"]
+        stages = measured["ablation_ladder"]
         if not (report["split_disjointness"]["is_disjoint"]
                 and len(rows) == len({row["fixture"] for row in rows}) == 23
                 and measured[f"stockfish_{split}"]["count"] == 23
                 and measured[f"stockfish_{split}"]["illegal_variation_rate"] == 0
-                and measured["maia3_held_out_raw"]["count"] == 23
                 and measured["syzygy_hits"] > 0 and measured["paid_provider_calls"] == 0
-                and [stage["stage"] for stage in stages] == list("ABCDEFGHI")
+                and [stage["stage"] for stage in stages] == list("ABDEFGHI")
                 and len({(stage["node_cap_per_decision"], stage["deadline_ms"]) for stage in stages}) == 1):
             return False
-        for stage in stages[:7]:
+        for stage in stages[:6]:
             samples = [row for row in rows if stage["stage"] in row["stages"]]
             if (not samples or len(samples) != stage["count"]
                     or sum(row["nodes"] for row in samples) != stage["nodes"]
                     or not stage["mean_metrics"] or not math.isfinite(stage["mean_latency_ms"])
                     or any(not 0 < row["nodes"] <= stage["node_cap_per_decision"] for row in samples)):
                 return False
-        return all(stage["count"] == 0 for stage in stages[7:]) and (
-            stages[7]["status"], stages[8]["status"]
+        return all(stage["count"] == 0 for stage in stages[6:]) and (
+            stages[6]["status"], stages[7]["status"]
         ) == ("IMPLEMENTED_NOT_EXECUTED", "EXPERIMENTAL")
     except (OSError, KeyError, TypeError, ValueError):
         return False
@@ -678,15 +672,8 @@ def release_input_valid(key, data):
         return (data.get("kind") == "external_adjudication" and bool(data.get("input_sha256"))
                 and bool(data.get("decisions")) and all(metrics.get(name) is not None for name in
                     ("factual_precision", "causal_precision", "explanation_coverage", "aurc")))
-    if key == "human_calibration":
-        metrics = data.get("calibrated", {})
-        return (data.get("kind") == "external_human_pgn" and bool(data.get("dev_pgn_sha256"))
-                and bool(data.get("held_out_pgn_sha256")) and bool(data.get("held_out_decisions"))
-                and all(metrics.get(name) is not None for name in ("ece", "brier", "nll")))
-    if key in {"profile_laptop", "matched_gpu_profile"}:
-        return hardware_profile(data) and (
-            data.get("host_class") == "laptop" if key == "profile_laptop" else data["mode"] == "cuda"
-        )
+    if key == "profile_laptop":
+        return hardware_profile(data) and data.get("host_class") == "laptop"
     if key == "stage_h":
         return (data.get("stage") == "H" and data.get("mode") == "LLM_ASSISTED_PLANNING"
                 and bool(data.get("provider_calls")) and bool(data.get("paired_decisions")))
@@ -709,8 +696,7 @@ def release_input_valid(key, data):
                     and review["capture_sha256"] == sources["production_capture"]["sha256"]
                     and all(review["metrics"].get(metric) is not None and metric in review["cluster_bootstrap_95pct"]
                             for metric in ("factual_precision", "causal_precision", "explanation_coverage", "abstention_rate", "aurc"))
-                    and release_input_valid("human_calibration", results["human_maia_calibration"])
-                    and [arm["stage"] for arm in ablation["offline_a_through_g"]] == list("ABCDEFG")
+                    and [arm["stage"] for arm in ablation["offline_a_through_g"]] == list("ABDEFG")
                     and all(ablation[stage]["delivered"] > 0 for stage in ("stage_h", "stage_i"))
                     and bool(data["proposed_release_targets"]) and bool(data["unexecuted_experiments"])
                     and bool(data["known_limitations"]))
@@ -721,7 +707,7 @@ def release_input_valid(key, data):
 
 def _static_m8_inputs(evidence):
     schema_hashes = evidence.get("schema_sha256")
-    if not isinstance(schema_hashes, dict) or len(schema_hashes) != 42:
+    if not isinstance(schema_hashes, dict) or len(schema_hashes) != 39:
         return False
     exports = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in Path("schemas").glob("*.json")}
     if schema_hashes != exports:
@@ -771,7 +757,7 @@ def check_m8_release(manifest, trace, cases, junit_path, final):
     if release_input_valid("gate_7", gate_7):
         sources = gate_7["evidence_inputs"]
         if (any((sources.get(key) or {}).get("sha256") != (external.get(key) or {}).get("sha256")
-                for key in ("adjudicated_labels", "human_calibration", "stage_h"))
+                for key in ("adjudicated_labels", "stage_h"))
                 or not offline_ablation(sources.get("offline_ablation"), "held_out")
                 or not all(evidence_json(sources.get(key)) for key in ("production_capture", "stage_i"))):
             manifest.error(("m8_release_evidence", "gate_7"), "Gate 7 report does not bind the release inputs")
@@ -782,8 +768,8 @@ def check_m8_release(manifest, trace, cases, junit_path, final):
     recorded = check_statuses(manifest)
     must = {ident for ident, (row, _) in requirements(trace).items() if row.get("priority") == "MUST"}
     missing = sorted(must - recorded.keys())
-    if missing or len(must) != 29:
-        manifest.error(("requirements",), f"M8 requires all 29 MUST requirements; missing: {', '.join(missing)}")
+    if missing or len(must) != 27:
+        manifest.error(("requirements",), f"M8 requires all 27 MUST requirements; missing: {', '.join(missing)}")
     if manifest.data.get("status") != "IMPLEMENTED_AND_TESTED":
         manifest.error(("status",), "overall M8 is not IMPLEMENTED_AND_TESTED")
 
@@ -803,7 +789,7 @@ M7_ACCEPTANCE = {
             "test_opportunity_normalization_and_zero_sample",
         )
     } | {
-        "tests/unit/test_player_model.py::test_all_eight_observable_categories_without_mind_reading",
+        "tests/unit/test_player_model.py::test_all_seven_observable_categories_without_mind_reading",
         "tests/unit/test_player_model.py::test_default_account_database_excludes_checksum_locked_assets",
         "tests/unit/test_player_model.py::test_self_report_diagnosis_finds_earliest_divergence_and_illegal_move",
         "tests/integration/test_api_e2e.py::test_api_education_diagnosis_hidden_exercises_and_player_erasure",

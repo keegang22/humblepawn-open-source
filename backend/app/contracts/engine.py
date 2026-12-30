@@ -183,14 +183,12 @@ class PositionAnalysis(BaseModel):
 
 
 class DecisionMetrics(BaseModel):
-    """Nullable for unscored moves, legacy games and unavailable policy inputs."""
+    """Nullable for unscored moves, legacy games and single-line searches."""
 
     model_config = ConfigDict(frozen=True)
 
     expected_points_loss: float | None = Field(default=None, ge=0, le=1)
     engine_entropy_bits: float | None = Field(default=None, ge=0, allow_inf_nan=False)
-    human_entropy_bits: float | None = Field(default=None, ge=0, allow_inf_nan=False)
-    policy_kl_bits: float | None = Field(default=None, ge=0, allow_inf_nan=False)
 
 
 class MoveClassification(BaseModel):

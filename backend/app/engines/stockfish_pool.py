@@ -573,7 +573,7 @@ class StockfishPool:
         depth: int = 10,
         cancel_event: threading.Event | None = None,
     ) -> str | None:
-        """Select a skill-limited Stockfish move strictly for sparring fallback when Maia-3 is unavailable.
+        """Select a skill-limited Stockfish move strictly for a sparring opponent.
 
         Always restores full-strength deterministic options before returning the worker to the pool.
         """

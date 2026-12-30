@@ -32,7 +32,6 @@
   --color-best-ink: var(--best-ink);
   --color-trend: var(--trend-ink);
   --color-blunder: var(--blunder-ink);
-  --color-maia: var(--maia-ink);
 }
 
 :root {
@@ -67,7 +66,6 @@
   --best-ink: #065f46;
   --trend-ink: #0284c7;
   --blunder-ink: #be123c;
-  --maia-ink: #047857;
   --board-light: #e7edf4;
   --board-dark: #6b88a8;
   --board-coord-light: #476282;
@@ -109,7 +107,6 @@
   --best-ink: #6ee7b7;
   --trend-ink: #38bdf8;
   --blunder-ink: #f43f5e;
-  --maia-ink: #34d399;
   --board-light: #d5dfea;
   --board-dark: #547191;
   --board-coord-light: #3e5875;

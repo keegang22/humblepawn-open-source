@@ -42,7 +42,7 @@ def _number(value):
 
 def _hardware_profiles(args, sources):
     profiles = {name: profile for name, path in (
-        ("desktop_cpu", args.cpu_profile), ("desktop_gpu", args.gpu_profile), ("laptop_cpu", args.laptop_profile),
+        ("desktop_cpu", args.cpu_profile), ("laptop_cpu", args.laptop_profile),
     ) if (profile := _read(path, name, sources, optional=True)) is not None}
     workloads = [{row["sha256"] for row in profile["workloads"]} for profile in profiles.values()]
     if (any(profile["kind"] != "local_hardware_profile" for profile in profiles.values())
@@ -53,7 +53,7 @@ def _hardware_profiles(args, sources):
 
 def _matched_stage(receipt, benchmark, earlier, stage, fixtures):
     predecessor = "G" if stage == "H" else "H"
-    limits = benchmark["measured_results"]["ablation_ladder_9_stages"][0]
+    limits = benchmark["measured_results"]["ablation_ladder"][0]
     if (receipt["stage"] != stage or receipt["split"] != "held_out"
             or receipt["input_sha256"] != benchmark["input_sha256"]
             or any(receipt[key] != limits[key] for key in ("node_cap_per_decision", "deadline_ms"))):
@@ -111,20 +111,17 @@ def assemble(args):
     sources = {}
     bench = _read(args.benchmark, "offline_ablation", sources)
     capture = _read(args.capture, "production_capture", sources)
-    calibration = _read(args.calibration, "human_calibration", sources)
     review = _read(args.adjudication, "adjudicated_labels", sources, optional=True)
     live = _read(args.stage_h, "stage_h", sources, optional=True)
     experimental = _read(args.stage_i, "stage_i", sources, optional=True)
     pilot = _read(args.stage_i_pilot, "stage_i_pilot", sources) if args.stage_i_pilot else None
     profiles = _hardware_profiles(args, sources)
     if (bench["ablation_split"] != "held_out" or not bench["split_disjointness"]["is_disjoint"]
-            or capture["kind"] != "held_out_production_capture" or calibration["kind"] != "external_human_pgn"):
-        raise ValueError("inputs must be disjoint held-out benchmark, production capture and human calibration receipts")
-    if any(calibration[k + "_sha256"] != capture["input_sha256"]["human_" + k] for k in ("dev_pgn", "held_out_pgn")):
-        raise ValueError("calibration PGNs differ from the splits checked during capture")
+            or capture["kind"] != "held_out_production_capture"):
+        raise ValueError("inputs must be disjoint held-out benchmark and production capture receipts")
     measured = bench["measured_results"]
-    stages = measured["ablation_ladder_9_stages"]
-    if [arm["stage"] for arm in stages] != list("ABCDEFGHI") or not all(arm["count"] for arm in stages[:7]):
+    stages = measured["ablation_ladder"]
+    if [arm["stage"] for arm in stages] != list("ABDEFGHI") or not all(arm["count"] for arm in stages[:6]):
         raise ValueError("held-out benchmark lacks observed A–G ablation arms")
     fixtures = {fixture.fixture_id: fixture for fixture in load_fixtures(DEFAULT_HELD_OUT_PATH)}
     timings = [row["latency_ms"] for row in capture["decisions"].values()]
@@ -154,7 +151,7 @@ def assemble(args):
         if pilot["input_sha256"] != bench["input_sha256"] or pilot["ablation_split"] != "held_out":
             raise ValueError("Stage I pilot must use the same held-out curated inputs")
         pilot_measured = pilot["measured_results"]
-        pilot_result = {"paired_baseline": "G", "arm": pilot_measured["ablation_ladder_9_stages"][-1],
+        pilot_result = {"paired_baseline": "G", "arm": pilot_measured["ablation_ladder"][-1],
                         "ready_for_promotion": False}
     complete = not pending
     return {
@@ -168,19 +165,18 @@ def assemble(args):
                 "latency_p50_ms": statistics.median(timings),
                 "latency_p95_ms": statistics.quantiles(timings, n=100, method="inclusive")[94],
                 "nodes": sum(row["nodes"] for row in capture["decisions"].values()), "llm_usd": capture["llm_usd"]},
-            "human_maia_calibration": calibration,
             "matched_hardware_profiles": profiles,
-            "curated_ablation": {"sample_sizes": measured["sample_sizes"], "offline_a_through_g": stages[:7],
+            "curated_ablation": {"sample_sizes": measured["sample_sizes"], "offline_a_through_g": stages[:6],
                 "stage_h": paired_h, "stage_i": paired_i, "stage_i_offline_pilot": pilot_result, "hardware": measured["hardware"],
                 "operational_metrics": measured["operational_metrics"], "stockfish": measured["stockfish_held_out"]},
         },
         "proposed_release_targets": bench["proposed_release_targets"],
         "unexecuted_experiments": [
             *pending, "Controlled human transfer, discrimination and delayed-retention studies",
-            "PV variation entropy, multi-ply human response, VOI scheduling, BinProp motif discovery and residual style embeddings",
+            "PV variation entropy, VOI scheduling, BinProp motif discovery and residual style embeddings",
         ],
         "known_limitations": [
-            "Human claim review, human policy calibration and curated ablations use separate denominators.",
+            "Human claim review and curated ablations use separate denominators.",
             "The human explanation corpus uses one archived decision ply with White to move.",
             "The selective prediction score orders engine evidence strength and has no probability calibration.",
             "Paired timing summaries use only arms delivered within their matched deadlines. Attempt counts include censored results.",
@@ -192,13 +188,11 @@ def main(argv):
     parser = argparse.ArgumentParser(prog="python -m chess_coach.eval_bench release-report")
     parser.add_argument("--benchmark", type=Path, default=ARTIFACTS / "benchmark_report.json")
     parser.add_argument("--capture", type=Path, default=LOCAL / "production-capture.json")
-    parser.add_argument("--calibration", type=Path, default=ARTIFACTS / "m8b_human_calibration.json")
     parser.add_argument("--adjudication", type=Path, default=ARTIFACTS / "m8b_adjudicated_evaluation.json")
     parser.add_argument("--stage-h", type=Path, default=ARTIFACTS / "m8b_stage_h.json")
     parser.add_argument("--stage-i", type=Path, default=ARTIFACTS / "m8b_stage_i.json")
     parser.add_argument("--stage-i-pilot", type=Path)
     parser.add_argument("--cpu-profile", type=Path, default=ARTIFACTS / "m8a_desktop_profile.json")
-    parser.add_argument("--gpu-profile", type=Path, default=ARTIFACTS / "m8b_desktop_gpu_profile.json")
     parser.add_argument("--laptop-profile", type=Path, default=ARTIFACTS / "m8b_laptop_profile.json")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)

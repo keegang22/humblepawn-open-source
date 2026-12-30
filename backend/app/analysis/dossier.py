@@ -1,4 +1,4 @@
-"""Assemble verified PositionDossiers combining Stockfish, Layer 3 motifs, and optional Maia-3."""
+"""Assemble verified PositionDossiers combining Stockfish evidence and Layer 3 motifs."""
 
 from __future__ import annotations
 
@@ -20,12 +20,9 @@ from backend.app.analysis.positional import (
 )
 from backend.app.analysis.tactics import detect_move_motifs, is_passed_pawn
 from backend.app.analysis.win_accuracy import engine_line_win_pct
-from backend.app.engines.maia_client import MaiaAnalysis, MaiaClient
-from backend.app.engines.maia_policy import HISTORY_FRAMES
 from backend.app.schemas import (
     MAX_LINE_PLIES,
     CandidateLine,
-    ClientMaiaCalibrationPayload,
     ClockBucket,
     EngineLine,
     GamePhase,
@@ -58,8 +55,7 @@ _PIECE_ABBR: dict[chess.PieceType, str] = {
 }
 
 _BISHOP_DIRS: tuple[tuple[int, int], ...] = ((1, 1), (1, -1), (-1, 1), (-1, -1))
-HUMAN_BEST_WIN_PCT_TOLERANCE = 4.0
-DEFAULT_CALIBRATION_ELO = 1500
+CLOSE_CANDIDATE_WIN_PCT_TOLERANCE = 4.0
 
 
 def _side_name(color: chess.Color) -> Side:
@@ -388,16 +384,6 @@ def build_position_dossier(
     is_book_position: bool | None = None,
     clock_seconds: float | None = None,
     user_elo: int | None = None,
-    opponent_elo: int | None = None,
-    maia_client: MaiaClient | None = None,
-    maia_before: MaiaAnalysis | None = None,
-    maia_best_move_uci: str | None = None,
-    maia_best_move_san: str | None = None,
-    practical_trap_score: float | None = None,
-    human_best_move_uci: str | None = None,
-    human_best_move_san: str | None = None,
-    human_best_move_prob: float | None = None,
-    best_move_human_prob: float | None = None,
     recurring_leaks: Sequence[str] | None = None,
 ) -> PositionDossier:
     """Build a fully grounded, Sign-Agreement-filtered PositionDossier for a critical moment."""
@@ -411,7 +397,7 @@ def build_position_dossier(
     else:
         best = played
 
-    board_after = board_before.copy(stack=HISTORY_FRAMES - 1)
+    board_after = board_before.copy(stack=False)
     board_after.push(played)
 
     for evaluation, board in ((eval_before, board_before), (eval_after, board_after)):
@@ -542,100 +528,6 @@ def build_position_dossier(
         best_move_motifs=best_move_motifs,
     )
 
-    # Layer 2 (Maia-3) calibration — STRICTLY gated off on opening book positions.
-    resolved_maia_uci = maia_best_move_uci
-    resolved_maia_san = maia_best_move_san
-    resolved_trap_score = practical_trap_score
-    resolved_human_uci = human_best_move_uci
-    resolved_human_san = human_best_move_san
-    resolved_human_prob = human_best_move_prob
-    resolved_best_prob = best_move_human_prob
-
-    if resolved_is_book:
-        resolved_maia_uci = None
-        resolved_maia_san = None
-        resolved_trap_score = None
-        resolved_human_uci = None
-        resolved_human_san = None
-        resolved_human_prob = None
-        resolved_best_prob = None
-    elif maia_client is not None:
-        mover_elo = user_elo if user_elo is not None else DEFAULT_CALIBRATION_ELO
-        oppo_elo = opponent_elo if opponent_elo is not None else mover_elo
-
-        need_before = (
-            resolved_maia_uci is None
-            or resolved_human_uci is None
-            or resolved_human_prob is None
-            or resolved_best_prob is None
-        )
-        if need_before:
-            maia_before = maia_before or maia_client.analyze_position(
-                board_before,
-                self_elo=mover_elo,
-                oppo_elo=oppo_elo,
-                is_book_position=False,
-            )
-            if maia_before is not None and maia_before.top_moves:
-                if resolved_maia_uci is None:
-                    resolved_maia_uci = maia_before.top_moves[0].uci
-                    resolved_maia_san = maia_before.top_moves[0].san
-
-                best_prob = maia_before.probability_of(best.uci())
-                if resolved_best_prob is None and best_prob is not None:
-                    resolved_best_prob = round(best_prob, 4)
-
-                if resolved_human_uci is None:
-                    if candidate_lines:
-                        best_line = next(
-                            (line for line in candidate_lines if line.first_move_uci == best.uci()),
-                            candidate_lines[0],
-                        )
-                        best_win_pct = best_line.win_pct
-                        # Pick the highest-frequency human move within tolerance of Stockfish #1 Win%.
-                        eligible = [
-                            line
-                            for line in candidate_lines
-                            if (best_win_pct - line.win_pct) <= HUMAN_BEST_WIN_PCT_TOLERANCE
-                        ]
-                        scored_candidates: list[tuple[float, float, int, CandidateLine]] = []
-                        for line in eligible:
-                            prob = maia_before.probability_of(line.first_move_uci)
-                            if prob is not None:
-                                scored_candidates.append(
-                                    (prob, line.win_pct, -line.rank, line)
-                                )
-                        if scored_candidates:
-                            scored_candidates.sort(
-                                key=lambda item: (item[0], item[1], item[2]),
-                                reverse=True,
-                            )
-                            chosen_prob, _, _, chosen_line = scored_candidates[0]
-                            resolved_human_uci = chosen_line.first_move_uci
-                            resolved_human_san = chosen_line.first_move_san
-                            resolved_human_prob = round(chosen_prob, 4)
-                    elif best_prob is not None:
-                        resolved_human_uci = best.uci()
-                        resolved_human_san = best_san
-                        resolved_human_prob = round(best_prob, 4)
-
-        if (
-            resolved_trap_score is None
-            and refutation_lines
-            and not board_after.is_game_over(claim_draw=False)
-        ):
-            maia_after = maia_client.analyze_position(
-                board_after,
-                self_elo=oppo_elo,
-                oppo_elo=mover_elo,
-                is_book_position=False,
-            )
-            if maia_after is not None:
-                ref_uci = refutation_lines[0].first_move_uci
-                trap_prob = maia_after.probability_of(ref_uci)
-                if trap_prob is not None:
-                    resolved_trap_score = round(trap_prob, 4)
-
     win_pct_drop = round(max(0.0, win_pct_before - win_pct_after), 4)
 
     return PositionDossier(
@@ -671,13 +563,6 @@ def build_position_dossier(
         negative_spatial_facts=negative_spatial_facts,
         candidate_lines=candidate_lines,
         refutation_lines=refutation_lines,
-        maia_best_move_uci=resolved_maia_uci,
-        maia_best_move_san=resolved_maia_san,
-        practical_trap_score=resolved_trap_score,
-        human_best_move_uci=resolved_human_uci,
-        human_best_move_san=resolved_human_san,
-        human_best_move_prob=resolved_human_prob,
-        best_move_human_prob=resolved_best_prob,
         recurring_leaks=list(recurring_leaks)[:3] if recurring_leaks else [],
     )
 
@@ -685,21 +570,13 @@ def build_position_dossier(
 def build_dossier_from_ply(
     ply_eval: PlyEvaluation,
     *,
-    history_board: chess.Board | None = None,
     opening_entry: OpeningEntry | None = None,
     clock_seconds: float | None = None,
     user_elo: int | None = None,
-    opponent_elo: int | None = None,
-    maia_client: MaiaClient | None = None,
-    maia_before: MaiaAnalysis | None = None,
     recurring_leaks: Sequence[str] | None = None,
 ) -> PositionDossier:
     """Convenience wrapper building a PositionDossier directly from a Layer-1 PlyEvaluation."""
     board_before = chess.Board(ply_eval.fen_before)
-    if history_board is not None:
-        if history_board.fen() != board_before.fen():
-            raise ValueError("Maia history does not match the analyzed ply")
-        board_before = history_board
     return build_position_dossier(
         board_before=board_before,
         played_move=ply_eval.played_uci,
@@ -713,81 +590,5 @@ def build_dossier_from_ply(
         opening_entry=opening_entry,
         clock_seconds=clock_seconds,
         user_elo=user_elo,
-        opponent_elo=opponent_elo,
-        maia_client=maia_client,
-        maia_before=maia_before,
         recurring_leaks=recurring_leaks,
     )
-
-
-def apply_client_maia_calibration(
-    dossier: PositionDossier,
-    calibration: ClientMaiaCalibrationPayload | None,
-    *,
-    allow_book: bool = False,
-) -> tuple[PositionDossier, bool]:
-    """Validate and overlay client-computed Maia-3 fields strictly in-memory for AI coaching.
-
-    Never overwrites Stockfish evaluations, moves, or existing server Maia fields, and
-    never trusts client-supplied SAN strings (recomputed deterministically via python-chess).
-    """
-    if calibration is None or (dossier.is_book_position and not allow_book):
-        return dossier, False
-
-    try:
-        board_before = chess.Board(dossier.fen_before)
-        board_after = chess.Board(dossier.fen_after)
-    except ValueError:
-        return dossier, False
-
-    updates: dict[str, object] = {}
-
-    if dossier.maia_best_move_uci is None and calibration.maia_best_move_uci is not None:
-        try:
-            mv = chess.Move.from_uci(calibration.maia_best_move_uci)
-        except ValueError:
-            mv = None
-        if mv is not None and mv in board_before.legal_moves:
-            updates["maia_best_move_uci"] = mv.uci()
-            updates["maia_best_move_san"] = board_before.san(mv)
-
-    if dossier.best_move_human_prob is None and calibration.best_move_human_prob is not None:
-        updates["best_move_human_prob"] = round(float(calibration.best_move_human_prob), 4)
-
-    if dossier.human_best_move_uci is None and calibration.human_best_move_uci is not None:
-        try:
-            hmv = chess.Move.from_uci(calibration.human_best_move_uci)
-        except ValueError:
-            hmv = None
-        if hmv is not None and hmv in board_before.legal_moves:
-            uci = hmv.uci()
-            san = board_before.san(hmv)
-            allowed = True
-            if dossier.candidate_lines:
-                best_line = next(
-                    (line for line in dossier.candidate_lines if line.first_move_uci == dossier.best_uci),
-                    dossier.candidate_lines[0],
-                )
-                matched = next(
-                    (line for line in dossier.candidate_lines if line.first_move_uci == uci),
-                    None,
-                )
-                if matched is None or (best_line.win_pct - matched.win_pct) > HUMAN_BEST_WIN_PCT_TOLERANCE:
-                    allowed = False
-            if allowed:
-                updates["human_best_move_uci"] = uci
-                updates["human_best_move_san"] = san
-                if dossier.human_best_move_prob is None and calibration.human_best_move_prob is not None:
-                    updates["human_best_move_prob"] = round(float(calibration.human_best_move_prob), 4)
-
-    if (
-        dossier.practical_trap_score is None
-        and calibration.practical_trap_score is not None
-        and dossier.refutation_lines
-        and not board_after.is_game_over(claim_draw=False)
-    ):
-        updates["practical_trap_score"] = round(float(calibration.practical_trap_score), 4)
-
-    if not updates:
-        return dossier, False
-    return dossier.model_copy(update=updates), True

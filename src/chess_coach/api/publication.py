@@ -280,7 +280,7 @@ def publish_board_contrast(
             audit_id=uuid4().hex, timestamp_utc=datetime.now(timezone.utc),
             request_id=request_id or uuid4().hex, dependency_fingerprint=request.fingerprint,
             engine_versions=dict(engine_versions or {}), artifact_digests=dict(artifact_digests or {}),
-            profile_name="publication", nodes_spent=0, maia_batches=0,
+            profile_name="publication", nodes_spent=0,
             llm_tokens_in=usage.input_tokens, llm_tokens_cached=usage.cached_tokens, llm_tokens_out=usage.output_tokens,
             llm_tokens_reasoning=usage.reasoning_tokens, llm_cost_usd=float(usage.known_usd),
             latency_ms=(perf_counter() - started) * 1000, verification_failures=int(not selected_passed),

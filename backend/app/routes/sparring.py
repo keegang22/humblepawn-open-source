@@ -11,7 +11,6 @@ from fastapi import APIRouter, HTTPException, Request
 
 from backend.app.db import advance_match, get_connection, start_match
 from backend.app.dependencies import _active_user_id
-from backend.app.engines.maia_client import MaiaClient
 from backend.app.engines.stockfish_pool import (
     InvalidMoveError,
     InvalidPositionError,
@@ -79,7 +78,6 @@ async def sparring_start(
 ) -> SparringStartResponse:
     resolved_db: Path = request.app.state.db_path
     pool: StockfishPool = request.app.state.stockfish_pool
-    maia: MaiaClient | None = getattr(request.app.state, "maia_client", None)
     with closing(get_connection(resolved_db)) as conn:
         active_uid = _active_user_id(request, conn)
     try:
@@ -88,7 +86,6 @@ async def sparring_start(
             payload,
             db_path=resolved_db,
             stockfish_pool=pool,
-            maia_client=maia,
             user_id=active_uid,
         )
         if payload.save_match and not result.awaiting_client_reply:
@@ -113,7 +110,6 @@ async def sparring_move(
 ) -> SparringMoveResponse:
     resolved_db: Path = request.app.state.db_path
     pool: StockfishPool = request.app.state.stockfish_pool
-    maia: MaiaClient | None = getattr(request.app.state, "maia_client", None)
     client = getattr(request.app.state, "genai_client", None)
     with closing(get_connection(resolved_db)) as conn:
         active_uid = _active_user_id(request, conn)
@@ -130,7 +126,6 @@ async def sparring_move(
             payload,
             db_path=resolved_db,
             stockfish_pool=pool,
-            maia_client=maia,
             genai_client=client,
             user_id=active_uid,
         )

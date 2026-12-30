@@ -26,7 +26,6 @@ from backend.app.contracts.dossier import (
     BoardArrow,
     CandidateLine,
     CitedVariation,
-    ClientMaiaCalibrationPayload,
     CoachingExplanation,
     CoachingLLMOutput,
     PositionDossier,

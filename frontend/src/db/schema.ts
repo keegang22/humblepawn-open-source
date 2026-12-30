@@ -63,32 +63,12 @@ export interface SyncMetaRecord {
   updatedAt: string;
 }
 
-import type { Maia3TierId } from '../engines/manifest';
-
 interface EncryptedVaultRecord {
   id: string;
   provider: 'gemini' | 'openai' | 'cloud';
   saltB64: string;
   ivB64: string;
   ciphertextB64: string;
-  updatedAt: string;
-}
-
-/** Per-device cached client-side Maia-3 calibration for non-ephemeral analyzed games. */
-interface MaiaCalibrationRecord {
-  cacheKey: string;
-  gameId: string;
-  ply: number;
-  userElo: number;
-  tierId: Maia3TierId;
-  provider: 'webgpu' | 'wasm';
-  maiaBestMoveUci: string | null;
-  maiaBestMoveSan: string | null;
-  practicalTrapScore: number | null;
-  humanBestMoveUci: string | null;
-  humanBestMoveSan: string | null;
-  humanBestMoveProb: number | null;
-  bestMoveHumanProb: number | null;
   updatedAt: string;
 }
 
@@ -100,7 +80,6 @@ class ChessCoachDB extends Dexie {
   leakSnapshots!: EntityTable<LeakSnapshot, 'id'>;
   syncMeta!: EntityTable<SyncMetaRecord, 'key'>;
   keyVault!: EntityTable<EncryptedVaultRecord, 'id'>;
-  maiaCalibrations!: EntityTable<MaiaCalibrationRecord, 'cacheKey'>;
 
   constructor() {
     super('LocalChessCoachDB');
@@ -123,6 +102,8 @@ class ChessCoachDB extends Dexie {
       keyVault: 'id',
       maiaCalibrations: 'cacheKey, gameId, tierId, userElo, updatedAt',
     });
+    // Delete the retired table from browsers that already have it.
+    this.version(3).stores({ maiaCalibrations: null });
   }
 }
 

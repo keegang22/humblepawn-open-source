@@ -1,19 +1,17 @@
-/** Active Play AI match view combining the board, take-back pause card, browser Maia-3 preview, and move history. */
+/** Active Play AI match view combining the board, take-back pause card, and move history. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_POSITION } from "chess.js";
-import { AlertTriangle, ArrowLeft, ArrowLeftRight, Bot, ChevronDown, Cpu, Loader2, Microscope, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, ChevronDown, Cpu, Loader2, Microscope, Undo2 } from "lucide-react";
 import { ChessBoardView } from "../components/ChessBoardView";
 import { EngineDownloadBanner } from "../components/EngineDownloadBanner";
 import { MoveNavigation } from "../components/MoveNavigation";
 import { ANALYZE_ACTION_LABEL, PLAY_AI_NAV_LABEL } from "../config/brand";
 import {
   evaluateHeavyTierWarning,
-  getMaia3TierLabel,
   getStockfishTierLabel,
 } from "../engines/browserEngineController";
 import type { CoachRegistryEntry, Side } from "../types/api";
 import { buildVariationPositions } from "../utils/chessHelpers";
-import { MaiaPrediction } from "./MaiaPrediction";
 import { MatchOptions } from "./MatchOptions";
 import { TakeBack } from "./TakeBack";
 import { formatMovePairs, sourceBadge } from "./position";
@@ -22,13 +20,12 @@ import { useMatch, type MatchProps } from "./useMatch";
 interface Props extends MatchProps {
   visible: boolean;
   coach: CoachRegistryEntry;
-  defaultElo: number;
 }
 
 const control = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs font-semibold hover:bg-[var(--bg-hover)] disabled:opacity-50";
 
 export function LiveMatch(props: Props) {
-  const { coach, visible, defaultElo, match, openMenu } = props;
+  const { coach, visible, match, openMenu } = props;
   const game = useMatch(props);
   const {
     position, board, orientation, setOrientation, feedback, busy, action, error, userColor, pendingBlunder,
@@ -50,10 +47,8 @@ export function LiveMatch(props: Props) {
     autoShapes: [],
   } : board;
   const botElo = match.settings.bot_elo ?? coach.engine_config.default_elo;
-  const activeEngineTier =
-    game.engineChoice === "maia3" ? game.resolvedMaia3TierId : game.resolvedStockfishTierId;
   const engineWarning = evaluateHeavyTierWarning(
-    activeEngineTier,
+    game.resolvedStockfishTierId,
     game.enginePrefs.allowHeavyDownloads,
     game.engineQuota,
   );
@@ -177,39 +172,11 @@ export function LiveMatch(props: Props) {
             </summary>
             <div className="max-h-[min(46dvh,28rem)] space-y-3 overflow-y-auto overscroll-contain border-t border-line p-3">
               <div className="space-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs">
-                <span className="block font-semibold text-slate-900 dark:text-slate-100">
-                  Reply engine (on-device)
-                </span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    aria-pressed={game.engineChoice === "maia3"}
-                    disabled={game.blocked || !!pendingBlunder}
-                    onClick={() => game.setEngineChoice("maia3")}
-                    className={`inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border px-2 font-semibold transition disabled:opacity-50 ${
-                      game.engineChoice === "maia3"
-                        ? "border-sky-500 bg-sky-100 text-sky-900 dark:border-sky-400 dark:bg-sky-500/20 dark:text-sky-200"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-panel)] hover:bg-[var(--bg-hover)]"
-                    }`}
-                  >
-                    <Bot className="h-3.5 w-3.5 shrink-0" />
-                    <span>{getMaia3TierLabel(game.resolvedMaia3TierId)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={game.engineChoice === "stockfish_local"}
-                    disabled={game.blocked || !!pendingBlunder}
-                    onClick={() => game.setEngineChoice("stockfish_local")}
-                    className={`inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border px-2 font-semibold transition disabled:opacity-50 ${
-                      game.engineChoice === "stockfish_local"
-                        ? "border-emerald-500 bg-emerald-100 text-emerald-900 dark:border-emerald-400 dark:bg-emerald-500/20 dark:text-emerald-200"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-panel)] hover:bg-[var(--bg-hover)]"
-                    }`}
-                  >
-                    <Cpu className="h-3.5 w-3.5 shrink-0" />
-                    <span>{getStockfishTierLabel(game.resolvedStockfishTierId)}</span>
-                  </button>
-                </div>
+                <p className="flex items-center gap-1.5">
+                  <Cpu className="h-3.5 w-3.5 shrink-0" />
+                  <span className="font-semibold">Reply engine</span>
+                  <span className="text-[var(--text-secondary)]">{getStockfishTierLabel(game.resolvedStockfishTierId)}, on this device</span>
+                </p>
                 {engineWarning && (
                   <div className="space-y-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
                     <div className="flex items-start gap-1.5">
@@ -229,7 +196,6 @@ export function LiveMatch(props: Props) {
                 )}
               </div>
               <MatchOptions {...game} disabled={game.blocked || !!pendingBlunder} />
-              {!historical && <MaiaPrediction {...{ visible, game, coach, botElo, defaultElo }} />}
             </div>
           </details>
         )}

@@ -7,7 +7,7 @@ from pydantic import NonNegativeInt, PositiveInt
 from .chess_domain import AnalysisBranch, PositionHistory, RuleConfiguration
 from .communication import ApprovedClaim, EvidenceFact, EvidenceRelationship, VerificationResult
 from .epistemic import Digest, FrozenContract, Identifier, Probability, Side, Uci
-from .oracles import EvaluationScore, HumanPolicy, SearchEvent, SearchResult
+from .oracles import EvaluationScore, SearchEvent, SearchResult
 from .reasoning import (
     CounterfactualComparison,
     DecisionDependency,
@@ -90,7 +90,7 @@ class ObjectiveClaim(FrozenContract):
 
 EvidenceArtifact = (
     PositionHistory | AnalysisBranch | RuleConfiguration | SearchBudgetEvidence | ComparisonBudgetEvidence |
-    SearchResult | SearchEvent | AdjudicationEvidence | HumanPolicy | ReplyEvidence |
+    SearchResult | SearchEvent | AdjudicationEvidence | ReplyEvidence |
     CounterfactualComparison | FeatureDifference | ResourceAccess | ThreatEvidence |
     PositionalFeature | StrategicPlan | TacticalEvidence |
     ExplanationHypothesis | ProofCertificate | EvidenceFact | EvidenceRelationship |
@@ -104,7 +104,7 @@ class EvidenceNode(FrozenContract):
     dependency_fingerprint: Digest
     provenance: Literal[
         "REPLAY", "RULE_CONFIG", "SEARCH_BUDGET", "STOCKFISH_SEARCH", "ADJUDICATION",
-        "HUMAN_POLICY_MODEL", "REPLY_COVERAGE", "DERIVED",
+        "REPLY_COVERAGE", "DERIVED",
     ]
     artifact: EvidenceArtifact
     support_groups: tuple[tuple[Digest, ...], ...]

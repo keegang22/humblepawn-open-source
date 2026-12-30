@@ -41,7 +41,7 @@ from chess_coach.contracts.epistemic import (
     Source,
     Status,
 )
-from chess_coach.contracts.oracles import HumanPolicy, SearchResult
+from chess_coach.contracts.oracles import SearchResult
 from chess_coach.contracts.reasoning import (
     CounterfactualComparison,
     FeatureDifference,
@@ -945,7 +945,6 @@ def compare_counterfactual(
     profile: Profile | None = None,
     node_cap: int | None = None,
     rule_config: RuleConfiguration = DEFAULT_RULE_CONFIGURATION,
-    reply_policies: Sequence[HumanPolicy] = (),
 ) -> CounterfactualBundle:
     """Execute Algorithm 5 counterfactual comparison between candidate pair (A, B).
 
@@ -1097,7 +1096,6 @@ def compare_counterfactual(
     # 2. Same-Response Test (discovering or verifying critical opponent replies)
     session = None
     branch_probes: tuple[BranchProbe, ...] = ()
-    policy_replies: list[str] = []
     engine_replies: list[str] = []
     if stockfish_pool is not None or syzygy is not None:
         session = BranchSearch(
@@ -1107,26 +1105,12 @@ def compare_counterfactual(
         )
         branch_probes = session.probe((mv_a.uci(),), (mv_b.uci(),))
         engine_replies = [probe.replies[0][0] for probe in branch_probes if probe.replies]
-    child_histories = {child_a.history_id: board_after_a, child_b.history_id: board_after_b}
-    unavailable_policies = 0
-    for policy in reply_policies:
-        board = child_histories.get(policy.history_id)
-        if board is None:
-            raise ValueError("Reply policy must belong to a candidate's child history")
-        probs = policy.calibrated_legal_probs or policy.raw_legal_probs
-        if policy.status == "AVAILABLE" and probs:
-            if probs.keys() != {move.uci() for move in board.legal_moves}:
-                raise ValueError("Reply policy must cover exactly the legal child moves")
-            policy_replies.append(min(probs, key=lambda move: (-probs[move], move)))
-        else:
-            unavailable_policies += 1
-
     discovered_replies = _discover_critical_opponent_replies(
         board_after_a,
         board_after_b,
         finished_a=terminal_a is not None,
         finished_b=terminal_b is not None,
-        supplied_replies=tuple(dict.fromkeys((*critical_opponent_replies, *engine_replies, *policy_replies))),
+        supplied_replies=tuple(dict.fromkeys((*critical_opponent_replies, *engine_replies))),
     )
     same_response_tests: list[dict] = []
     threats: list[ThreatEvidence] = []
@@ -1170,7 +1154,7 @@ def compare_counterfactual(
                 "target_square": chess.square_name(reply_mv.to_square),
                 "shared_double_attack_targets": sorted(set(info_a["double_attack_targets"]) & set(info_b["double_attack_targets"])),
                 "reply_sources": [source for source, replies in (
-                    ("supplied", critical_opponent_replies), ("stockfish", engine_replies), ("maia", policy_replies),
+                    ("supplied", critical_opponent_replies), ("stockfish", engine_replies),
                 ) if reply_uci in replies] or ["board_discovery"],
                 "after_a": info_a,
                 "after_b": info_b,
@@ -1375,8 +1359,6 @@ def compare_counterfactual(
             uncertainty_notes.append(f"COUNTERFACTUAL_SEARCH_STOPPED: {session.stop_reason}")
         if stockfish_pool is None:
             uncertainty_notes.append("STOCKFISH_UNAVAILABLE: only exact and symbolic evidence is available.")
-    if unavailable_policies:
-        uncertainty_notes.append("MAIA_REPLY_POLICY_UNAVAILABLE: no reply was inferred from unavailable policies.")
     if neutral_reply is not None:
         uncertainty_notes.append(
             f"DISCOVERY_NEUTRAL_PROBE: next-turn legality comparison probed via common quiet reply {neutral_reply}."

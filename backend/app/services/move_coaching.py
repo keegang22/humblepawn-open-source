@@ -14,14 +14,14 @@ import chess.engine
 import chess.pgn
 from fastapi import HTTPException
 
-from backend.app.analysis.dossier import apply_client_maia_calibration, build_position_dossier
+from backend.app.analysis.dossier import build_position_dossier
 from backend.app.analysis.win_accuracy import classify_move
 from backend.app.coach.router import explain_critical_moment_with_usage
 from backend.app.coach.routing import get_configured_models
 from backend.app.db import get_connection, get_critical_moment, get_game, get_game_analysis, get_user_api_key_record
 from backend.app.engines.stockfish_pool import AnalysisProfile, StockfishPool
 from backend.app.schemas import (
-    ClientMaiaCalibrationPayload, CoachingExplanation, ExplainResponse, PlySummary, PositionDossier,
+    CoachingExplanation, ExplainResponse, PlySummary, PositionDossier,
     UsageCostBreakdown,
 )
 from backend.app.services.coaching_cache import (
@@ -118,7 +118,7 @@ def replay_analyzed_ply(pgn: str, summaries: str, ply: int) -> tuple[chess.Board
 def _search_dossier(
     pool: StockfishPool, profiles: tuple[AnalysisProfile, AnalysisProfile],
     before: chess.Board, played: chess.Move, after: chess.Board,
-    ply: int, elo: int, calibration: ClientMaiaCalibrationPayload | None,
+    ply: int, elo: int,
 ) -> PositionDossier:
     try:
         candidates = pool.analyze_game_position(before, profiles[0])
@@ -129,18 +129,11 @@ def _search_dossier(
             or (not after.is_game_over() and not replies.lines[0].pv)):
         raise HTTPException(503, "Stockfish 19 did not return complete move evidence.")
     grade = classify_move(before, played, candidates, replies)
-    dossier = build_position_dossier(
+    return build_position_dossier(
         board_before=before, played_move=played, ply=ply, best_move=candidates.lines[0].pv[0],
         win_pct_before=grade.win_pct_before, win_pct_after=grade.win_pct_after, label=grade.label,
         eval_before=candidates, eval_after=replies, user_elo=elo,
     )
-    if calibration is not None:
-        # The browser knows the pre-move policy, but its evaluation may use different search roots.
-        calibration = ClientMaiaCalibrationPayload(
-            tier_id=calibration.tier_id, maia_best_move_uci=calibration.maia_best_move_uci,
-            human_best_move_uci=calibration.human_best_move_uci,
-        )
-    return apply_client_maia_calibration(dossier, calibration, allow_book=True)[0]
 
 
 def _zero_usage(context: CoachingContext, model: str) -> UsageCostBreakdown:
@@ -153,7 +146,7 @@ async def explain_ordinary_move(
     context: CoachingContext, game_id: str, ply: int, *,
     pool: StockfishPool, focused_profile: AnalysisProfile | None,
     saved_cache: OrdinaryCoachingCache, entries: dict[str, Any], ephemeral: dict[str, Any] | None,
-    refresh: bool, calibration: ClientMaiaCalibrationPayload | None, limiter: asyncio.Semaphore,
+    refresh: bool, limiter: asyncio.Semaphore,
 ) -> ExplainResponse:
     if ply < 1:
         raise HTTPException(404, "Analyzed ply not found.")
@@ -174,7 +167,6 @@ async def explain_ordinary_move(
         "source": [source.analyzed_at, source.engine_version, _digest(source.summaries), history],
         "move": [before.fen(), played.uci(), after.fen()],
         "engine": [pool.engine_version, context.engine_sha256, [p.model_dump() for p in profiles]],
-        "maia": calibration.model_dump() if calibration is not None else None,
         "teaching": [context.provider, context.model, get_configured_models(), context.user_elo, source.funding],
     })
     cache = saved_cache if ephemeral is None else ephemeral.setdefault(
@@ -199,7 +191,7 @@ async def explain_ordinary_move(
 
     async def generate() -> tuple[ExplainResponse, OrdinaryCoachingEntry]:
         dossier = await asyncio.to_thread(
-            _search_dossier, pool, profiles, before, played, after, ply, context.user_elo, calibration,
+            _search_dossier, pool, profiles, before, played, after, ply, context.user_elo,
         )
         evidence = prepare_ordinary_coaching(
             dossier, request_key=request_key, provider=context.provider, model=context.model,

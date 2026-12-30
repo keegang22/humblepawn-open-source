@@ -1,15 +1,14 @@
 /** Play AI pre-match setup (opponent, color, Elo slider, training goals) and saved-match resume prompt; zero AI tokens. */
 import { useId, useState } from "react";
-import { AlertTriangle, ArrowRight, Bot, CheckCircle2, Cpu, Loader2, Swords } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Cpu, Loader2, Swords } from "lucide-react";
 import { startSparring } from "../api/client";
 import { PLAY_AI_NAV_LABEL } from "../config/brand";
 import {
   evaluateHeavyTierWarning,
-  getMaia3TierLabel,
   getStockfishTierLabel,
 } from "../engines/browserEngineController";
 import { useEnginePreferences } from "../engines/useBrowserEngines";
-import type { CoachRegistryEntry, SavedMatch, Side, SparringEngineChoice } from "../types/api";
+import type { CoachRegistryEntry, SavedMatch, Side } from "../types/api";
 import { computeLocalOpponentMove } from "./localOpponent";
 import { MatchOptions } from "./MatchOptions";
 import { clampElo } from "./position";
@@ -36,20 +35,15 @@ export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps
     prefs: enginePrefs,
     quota: engineQuota,
     resolvedStockfishTierId,
-    resolvedMaia3TierId,
     updatePrefs: updateEnginePrefs,
   } = useEnginePreferences();
-  const [engineChoice, setEngineChoice] = useState<SparringEngineChoice>(
-    saved?.settings.engine_choice ?? enginePrefs.sparringEngine,
-  );
   const [targetOpenings, setTargetOpenings] = useState(saved?.settings.target_weakest_openings ?? false);
   const [liveTakeBack, setLiveTakeBack] = useState(saved?.settings.live_take_back_coach ?? true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const activeTierId = engineChoice === "maia3" ? resolvedMaia3TierId : resolvedStockfishTierId;
   const activeWarning = evaluateHeavyTierWarning(
-    activeTierId,
+    resolvedStockfishTierId,
     enginePrefs.allowHeavyDownloads,
     engineQuota,
   );
@@ -65,7 +59,6 @@ export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps
     commitElo(elo);
     setStarting(true);
     setError(null);
-    updateEnginePrefs({ sparringEngine: engineChoice });
     const baseSettings = {
       save_match: true,
       coach_id: coach.id,
@@ -75,18 +68,13 @@ export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps
       live_take_back_coach: liveTakeBack,
       zero_personality: true,
       token_cap: 0,
-      engine_choice: engineChoice,
     };
     try {
       let position = await startSparring({ ...baseSettings, defer_bot_move: true });
       if (position.awaiting_client_reply) {
         const localReply = await computeLocalOpponentMove({
-          engineChoice,
           fen: position.fen,
-          movesUci: position.moves_uci,
           botElo: elo,
-          userElo: defaultElo,
-          coach,
           prefs: enginePrefs,
         });
         position = await startSparring({
@@ -155,8 +143,7 @@ export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps
               })}
             </div>
             <p className="mt-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-              Opponent replies run strictly on this device using whichever engine you choose
-              (Maia-3 or Stockfish 19). The board shows which engine played each reply.
+              Opponent replies run on this device with Stockfish 19, limited to the strength you set.
               {" "}Elo is a target. Server Stockfish is only used for optional take-back checks.
             </p>
           </section>
@@ -171,55 +158,11 @@ export function MatchSetup({ coaches, saved, defaultElo, playMatch }: SetupProps
               </label>
             </div>
             <div className="space-y-1.5">
-              <span className="block text-sm font-semibold">Reply engine (on-device)</span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  aria-pressed={engineChoice === "maia3"}
-                  data-testid="select-sparring-maia3"
-                  disabled={starting}
-                  onClick={() => {
-                    setEngineChoice("maia3");
-                    updateEnginePrefs({ sparringEngine: "maia3" });
-                  }}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
-                    engineChoice === "maia3"
-                      ? "border-sky-500 bg-sky-100 text-sky-900 dark:border-sky-400 dark:bg-sky-500/20 dark:text-sky-200"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]"
-                  }`}
-                >
-                  <Bot className="h-4 w-4 shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block truncate">Maia-3</span>
-                    <span className="block truncate text-[10px] font-normal opacity-85">
-                      {getMaia3TierLabel(resolvedMaia3TierId)}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={engineChoice === "stockfish_local"}
-                  data-testid="select-sparring-stockfish"
-                  disabled={starting}
-                  onClick={() => {
-                    setEngineChoice("stockfish_local");
-                    updateEnginePrefs({ sparringEngine: "stockfish_local" });
-                  }}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
-                    engineChoice === "stockfish_local"
-                      ? "border-emerald-500 bg-emerald-100 text-emerald-900 dark:border-emerald-400 dark:bg-emerald-500/20 dark:text-emerald-200"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]"
-                  }`}
-                >
-                  <Cpu className="h-4 w-4 shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block truncate">Stockfish 19</span>
-                    <span className="block truncate text-[10px] font-normal opacity-85">
-                      {getStockfishTierLabel(resolvedStockfishTierId)}
-                    </span>
-                  </span>
-                </button>
-              </div>
+              <p className="flex items-center gap-2 text-sm">
+                <Cpu className="h-4 w-4 shrink-0" />
+                <span className="font-semibold">Reply engine</span>
+                <span className="text-[var(--text-secondary)]">{getStockfishTierLabel(resolvedStockfishTierId)}, on this device</span>
+              </p>
               {activeWarning && (
                 <div className="space-y-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
                   <div className="flex items-start gap-1.5">

@@ -18,6 +18,7 @@ Strict epistemic guarantees:
 - Outputs strictly one of the 5 FalsificationOutcome values:
   SURVIVED, REFUTED, REQUIRES_QUALIFICATION, INSUFFICIENT_SEARCH, NOT_APPLICABLE.
 - NEVER outputs PROVED (bounded falsification maps to SURVIVED / SEARCH_SUPPORTED only).
+- A probe that had nothing to test reports NOT_APPLICABLE and says why, never PASSED.
 - Logs refuted hypotheses to AuditStore when supplied.
 """
 
@@ -48,6 +49,11 @@ from chess_coach.tactics import (
     material_balance,
     static_exchange_evaluation,
 )
+
+from .problems import AlternativeSearch, claimed_problem, neutralizing_response, search_alternatives
+
+# Scores this close count as equal when an alternative challenges a claim.
+_EQUAL_E = 0.02
 
 PROBE_NAMES: tuple[str, ...] = (
     "superior_alternative_lacking_feature",
@@ -175,6 +181,7 @@ def falsify_hypothesis(
     discovery_continuations: Sequence[Sequence[str]] = (),
     validation_continuations: Sequence[Sequence[str]] = (),
     candidate_evals_e: Mapping[str, float] | None = None,
+    alternatives_complete: bool = True,
     claimed_necessary_feature: str | None = None,
     claimed_sufficient_feature: str | None = None,
     alternative_features_by_move: Mapping[str, frozenset[str]] | None = None,
@@ -182,6 +189,9 @@ def falsify_hypothesis(
     audit_store: AuditStore | None = None,
 ) -> FalsificationReport:
     """Execute up to 11 adversarial probes challenging `hypothesis` (Algorithm 6, REQ-019).
+
+    `candidate_evals_e` may score other legal moves besides the pair. Set `alternatives_complete`
+    to False when the search for those moves stopped early.
 
     Never returns PROVED; logs REFUTED hypotheses to `audit_store` when provided.
     """
@@ -280,10 +290,17 @@ def falsify_hypothesis(
         better_e = None
         worse_e = None
 
+    problem = claimed_problem(hypothesis.proposed_mechanism)
+    sharing = problem.moves_with_it(root_board) if problem is not None else ()
+    decided = better_e is not None and worse_e is not None and better_e - worse_e > _EQUAL_E
+    answer = (neutralizing_response(worse_board, problem.reply_uci)
+              if problem is not None and not problem.decisive and worse_uci in sharing else None)
+
     probes: list[ProbeResult] = []
     counterexamples: list[str] = list(hypothesis.counterexamples_found)
     qualifications: list[str] = []
     budget_exhausted = False
+    unfinished_critical = False
     executed_names: set[str] = set()
 
     def _can_run(name: str) -> bool:
@@ -293,6 +310,9 @@ def falsify_hypothesis(
             return False
         executed_names.add(name)
         return True
+
+    def _untested(name: str, reason: str) -> None:
+        probes.append(ProbeResult(name, "NOT_APPLICABLE", reason))
 
     # ------------------------------------------------------------------
     # Probe 1: Necessity — superior legal alternative lacking alleged necessary feature
@@ -320,6 +340,11 @@ def falsify_hypothesis(
         if found_ce is None and "attacks_threatening_piece" in hypothesis.proposed_mechanism.lower():
             if hypothesis.falsification_outcome == FalsificationOutcome.REFUTED:
                 found_ce = "necessity_refuted:attacking_piece_fails_to_prevent_mate"
+        if found_ce is None and problem is not None and decided and better_uci in sharing and worse_uci not in sharing:
+            found_ce = f"necessity_refuted:better_move_{better_uci}_{problem.label}"
+        rivals = tuple(uci for uci in sharing if uci not in (a_uci, b_uci))
+        rival = next((uci for uci in rivals if problem is not None and not problem.decisive and decided
+                      and uci in evals and evals[uci] >= better_e - _EQUAL_E), None)
         if found_ce:
             counterexamples.append(found_ce)
             probes.append(
@@ -331,15 +356,39 @@ def falsify_hypothesis(
                     used_disjoint_validation=disjoint,
                 )
             )
-        else:
+        elif rival is not None:
+            # Another strength of that move can outweigh the problem, so this limits the claim only.
+            note = f"problem_not_decisive_alone:{rival}_{problem.label}_yet_scores_e={evals[rival]:.3f}"
+            qualifications.append(note)
+            probes.append(ProbeResult(
+                "superior_alternative_lacking_feature", "QUALIFICATION_NEEDED",
+                "Another legal move has the same problem and still scores about as well as the better move.",
+                counterexample=note,
+            ))
+        elif problem is not None and (problem.decisive or not rivals):
+            probes.append(ProbeResult(
+                "superior_alternative_lacking_feature", "PASSED",
+                "Every legal move that allows this mate loses at once, so none can be superior."
+                if problem.decisive else "No other legal move has this problem.",
+            ))
+        elif problem is not None and evals and not alternatives_complete:
+            unfinished_critical = True
+            _untested("superior_alternative_lacking_feature",
+                      "The search of other moves with this problem stopped before it finished.")
+        elif (problem is not None and decided and any(uci in evals for uci in rivals)) or (
+                claimed_necessary_feature and better_e is not None and any(
+                    uci in evals and claimed_necessary_feature not in feats
+                    for uci, feats in (alternative_features_by_move or {}).items() if uci not in (a_uci, b_uci))):
             probes.append(
                 ProbeResult(
                     "superior_alternative_lacking_feature",
                     "PASSED",
-                    "No superior legal alternative lacking the alleged feature was found.",
-                    used_disjoint_validation=disjoint,
+                    "No scored legal alternative without the alleged feature was as good as the better move.",
                 )
             )
+        else:
+            _untested("superior_alternative_lacking_feature",
+                      "No scored alternative was available to test whether the feature is necessary.")
 
     # ------------------------------------------------------------------
     # Probe 2: Sufficiency — inferior legal alternative retaining alleged sufficient feature
@@ -368,6 +417,8 @@ def falsify_hypothesis(
             found_ce = (
                 f"sufficiency_refuted:worse_move_{worse_uci}_also_has_{claimed_sufficient_feature}"
             )
+        if found_ce is None and problem is not None and decided and worse_uci not in sharing:
+            found_ce = f"sufficiency_refuted:worse_move_{worse_uci}_avoids_the_problem:{problem.label}"
         if found_ce:
             counterexamples.append(found_ce)
             probes.append(
@@ -379,15 +430,18 @@ def falsify_hypothesis(
                     used_disjoint_validation=disjoint,
                 )
             )
-        else:
+        elif (problem is not None and decided) or (
+                claimed_sufficient_feature and alternative_features_by_move and worse_e is not None):
             probes.append(
                 ProbeResult(
                     "inferior_alternative_retaining_feature",
                     "PASSED",
-                    "No inferior alternative retaining the alleged sufficient feature refuted the claim.",
-                    used_disjoint_validation=disjoint,
+                    "The lower-scoring move does not share the feature credited to the better move.",
                 )
             )
+        else:
+            _untested("inferior_alternative_retaining_feature",
+                      "No scored difference was available to test whether the feature is sufficient.")
 
     # ------------------------------------------------------------------
     # Probe 3: Defense neutralization — opponent defense neutralizes claimed threat
@@ -406,8 +460,14 @@ def falsify_hypothesis(
                         found_ce = (
                             f"defense_neutralizes_claimed_mate:{claimed_reply}_met_by_{recaps[0]}"
                         )
+        tested = claimed_reply is not None and "mating_threat" in hypothesis.proposed_mechanism
+        note = None
+        if answer is not None:
+            note = f"possible_answer_to_{problem.reply_uci}:{answer}_by_static_exchange"
+            qualifications.append(note)
         # Also test validation continuations for neutralization of claimed material win
         if found_ce is None and "material" in hypothesis.proposed_mechanism:
+            tested = True
             for line in val_lines:
                 if line and line[0] == worse_uci and len(line) >= 2:
                     end_b = _parse_line_on_board(root_board, line)
@@ -416,9 +476,8 @@ def falsify_hypothesis(
                             root_board, mover_color
                         )
                         if delta >= 0 and len(line) >= 3:
-                            qualifications.append(
-                                f"validation_line_neutralizes_material_loss:{' '.join(line)}"
-                            )
+                            note = f"validation_line_neutralizes_material_loss:{' '.join(line)}"
+                            qualifications.append(note)
                             break
         if found_ce:
             counterexamples.append(found_ce)
@@ -431,6 +490,13 @@ def falsify_hypothesis(
                     used_disjoint_validation=disjoint,
                 )
             )
+        elif note is not None:
+            probes.append(ProbeResult(
+                "opponent_defense_neutralizes_threat", "QUALIFICATION_NEEDED",
+                "An answer to the claimed threat may hold, so the claim needs a limit.", counterexample=note,
+            ))
+        elif not tested and (problem is None or worse_uci not in sharing):
+            _untested("opponent_defense_neutralizes_threat", "The claim names no threat that a defense could answer.")
         else:
             probes.append(
                 ProbeResult(
@@ -525,6 +591,8 @@ def falsify_hypothesis(
                     used_disjoint_validation=disjoint,
                 )
             )
+        elif not comparison.alt_response_tests:
+            _untested("alternative_opponent_reply_recreates_problem", "The comparison examined no alternative replies.")
         else:
             probes.append(
                 ProbeResult(
@@ -556,6 +624,8 @@ def falsify_hypothesis(
                     used_disjoint_validation=disjoint,
                 )
             )
+        elif not is_positional_mech:
+            _untested("tactical_exception", "This probe challenges positional claims only.")
         else:
             probes.append(
                 ProbeResult(
@@ -591,6 +661,8 @@ def falsify_hypothesis(
                     used_disjoint_validation=disjoint,
                 )
             )
+        elif not any(kind in hypothesis.proposed_mechanism for kind in ("material", "structural")):
+            _untested("compensating_resource", "This probe challenges material and structural claims only.")
         else:
             probes.append(
                 ProbeResult(
@@ -626,6 +698,8 @@ def falsify_hypothesis(
                             ):
                                 repair_found = f"immediate_repair_found:{' '.join(line[:3])}"
                                 break
+        if repair_found is None and answer is not None:
+            repair_found = f"possible_answer_to_{problem.reply_uci}:{answer}_by_static_exchange"
         if repair_found:
             qualifications.append(repair_found)
             probes.append(
@@ -637,6 +711,8 @@ def falsify_hypothesis(
                     used_disjoint_validation=disjoint,
                 )
             )
+        elif not find_mate_in_one_moves(worse_board) and (problem is None or worse_uci not in sharing):
+            _untested("immediate_repair_in_inferior_branch", "The claim names no critical reply whose repair could be tested.")
         else:
             probes.append(
                 ProbeResult(
@@ -682,6 +758,8 @@ def falsify_hypothesis(
                     used_disjoint_validation=disjoint,
                 )
             )
+        elif not any(kind in hypothesis.proposed_mechanism for kind in ("positional", "structural")):
+            _untested("transposition_equivalence", "A transposition limits positional and structural claims only.")
         else:
             probes.append(
                 ProbeResult(
@@ -733,6 +811,8 @@ def falsify_hypothesis(
                     used_disjoint_validation=disjoint,
                 )
             )
+        elif reversible:
+            _untested("move_order_reversal", "The claim is about an immediate mate, which a later move order cannot change.")
         else:
             probes.append(
                 ProbeResult(
@@ -767,12 +847,14 @@ def falsify_hypothesis(
                     used_disjoint_validation=disjoint,
                 )
             )
+        elif e_a is None or e_b is None:
+            _untested("advantage_evaporates", "The two moves were not both scored, so there was no advantage to test.")
         else:
             probes.append(
                 ProbeResult(
                     "advantage_evaporates",
                     "PASSED",
-                    "Advantage persists across tested validation continuations.",
+                    "The scored gap is above the negligible range, or one side has an immediate mate.",
                     used_disjoint_validation=disjoint,
                 )
             )
@@ -787,7 +869,7 @@ def falsify_hypothesis(
 
     if has_refutation:
         outcome = FalsificationOutcome.REFUTED
-    elif (budget_exhausted and missing_critical) or (not disjoint and discovery_continuations):
+    elif unfinished_critical or (budget_exhausted and missing_critical) or (not disjoint and discovery_continuations):
         outcome = FalsificationOutcome.INSUFFICIENT_SEARCH
     elif qualifications or hypothesis.falsification_outcome == FalsificationOutcome.REQUIRES_QUALIFICATION:
         outcome = FalsificationOutcome.REQUIRES_QUALIFICATION
@@ -833,6 +915,8 @@ from .ranked import BoardTarget, FalsificationRun, ProbeChallenge, RankedFalsifi
 
 
 __all__ = [
+    "AlternativeSearch",
+    "search_alternatives",
     "BoardTarget",
     "FalsificationRun",
     "ProbeChallenge",

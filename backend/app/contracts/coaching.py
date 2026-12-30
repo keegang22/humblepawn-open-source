@@ -9,7 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.app.contracts.common import MoveLabel
 from backend.app.contracts.dossier import (
     BoardArrow,
-    ClientMaiaCalibrationPayload,
     CoachingExplanation,
     PositionDossier,
 )
@@ -60,7 +59,6 @@ class ExplainRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     force_refresh: bool = False
-    maia_calibration: ClientMaiaCalibrationPayload | None = None
 
 
 class ExplainResponse(BaseModel):
@@ -93,7 +91,6 @@ class WhatIfRequest(BaseModel):
     candidate_move_uci: str = Field(min_length=1)
     user_question: str = Field(default="Why does this move work or fail?", min_length=1)
     chat_history: list[ChatMessage] = Field(default_factory=list)
-    maia_calibration: ClientMaiaCalibrationPayload | None = None
 
 
 class WhatIfResponse(BaseModel):

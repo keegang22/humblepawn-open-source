@@ -5,7 +5,6 @@ from collections.abc import Sequence
 from chess_coach.contracts.chess_domain import DecisionAction, PositionHistory, RuleConfiguration, identity_digest
 from chess_coach.contracts.evidence_graph import AdjudicationEvidence, ComparisonBudgetEvidence, ReplyEvidence
 from chess_coach.contracts.epistemic import Source
-from chess_coach.contracts.oracles import HumanPolicy
 from chess_coach.contracts.reasoning import ExplanationHypothesis
 from chess_coach.counterfactual import CounterfactualBundle
 from chess_coach.state import adjudicate_terminal, build_position_history
@@ -21,7 +20,6 @@ def bind_comparison_evidence(
     *,
     rule_config: RuleConfiguration,
     dependency_fingerprint: str,
-    reply_policies: Sequence[HumanPolicy] = (),
     hypotheses: Sequence[ExplanationHypothesis] = (),
 ) -> str:
     """Record a comparison, all legal reply coverage, and any ranked hypotheses."""
@@ -80,9 +78,6 @@ def bind_comparison_evidence(
             raise ValueError("comparison evidence requires two played-move candidates")
         candidate, candidate_id = branch((action.move_uci,))
         dependencies.append(candidate_id)
-        for policy in reply_policies:
-            if policy.history_id == candidate.history_id:
-                dependencies.append(add(policy, candidate_id))
 
         tests = {test["reply_uci"]: test[label] for test in comparison.same_response_tests}
         if adjudicate_terminal(candidate, rule_config) is not None:

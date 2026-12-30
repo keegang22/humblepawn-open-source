@@ -1,25 +1,19 @@
 // Strict runtime validator and TypeScript contract for R2-hosted engine manifest.json.
 
-type EngineFamily = "stockfish" | "maia3";
+type EngineFamily = "stockfish";
 
 export type StockfishTierId =
   | "stockfish-19-lite-single"
   | "stockfish-19-single"
   | "stockfish-19";
 
-export type Maia3TierId = "maia3-5m" | "maia3-23m" | "maia3-79m";
-
-export type EngineTierId = StockfishTierId | Maia3TierId;
+export type EngineTierId = StockfishTierId;
 
 export type StockfishTierChoice = "lite" | "full";
-export type Maia3TierChoice = "5m" | "23m" | "79m";
 
 export type EngineAssetRole =
   | "worker_js"
   | "wasm"
-  | "model_onnx"
-  | "ort_wasm"
-  | "ort_mjs"
   | "license";
 
 export interface EngineAssetEntry {
@@ -46,14 +40,6 @@ export interface EngineTierEntry {
   assets: EngineAssetEntry[];
 }
 
-interface OrtRuntimeManifest {
-  version: string;
-  baseUrl: string;
-  license: string;
-  sourceUrl: string;
-  assets: EngineAssetEntry[];
-}
-
 export interface EngineManifest {
   schemaVersion: 1;
   manifestVersion: string;
@@ -61,12 +47,6 @@ export interface EngineManifest {
   baseUrl: string;
   licensesUrl?: string;
   stockfish: Record<StockfishTierId, EngineTierEntry>;
-  maia3: {
-    "maia3-5m": EngineTierEntry;
-    "maia3-23m": EngineTierEntry;
-    "maia3-79m"?: EngineTierEntry;
-  };
-  ort: OrtRuntimeManifest;
 }
 
 const REQUIRED_STOCKFISH_TIERS: readonly StockfishTierId[] = [
@@ -78,9 +58,6 @@ const REQUIRED_STOCKFISH_TIERS: readonly StockfishTierId[] = [
 const VALID_ROLES = new Set<string>([
   "worker_js",
   "wasm",
-  "model_onnx",
-  "ort_wasm",
-  "ort_mjs",
   "license",
 ]);
 
@@ -243,36 +220,6 @@ export function parseEngineManifest(raw: unknown): EngineManifest {
     stockfish[tierId] = parseTierEntry(raw.stockfish[tierId], tierId, "stockfish", `stockfish.${tierId}`);
   }
 
-  if (!isRecord(raw.maia3)) {
-    throw new ManifestValidationError("Manifest field 'maia3' must be an object.");
-  }
-  const maia3: EngineManifest["maia3"] = {
-    "maia3-5m": parseTierEntry(raw.maia3["maia3-5m"], "maia3-5m", "maia3", "maia3.maia3-5m"),
-    "maia3-23m": parseTierEntry(raw.maia3["maia3-23m"], "maia3-23m", "maia3", "maia3.maia3-23m"),
-  };
-  if (raw.maia3["maia3-79m"] !== undefined && raw.maia3["maia3-79m"] !== null) {
-    maia3["maia3-79m"] = parseTierEntry(
-      raw.maia3["maia3-79m"],
-      "maia3-79m",
-      "maia3",
-      "maia3.maia3-79m",
-    );
-  }
-
-  if (!isRecord(raw.ort)) {
-    throw new ManifestValidationError("Manifest field 'ort' must be an object.");
-  }
-  if (!Array.isArray(raw.ort.assets) || raw.ort.assets.length === 0) {
-    throw new ManifestValidationError("Manifest field 'ort.assets' must be a non-empty array.");
-  }
-  const ort: OrtRuntimeManifest = {
-    version: assertNonEmptyString(raw.ort.version, "ort.version"),
-    baseUrl: assertSafeUrl(raw.ort.baseUrl, "ort.baseUrl"),
-    license: assertNonEmptyString(raw.ort.license, "ort.license"),
-    sourceUrl: assertSafeUrl(raw.ort.sourceUrl, "ort.sourceUrl"),
-    assets: raw.ort.assets.map((item, idx) => parseAsset(item, `ort.assets[${idx}]`)),
-  };
-
   return {
     schemaVersion: 1,
     manifestVersion,
@@ -283,8 +230,6 @@ export function parseEngineManifest(raw: unknown): EngineManifest {
         ? assertSafeUrl(raw.licensesUrl, "licensesUrl")
         : undefined,
     stockfish,
-    maia3,
-    ort,
   };
 }
 
@@ -318,46 +263,15 @@ export function resolveStockfishTierId(
   return crossOriginIsolated ? "stockfish-19" : "stockfish-19-single";
 }
 
-export function resolveMaia3TierId(
-  choice: Maia3TierChoice,
-  manifest?: EngineManifest | null,
-): Maia3TierId {
-  const target: Maia3TierId =
-    choice === "79m" ? "maia3-79m" : choice === "23m" ? "maia3-23m" : "maia3-5m";
-  if (manifest && target === "maia3-79m" && !manifest.maia3["maia3-79m"]) {
-    throw new Error(
-      "Maia-3 79M is not published in the active engine manifest. Choose 5M Fast or 23M Accurate instead.",
-    );
-  }
-  return target;
-}
-
 export function listManifestTiers(manifest: EngineManifest): EngineTierEntry[] {
-  const tiers: EngineTierEntry[] = [
-    manifest.stockfish["stockfish-19-lite-single"],
-    manifest.stockfish["stockfish-19-single"],
-    manifest.stockfish["stockfish-19"],
-    manifest.maia3["maia3-5m"],
-    manifest.maia3["maia3-23m"],
-  ];
-  if (manifest.maia3["maia3-79m"]) {
-    tiers.push(manifest.maia3["maia3-79m"]);
-  }
-  return tiers;
+  return REQUIRED_STOCKFISH_TIERS.map((tierId) => manifest.stockfish[tierId]);
 }
 
 export function getEngineTierEntry(
   manifest: EngineManifest,
   tierId: EngineTierId,
 ): EngineTierEntry {
-  if (tierId in manifest.stockfish) {
-    return manifest.stockfish[tierId as StockfishTierId];
-  }
-  const maiaTier = manifest.maia3[tierId as Maia3TierId];
-  if (!maiaTier) {
-    throw new Error(`Engine tier '${tierId}' is not present in manifest ${manifest.manifestVersion}.`);
-  }
-  return maiaTier;
+  return manifest.stockfish[tierId];
 }
 
 export function isHeavyEngineTier(tier: Pick<EngineTierEntry, "totalBytes">): boolean {

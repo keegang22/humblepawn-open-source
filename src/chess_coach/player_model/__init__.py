@@ -28,13 +28,11 @@ from chess_coach.contracts.chess_domain import PositionHistory, identity_digest
 from .persistence import PLAYER_TABLES, RelationalAdapter
 from chess_coach.contracts.education import BehavioralHypothesis
 from chess_coach.contracts.epistemic import EvidenceTag, Quantifier, Scope, Source, Status
-from chess_coach.contracts.oracles import HumanPolicy
 
 BehavioralCategory = Literal[
     "OBSERVABLE_ACTION",
     "OBSERVABLE_CONSEQUENCE",
     "ATTRACTIVE_CHARACTERISTIC",
-    "MODEL_PREDICTED_TENDENCY",
     "PLAYER_SELF_REPORT",
     "POSSIBLE_MISCONCEPTION",
     "ESTABLISHED_KNOWLEDGE_GAP",
@@ -97,7 +95,6 @@ def classify_observable_behavior(
     played_move_uci: str,
     category: BehavioralCategory | None = None,
     observable_labels: Sequence[str] = (),
-    human_policy: HumanPolicy | None = None,
     opportunity_stats: ConceptExposureStats | None = None,
 ) -> BehavioralHypothesis:
     """Emit an observable, non-mind-reading BehavioralHypothesis with explicit provenance."""
@@ -116,13 +113,6 @@ def classify_observable_behavior(
                 Status.VERIFIED,
                 Scope.SPECIFIC_ACTION,
                 Quantifier.EXISTS,
-            )
-        elif category == "MODEL_PREDICTED_TENDENCY":
-            source, status, scope, quant = (
-                Source.HUMAN_POLICY_MODEL,
-                Status.MODEL_PREDICTED,
-                Scope.POLICY_WEIGHTED_CONTINUATIONS,
-                Quantifier.POLICY_EXPECTATION,
             )
         elif category == "ESTABLISHED_KNOWLEDGE_GAP":
             source, status, scope, quant = (
@@ -161,19 +151,6 @@ def classify_observable_behavior(
             Quantifier.SOME_EXAMINED,
         )
         labels.append(f"recurring_gap:{opportunity_stats.concept_id}")
-    elif (
-        human_policy is not None
-        and human_policy.status == "AVAILABLE"
-        and human_policy.raw_legal_probs.get(played_move_uci, 0.0) >= 0.25
-    ):
-        chosen_category = "MODEL_PREDICTED_TENDENCY"
-        source, status, scope, quant = (
-            Source.HUMAN_POLICY_MODEL,
-            Status.MODEL_PREDICTED,
-            Scope.POLICY_WEIGHTED_CONTINUATIONS,
-            Quantifier.POLICY_EXPECTATION,
-        )
-        labels.append("high_human_policy_prior")
     elif labels:
         chosen_category = "OBSERVABLE_ACTION"
         source, status, scope, quant = (

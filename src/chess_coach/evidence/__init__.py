@@ -5,7 +5,7 @@ Implements Section 7 Algorithm 8 and Section 9:
   EvidenceRelationship edges; rejects cycles (including self-loops) with
   CircularJustificationError (code='CIRCULAR_JUSTIFICATION').
 - compute_dependency_fingerprint: canonical SHA-256 over (root_history_id, rule_config,
-  engine_rev, checkpoint_rev, concept_registry_ver, detector_versions) plus optional
+  engine_rev, concept_registry_ver, detector_versions) plus optional
   upstream search/artifact digests.
 - CascadeInvalidationTracker: tracks artifact lineage across upstream inputs ->
   certificates -> approved claims -> explanation plans -> rendered reports, invalidating
@@ -58,7 +58,6 @@ def compute_dependency_fingerprint(
     root_history_id: str,
     rule_config: RuleConfiguration,
     engine_rev: str,
-    checkpoint_rev: str,
     concept_registry_ver: str,
     detector_versions: Mapping[str, str],
     upstream_artifact_digests: Mapping[str, str] | None = None,
@@ -68,7 +67,6 @@ def compute_dependency_fingerprint(
         "root_history_id": root_history_id,
         "rule_config": rule_config.model_dump(mode="json"),
         "engine_rev": engine_rev,
-        "checkpoint_rev": checkpoint_rev,
         "concept_registry_ver": concept_registry_ver,
         "detector_versions": dict(sorted(detector_versions.items())),
     }

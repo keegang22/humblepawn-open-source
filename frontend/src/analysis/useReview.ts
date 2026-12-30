@@ -1,5 +1,5 @@
 /** Coordinates authoritative chess.js timeline replay, persisted board orientation, Active Recall locking, and legal move routing. */
-import { useCallback, useMemo, useState, type RefObject } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Chess } from "chess.js";
 import { recordScratchpadPly } from "./scratchpad";
 import type { Square as Key } from "chess.js";
@@ -19,7 +19,6 @@ import type { GameAnalysis } from "../workspace/useGameAnalysis";
 import type { WorkspaceControls } from "../workspace/useWorkspace";
 import { preference, savePreference } from "../workspace/preferences";
 import { useBranches } from "./useBranches";
-import type { MaiaCalibrationProviders } from "./useMaiaCalibration";
 
 const DEFAULT_POSITION = getStartingPosition();
 
@@ -27,11 +26,10 @@ export function useReview(
   game: GameAnalysis,
   account: Account,
   controls: WorkspaceControls,
-  maiaProvidersRef?: RefObject<MaiaCalibrationProviders | null>,
 ) {
   const { activeGame, currentPly, setCurrentPly } = game;
   const { setStatusToast } = controls;
-  const branches = useBranches(game, account, controls, maiaProvidersRef);
+  const branches = useBranches(game, account, controls);
   const {
     openWhatIfForMove, explorePosition, explorationPly, explorationMaxPly,
     goToExplorationPly, clearExploration, variationPlayback, setVariationPlayback,

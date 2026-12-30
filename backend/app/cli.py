@@ -25,7 +25,7 @@ def main() -> int:
             catalog = load_manifest()
         except ValueError as exc:
             parser.error(str(exc))
-        print(f"Catalog {catalog.manifestVersion}: {', '.join([*catalog.stockfish, *catalog.maia3])}")
+        print(f"Catalog {catalog.manifestVersion}: {', '.join(catalog.stockfish)}")
         return 0
 
     if args.port is None:

@@ -5,24 +5,6 @@ import path from "node:path";
 import test, { before } from "node:test";
 import { verifyNoHeavyAssets } from "../../../scripts/verify-no-heavy-assets.mjs";
 import {
-  MAIA3_INPUT_CHANNELS,
-  MAIA3_MOVE_COUNT,
-  MAIA3_SQUARES,
-  buildAllMaia3Moves,
-  buildLegalMoveMask,
-  buildMaia3InputTensor,
-  mirrorMoveUci,
-  softmaxMoveProbabilities,
-  softmaxTopMoves,
-  wdlFromValueLogits,
-} from "../chessMoveCodec.ts";
-import {
-  applyCalibrationToMoment,
-  buildCalibrationKey,
-  deriveClientMaiaCalibration,
-  hasMissingMaiaFields,
-} from "../maia3Calibration.ts";
-import {
   ChecksumMismatchError,
   HeavyDownloadOptInRequiredError,
   InsufficientStorageError,
@@ -33,13 +15,13 @@ import {
   evictEngineTier,
   getCachedAssetBuffer,
   getCachedEngineStatus,
+  loadActiveEngineManifest,
   resetCachedManifestForTests,
 } from "../engineCache.ts";
 import {
   ManifestValidationError,
   fetchEngineManifest,
   parseEngineManifest,
-  resolveMaia3TierId,
   resolveStockfishTierId,
 } from "../manifest.ts";
 import {
@@ -47,11 +29,8 @@ import {
   subscribeEnginePreferences,
 } from "../../config/engines.ts";
 import { BrowserStockfishClient } from "../stockfishClient.ts";
-import { LazyMaia3Client } from "../maia3Client.ts";
 import {
-  buildHistoryFensFromMoves,
   cpOrMateToWhiteWinPct,
-  createMaia3SessionController,
   createStockfishSessionController,
   evaluateHeavyTierWarning,
   formatEngineScore,
@@ -247,68 +226,6 @@ function buildValidRawManifest({
         ],
       },
     },
-    maia3: {
-      "maia3-5m": {
-        id: "maia3-5m",
-        family: "maia3",
-        label: "Maia-3 5M (Fast)",
-        version: "0.1.0",
-        license: "AGPL-3.0",
-        licenseUrl: "https://www.gnu.org/licenses/agpl-3.0.html",
-        sourceUrl: "https://github.com/CSSLab/maia3",
-        requiresCrossOriginIsolation: false,
-        desktopOnlyWarning: false,
-        totalBytes: 20_000_000,
-        assets: [
-          {
-            role: "model_onnx",
-            fileName: "maia3-5m.onnx",
-            url: `${baseUrl}/engines/v${version}/maia3/maia3-5m.onnx`,
-            bytes: 20_000_000,
-            sha256: dummyHash,
-            contentType: "application/octet-stream",
-          },
-        ],
-      },
-      "maia3-23m": {
-        id: "maia3-23m",
-        family: "maia3",
-        label: "Maia-3 23M (Accurate)",
-        version: "0.1.0",
-        license: "AGPL-3.0",
-        licenseUrl: "https://www.gnu.org/licenses/agpl-3.0.html",
-        sourceUrl: "https://github.com/CSSLab/maia3",
-        requiresCrossOriginIsolation: false,
-        desktopOnlyWarning: false,
-        totalBytes: 92_000_000,
-        assets: [
-          {
-            role: "model_onnx",
-            fileName: "maia3-23m.onnx",
-            url: `${baseUrl}/engines/v${version}/maia3/maia3-23m.onnx`,
-            bytes: 92_000_000,
-            sha256: dummyHash,
-            contentType: "application/octet-stream",
-          },
-        ],
-      },
-    },
-    ort: {
-      version: "1.31.1",
-      baseUrl: `${baseUrl}/engines/ort/`,
-      license: "MIT",
-      sourceUrl: "https://github.com/microsoft/onnxruntime",
-      assets: [
-        {
-          role: "ort_wasm",
-          fileName: "ort-wasm-simd-threaded.wasm",
-          url: `${baseUrl}/engines/ort/ort-wasm-simd-threaded.wasm`,
-          bytes: 14_848_852,
-          sha256: dummyHash,
-          contentType: "application/wasm",
-        },
-      ],
-    },
   };
 }
 
@@ -319,7 +236,6 @@ test("parseEngineManifest validates valid schema and rejects invalid manifests",
   assert.equal(resolveStockfishTierId("lite", true), "stockfish-19-lite-single");
   assert.equal(resolveStockfishTierId("full", false), "stockfish-19-single");
   assert.equal(resolveStockfishTierId("full", true), "stockfish-19");
-  assert.throws(() => resolveMaia3TierId("79m", valid), /not published/i);
 
   const badSchema = buildValidRawManifest();
   badSchema.schemaVersion = 2;
@@ -360,6 +276,30 @@ test("cleanupOldEngineCaches deletes stale engine caches and preserves active an
     "humblepawn-engines-v2.0.0",
     "unrelated-app-cache-v1",
   ]);
+});
+
+test("loading the manifest frees storage held by engine files it no longer lists", async () => {
+  resetCachedManifestForTests();
+  const raw = buildValidRawManifest({ version: "2.3.0" });
+  // Older published manifests can still describe engine families this build does not know.
+  raw.retired = { "retired-model": { id: "retired-model" } };
+  const storage = new InMemoryCacheStorage();
+  const cache = await storage.open("humblepawn-engines-v2.3.0");
+  const [kept] = raw.stockfish["stockfish-19-lite-single"].assets;
+  const retired = "https://assets.humblepawn.org/engines/v2.3.0/retired/model.bin";
+  await cache.put(kept.url, new Response("kept"));
+  await cache.put(retired, new Response("retired"));
+
+  const manifest = await loadActiveEngineManifest({
+    deps: {
+      cacheStorage: storage,
+      fetchImpl: async () => new Response(JSON.stringify(raw), { status: 200 }),
+    },
+  });
+  assert.equal("retired" in manifest, false);
+  assert.equal(await cache.match(retired), undefined);
+  assert.ok(await cache.match(kept.url));
+  resetCachedManifestForTests();
 });
 
 test("ensureEngineCached streams progress, verifies SHA-256, hits cache on reload, and supports evict/clear", async () => {
@@ -592,31 +532,6 @@ test("ensureEngineCached gates >25 MB tiers behind opt-in and checks storage quo
       }),
     InsufficientStorageError,
   );
-});
-
-test("chessMoveCodec matches CSSLab/maia3 shapes, mirroring, legal masking, and WDL permille", () => {
-  assert.equal(buildAllMaia3Moves().length, MAIA3_MOVE_COUNT);
-  assert.equal(mirrorMoveUci("e7e5"), "e2e4");
-  assert.equal(mirrorMoveUci("a2a1q"), "a7a8q");
-
-  const startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-  const tensor = buildMaia3InputTensor([startFen]);
-  assert.equal(tensor.length, MAIA3_SQUARES * MAIA3_INPUT_CHANNELS);
-
-  const { mask, turn, legalCount } = buildLegalMoveMask(startFen);
-  assert.equal(turn, "w");
-  assert.equal(legalCount, 20);
-
-  const logits = new Float32Array(MAIA3_MOVE_COUNT).fill(-10);
-  const e2e4Idx = buildAllMaia3Moves().indexOf("e2e4");
-  logits[e2e4Idx] = 5;
-  const top = softmaxTopMoves(logits, mask, turn, 5);
-  assert.equal(top[0].uci, "e2e4");
-  assert.ok(top[0].probability > 0.99);
-
-  const wdl = wdlFromValueLogits([0.1, 0.2, 2.0]);
-  assert.equal(wdl[0] + wdl[1] + wdl[2], 1000);
-  assert.ok(wdl[0] > wdl[2]);
 });
 
 test("verifyNoHeavyAssets rejects .wasm, .onnx, .nnue, and files over 2 MB", async () => {
@@ -859,159 +774,6 @@ test("BrowserStockfishClient runs UCI handshake, parses MultiPV, selects MT only
   }
 });
 
-// Worker wire simulation. The bytes exercise transfer and disposal without loading model weights.
-test("LazyMaia3Client lazy-spawns worker, transfers model bytes, and disposes on tier switch", async () => {
-  resetCachedManifestForTests();
-  const modelBytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
-  const modelHash = await sha256OfBytes(modelBytes);
-  const rawManifest = buildValidRawManifest({ version: "7.0.0" });
-  rawManifest.maia3["maia3-5m"].totalBytes = modelBytes.byteLength;
-  rawManifest.maia3["maia3-5m"].assets[0].bytes = modelBytes.byteLength;
-  rawManifest.maia3["maia3-5m"].assets[0].sha256 = modelHash;
-  rawManifest.maia3["maia3-23m"].totalBytes = modelBytes.byteLength;
-  rawManifest.maia3["maia3-23m"].assets[0].bytes = modelBytes.byteLength;
-  rawManifest.maia3["maia3-23m"].assets[0].sha256 = modelHash;
-
-  const storage = new InMemoryCacheStorage();
-  const origCaches = globalThis.caches;
-  const origFetch = globalThis.fetch;
-  const origWorker = globalThis.Worker;
-  const workers = [];
-
-  class FakeMaiaWorker {
-    constructor(url, opts) {
-      this.url = String(url);
-      this.opts = opts;
-      this.messages = [];
-      this.terminated = false;
-      this.onmessage = null;
-      workers.push(this);
-    }
-    postMessage(msg, transfer) {
-      this.messages.push({ msg, transferCount: transfer?.length ?? 0 });
-      if (msg.type === "init") {
-        queueMicrotask(() =>
-          this.onmessage?.({
-            data: {
-              type: "init_ok",
-              requestId: msg.requestId,
-              tierId: msg.tierId,
-              provider: "wasm",
-            },
-          }),
-        );
-      } else if (msg.type === "predict") {
-        queueMicrotask(() =>
-          this.onmessage?.({
-            data: {
-              type: "predict_ok",
-              requestId: msg.requestId,
-              result: {
-                chosenMove: "e2e4",
-                topMoves: [{ uci: "e2e4", probability: 0.65 }],
-                wdlPermille: [510, 290, 200],
-                provider: "wasm",
-              },
-            },
-          }),
-        );
-      }
-    }
-    terminate() {
-      this.terminated = true;
-    }
-  }
-
-  globalThis.caches = storage;
-  globalThis.fetch = async (url) => {
-    const u = String(url);
-    if (u.endsWith("manifest.json")) {
-      return new Response(JSON.stringify(rawManifest), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    return makeStreamingResponse([modelBytes], {
-      contentType: "application/octet-stream",
-      totalLength: modelBytes.byteLength,
-    });
-  };
-  globalThis.Worker = FakeMaiaWorker;
-
-  try {
-    const client = new LazyMaia3Client();
-    assert.equal(workers.length, 0, "Worker must not spawn before load()");
-
-    const loaded5m = await client.load({ tierChoice: "5m", allowHeavyDownload: false });
-    assert.deepEqual(loaded5m, { tierId: "maia3-5m", provider: "wasm" });
-    assert.equal(workers.length, 1);
-    assert.equal(workers[0].messages[0].transferCount, 1);
-    assert.match(workers[0].url, /maia3Worker\.ts/);
-
-    const pred = await client.predict({
-      fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
-      selfElo: 1500,
-      oppoElo: 1500,
-      multipv: 5,
-    });
-    assert.equal(pred.chosenMove, "e2e4");
-    assert.deepEqual(pred.wdlPermille, [510, 290, 200]);
-
-    // Switching tier disposes previous worker cleanly.
-    const loaded23m = await client.load({ tierChoice: "23m", allowHeavyDownload: true });
-    assert.deepEqual(loaded23m, { tierId: "maia3-23m", provider: "wasm" });
-    assert.equal(workers[0].terminated, true);
-    assert.equal(workers.length, 2);
-
-    client.dispose();
-    assert.equal(workers[1].terminated, true);
-    assert.equal(client.getLoadedTierId(), null);
-
-    // Failed worker init must terminate the poisoned worker so a retry spawns a fresh one.
-    let failNextInit = true;
-    class RetryableMaiaWorker extends FakeMaiaWorker {
-      postMessage(msg, transfer) {
-        if (msg.type === "init" && failNextInit) {
-          failNextInit = false;
-          this.messages.push({ msg, transferCount: transfer?.length ?? 0 });
-          queueMicrotask(() =>
-            this.onmessage?.({
-              data: {
-                type: "error",
-                requestId: msg.requestId,
-                message: "initWasm failed",
-              },
-            }),
-          );
-          return;
-        }
-        super.postMessage(msg, transfer);
-      }
-    }
-    globalThis.Worker = RetryableMaiaWorker;
-    await assert.rejects(
-      () => client.load({ tierChoice: "5m", allowHeavyDownload: false }),
-      /initWasm failed/,
-    );
-    assert.equal(workers[2].terminated, true);
-
-    // Concurrent load() calls for the same tier must share one worker init.
-    const [r1, r2] = await Promise.all([
-      client.load({ tierChoice: "5m", allowHeavyDownload: false }),
-      client.load({ tierChoice: "5m", allowHeavyDownload: false }),
-    ]);
-    assert.deepEqual(r1, { tierId: "maia3-5m", provider: "wasm" });
-    assert.deepEqual(r2, { tierId: "maia3-5m", provider: "wasm" });
-    assert.equal(workers.length, 4);
-    assert.equal(workers[3].terminated, false);
-    client.dispose();
-  } finally {
-    globalThis.caches = origCaches;
-    globalThis.fetch = origFetch;
-    globalThis.Worker = origWorker;
-  }
-});
-
 test("browserEngineController helpers, quota warnings, pref subscriptions, and lifecycle cleanup", async () => {
   const startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
   assert.equal(cpOrMateToWhiteWinPct(0, null, "w"), 50);
@@ -1022,46 +784,33 @@ test("browserEngineController helpers, quota warnings, pref subscriptions, and l
   assert.equal(formatEngineScore(120, null, "b"), "-1.20");
   assert.equal(formatEngineScore(null, -2, "w"), "-M2");
   assert.deepEqual(formatPvToSan(startFen, ["e2e4", "e7e5", "g1f3"]), ["e4", "e5", "Nf3"]);
-  assert.equal(buildHistoryFensFromMoves(["e2e4", "e7e5"], startFen, 4).length, 3);
 
   assert.equal(evaluateHeavyTierWarning("stockfish-19-lite-single", false, null), null);
-  assert.equal(evaluateHeavyTierWarning("maia3-5m", false, null), null);
-  const w23 = evaluateHeavyTierWarning("maia3-23m", false, {
+  const heavy = evaluateHeavyTierWarning("stockfish-19-single", false, {
     available: true,
     quotaBytes: 50 * 1024 * 1024,
     usageBytes: 0,
     freeBytes: 50 * 1024 * 1024,
   });
-  assert.ok(w23?.requiresOptIn);
-  assert.ok(w23?.lowQuota);
-  const w79 = evaluateHeavyTierWarning("maia3-79m", true, null);
-  assert.equal(w79?.desktopOnly, true);
-  assert.equal(w79?.requiresOptIn, false);
+  assert.ok(heavy?.requiresOptIn);
+  assert.ok(heavy?.lowQuota);
+  assert.equal(evaluateHeavyTierWarning("stockfish-19-single", true, null)?.requiresOptIn, false);
 
   const seenPrefs = [];
   const unsub = subscribeEnginePreferences((p) => seenPrefs.push(p));
   saveEnginePreferences({
     stockfishTier: "full",
-    maiaTier: "23m",
     allowHeavyDownloads: true,
-    maiaEnabled: true,
-    sparringEngine: "stockfish_local",
   });
   unsub();
   saveEnginePreferences({
     stockfishTier: "lite",
-    maiaTier: "5m",
     allowHeavyDownloads: false,
-    maiaEnabled: false,
-    sparringEngine: "maia3",
   });
   assert.equal(seenPrefs.length, 1);
   assert.deepEqual(seenPrefs[0], {
     stockfishTier: "full",
-    maiaTier: "23m",
     allowHeavyDownloads: true,
-    maiaEnabled: true,
-    sparringEngine: "stockfish_local",
   });
 
   // Verify Stockfish controller terminates old client on tier switch and reports manifest errors.
@@ -1107,155 +856,4 @@ test("browserEngineController helpers, quota warnings, pref subscriptions, and l
   assert.equal(bannerErrors.length, 1);
   sfController.dispose();
   assert.equal(sfTerminated, 2);
-
-  // Verify Maia-3 controller disposes on tier switch and unmount.
-  let maiaDisposed = 0;
-  const maiaController = createMaia3SessionController({
-    onErrorBanner: () => {},
-    clearBanner: () => {},
-    getClient: () => ({
-      getLoadedTierId: () => null,
-      getExecutionProvider: () => "wasm",
-      load: async ({ tierChoice }) => ({
-        tierId: tierChoice === "23m" ? "maia3-23m" : "maia3-5m",
-        provider: "wasm",
-      }),
-      predict: async () => ({
-        chosenMove: "e2e4",
-        topMoves: [{ uci: "e2e4", probability: 0.7 }],
-        wdlPermille: [500, 300, 200],
-        provider: "wasm",
-      }),
-      dispose: () => {
-        maiaDisposed += 1;
-      },
-    }),
-  });
-  const maiaStates = [];
-  await maiaController.predictPosition({
-    fen: startFen,
-    selfElo: 1500,
-    oppoElo: 1500,
-    tierChoice: "5m",
-    allowHeavyDownloads: false,
-    onState: (s) => maiaStates.push(s),
-  });
-  assert.equal(maiaStates[maiaStates.length - 1].status, "ready");
-  await maiaController.predictPosition({
-    fen: startFen,
-    selfElo: 1500,
-    oppoElo: 1500,
-    tierChoice: "23m",
-    allowHeavyDownloads: true,
-    onState: (s) => maiaStates.push(s),
-  });
-  assert.equal(maiaDisposed, 1);
-  maiaController.dispose();
-  assert.equal(maiaDisposed, 2);
-});
-
-test("softmaxMoveProbabilities and maia3Calibration match dossier.py rules without truncation", () => {
-  const startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-  const { mask, turn } = buildLegalMoveMask(startFen);
-  const allMoves = buildAllMaia3Moves();
-  const logits = new Float32Array(MAIA3_MOVE_COUNT).fill(-10);
-  // Make 6 legal moves dominate, leaving a2a3 as rank #7 so top-5 would drop it.
-  for (const [uci, score] of [
-    ["e2e4", 5],
-    ["d2d4", 4.5],
-    ["g1f3", 4.2],
-    ["c2c4", 4.0],
-    ["b1c3", 3.8],
-    ["e2e3", 3.6],
-    ["a2a3", 1.0],
-  ]) {
-    logits[allMoves.indexOf(uci)] = score;
-  }
-  const exact = softmaxMoveProbabilities(logits, mask, turn, ["a2a3", "e2e4"]);
-  assert.ok(exact.e2e4 > exact.a2a3);
-  assert.ok(exact.a2a3 > 0 && exact.a2a3 < 0.05);
-
-  const moment = {
-    game_id: "g1",
-    ply: 7,
-    fen_before: "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
-    fen_after: "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
-    played_uci: "f7f6",
-    played_san: "f6",
-    best_uci: "b8c6",
-    best_san: "Nc6",
-    win_pct_before: 48,
-    win_pct_after: 30,
-    win_pct_drop: 18,
-    label: "blunder",
-    game_phase: "middlegame",
-    clock_seconds: 180,
-    coaching: null,
-    dossier: {
-      is_book_position: false,
-      candidate_lines: [
-        { rank: 1, first_move_uci: "b8c6", first_move_san: "Nc6", win_pct: 48.0, pv_san: ["Nc6"], mate_in: null, material_delta_cp: 0, start_board: "before" },
-        { rank: 2, first_move_uci: "d7d6", first_move_san: "d6", win_pct: 45.0, pv_san: ["d6"], mate_in: null, material_delta_cp: 0, start_board: "before" },
-        { rank: 3, first_move_uci: "a7a6", first_move_san: "a6", win_pct: 40.0, pv_san: ["a6"], mate_in: null, material_delta_cp: 0, start_board: "before" },
-      ],
-      refutation_lines: [
-        { rank: 1, first_move_uci: "f3e5", first_move_san: "Nxe5", win_pct: 70.0, pv_san: ["Nxe5"], mate_in: null, material_delta_cp: 100, start_board: "after" },
-      ],
-      maia_best_move_uci: null,
-      maia_best_move_san: null,
-      practical_trap_score: null,
-      human_best_move_uci: null,
-      human_best_move_san: null,
-      human_best_move_prob: null,
-      best_move_human_prob: null,
-    },
-  };
-  assert.equal(hasMissingMaiaFields(moment), true);
-  assert.ok(buildCalibrationKey("g1", moment, 1500, "maia3-23m").includes("f3e5"));
-
-  const cal = deriveClientMaiaCalibration({
-    gameId: "g1",
-    moment,
-    userElo: 1500,
-    tierId: "maia3-23m",
-    beforePrediction: {
-      chosenMove: "a7a6",
-      topMoves: [{ uci: "a7a6", probability: 0.55 }],
-      wdlPermille: [300, 400, 300],
-      provider: "wasm",
-      // a7a6 is 8% worse (outside 4% tolerance), so d7d6 (within 4% tolerance, higher prob than b8c6) wins.
-      moveProbabilities: { a7a6: 0.55, d7d6: 0.31, b8c6: 0.08 },
-    },
-    afterPrediction: {
-      chosenMove: "f3e5",
-      topMoves: [{ uci: "f3e5", probability: 0.62 }],
-      wdlPermille: [700, 200, 100],
-      provider: "wasm",
-      moveProbabilities: { f3e5: 0.6245 },
-    },
-  });
-  assert.equal(cal?.humanBestMoveUci, "d7d6");
-  assert.equal(cal?.humanBestMoveProb, 0.31);
-  assert.equal(cal?.bestMoveHumanProb, 0.08);
-  assert.equal(cal?.practicalTrapScore, 0.6245);
-
-  const enriched = applyCalibrationToMoment(moment, cal);
-  assert.equal(enriched.moment.dossier.human_best_move_san, "d6");
-  assert.equal(enriched.moment.dossier.practical_trap_score, 0.6245);
-  assert.deepEqual(enriched.onDeviceSource, { tierId: "maia3-23m", provider: "wasm" });
-
-  // Book positions must never receive Maia-3 calibration.
-  const bookMoment = { ...moment, dossier: { ...moment.dossier, is_book_position: true } };
-  assert.equal(hasMissingMaiaFields(bookMoment), false);
-  assert.equal(
-    deriveClientMaiaCalibration({
-      gameId: "g1",
-      moment: bookMoment,
-      userElo: 1500,
-      tierId: "maia3-23m",
-      beforePrediction: { chosenMove: "b8c6", topMoves: [{ uci: "b8c6", probability: 0.9 }], wdlPermille: [500, 300, 200], provider: "wasm" },
-      afterPrediction: null,
-    }),
-    null,
-  );
 });

@@ -21,7 +21,6 @@ class CapabilityStatus(FrozenContract):
     rules: Availability
     stockfish: Availability
     syzygy: Availability
-    maia3: Availability
     openai: Availability
     gemini: Availability
     checksums: dict[str, Digest]
@@ -71,7 +70,6 @@ class AnalysisAuditLog(FrozenContract):
     artifact_digests: dict[str, Digest]
     profile_name: Identifier
     nodes_spent: NonNegativeInt
-    maia_batches: NonNegativeInt
     llm_tokens_in: NonNegativeInt
     llm_tokens_cached: NonNegativeInt
     llm_tokens_out: NonNegativeInt

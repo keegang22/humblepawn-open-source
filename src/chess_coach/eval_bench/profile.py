@@ -47,7 +47,7 @@ def profile_games(paths: list[Path]):
     histories = set()
     for path in paths:
         pgn = path.read_bytes()
-        req = AnalyzeGameRequest(pgn=pgn.decode("utf-8-sig"), stockfish_enabled=True, maia3_enabled=True)
+        req = AnalyzeGameRequest(pgn=pgn.decode("utf-8-sig"), stockfish_enabled=True)
         game = ingest_pgn(req.pgn, is_ephemeral=True)
         if not game.moves_uci or game.context.game_id in histories:
             raise ValueError("profiling requires distinct, nonempty games")
@@ -84,7 +84,6 @@ def profile_games(paths: list[Path]):
         state.settings = load_settings()
         state.stockfish_pool = pool
         state.stockfish_init_lock = threading.Lock()
-        state.maia_init_lock = threading.Lock()
         try:
             for filename, digest, request, game in workloads:
                 job = AnalysisJob(game.context.game_id, game.context.game_id, True)
@@ -116,7 +115,7 @@ def profile_games(paths: list[Path]):
     return {
         "kind": "local_hardware_profile", "cpu": _cpu_name(), "platform": platform.platform(),
         "physical_cores": psutil.cpu_count(logical=False), "logical_cores": psutil.cpu_count(),
-        "ram_bytes": psutil.virtual_memory().total, "mode": str(state.maia3_engine.device),
+        "ram_bytes": psutil.virtual_memory().total, "mode": "cpu",
         "games": len(per_game), "wall_s": time.perf_counter() - wall_start,
         "cpu_s": time.process_time() - cpu_start + worker_cpu_s,
         "peak_rss_mb": peak_rss / 2**20, "rss_sample_interval_s": 0.01,

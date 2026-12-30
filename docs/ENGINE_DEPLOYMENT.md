@@ -7,9 +7,9 @@ docker build -f Dockerfile.engine --target runtime-cpu -t chess-coach-engine:cpu
 docker run --rm -e ENGINE_ACCESS_PUBLIC_KEY -p 127.0.0.1:8000:8000 chess-coach-engine:cpu
 ```
 
-The service runs as an unprivileged user and reads `PORT` with a default of 8000. Check `GET /v1/health` before routing requests. With no mounted artifacts, expect rules-only analysis. To enable objective and human-policy analysis, mount the verified Linux Stockfish 19 executable, model weights and optional Syzygy directory under `/app/artifacts/local` as a read-only volume. Preserve the executable bit. Startup rejects symlinks, unknown files and checksum mismatches. Run `make verify-checksums` on a native host to require the default binary and 5M checkpoint.
+The service runs as an unprivileged user and reads `PORT` with a default of 8000. Check `GET /v1/health` before routing requests. With no mounted artifacts, expect rules-only analysis. To enable full deterministic analysis, mount the verified Linux Stockfish 19 executable and optional Syzygy directory under `/app/artifacts/local` as a read-only volume. Preserve the executable bit. Startup rejects symlinks, unknown files and checksum mismatches. Run `make verify-checksums` on a native host to require the default binary.
 
-The optional `runtime-cuda` target requires Linux x86-64 and a compatible NVIDIA runtime. It selects the 23M checkpoint by default. Set `ENGINE_MAIA_MODEL` to `maia3-79m` for the larger checkpoint. Both image targets still require build and runtime testing.
+The image target still requires build and runtime testing after any change to `Dockerfile.engine`.
 
 ## Identity and data
 

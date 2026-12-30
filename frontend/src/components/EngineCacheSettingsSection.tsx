@@ -1,7 +1,6 @@
-/** Settings panel for browser Stockfish/Maia-3 tier selection, >25 MB opt-in, SHA-256 downloads, and Cache API eviction. */
+/** Settings panel for browser Stockfish tier selection, >25 MB opt-in, SHA-256 downloads, and Cache API eviction. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
   CheckCircle2,
   Cpu,
   Download,
@@ -26,11 +25,9 @@ import {
   formatMegabytes,
   getEngineTierEntry,
   isHeavyEngineTier,
-  resolveMaia3TierId,
   resolveStockfishTierId,
   type EngineManifest,
   type EngineTierId,
-  type Maia3TierChoice,
   type StockfishTierChoice,
 } from "../engines/manifest";
 import { useEnginePreferences } from "../engines/useBrowserEngines";
@@ -100,17 +97,6 @@ export function EngineCacheSettingsSection() {
     prefs.stockfishTier,
     isCrossOriginIsolated,
   );
-  const selectedMaiaTierId = (() => {
-    try {
-      return resolveMaia3TierId(prefs.maiaTier, manifest);
-    } catch {
-      // Fall back to lightweight 5M tier if the manifest is missing or omits the saved choice.
-      return "maia3-5m" as const;
-    }
-  })();
-
-  const has79mInManifest = Boolean(manifest?.maia3["maia3-79m"]);
-
   const handleDownloadTier = async (tierId: EngineTierId) => {
     if (!manifest) {
       setActionError("Load the engine manifest before downloading.");
@@ -307,14 +293,6 @@ export function EngineCacheSettingsSection() {
     },
   ];
 
-  const maiaChoices: Array<{ value: Maia3TierChoice; label: string; sub: string }> = [
-    { value: "5m", label: "5M Fast", sub: "Lightweight default" },
-    { value: "23m", label: "23M Accurate", sub: "Heavy desktop tier" },
-    ...(has79mInManifest || prefs.maiaTier === "79m"
-      ? [{ value: "79m" as const, label: "79M Desktop", sub: "~316 MB raw fp32" }]
-      : []),
-  ];
-
   return (
     <section
       aria-labelledby="engine-cache-heading"
@@ -393,44 +371,6 @@ export function EngineCacheSettingsSection() {
         </div>
       </div>
 
-      {/* Maia-3 Tier Selector */}
-      <div className="space-y-1.5">
-        <span className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-          Maia-3 Human-Like Tier (AGPL-3.0)
-        </span>
-        <div className={`grid gap-2 ${maiaChoices.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
-          {maiaChoices.map((opt) => {
-            const active = prefs.maiaTier === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => updatePrefs({ maiaTier: opt.value })}
-                className={`min-h-10 rounded-lg border px-2.5 py-1.5 text-left transition focus-visible:ring-2 focus-visible:ring-sky-700 dark:focus-visible:ring-sky-400 ${
-                  active
-                    ? "border-sky-400 bg-sky-100 text-sky-900 dark:border-sky-500/40 dark:bg-sky-500/20 dark:text-sky-300"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-panel)] text-slate-700 hover:bg-[var(--bg-hover)] dark:text-slate-300"
-                }`}
-              >
-                <div className="text-xs font-semibold">{opt.label}</div>
-                <div className="text-[10px] opacity-85">{opt.sub}</div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {prefs.maiaTier === "79m" && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>
-            Desktop-only warning: Maia-3 79M raw fp32 weights are ~316 MB and can crash mobile
-            or low-RAM browser tabs. Prefer 5M Fast or 23M Accurate on laptops/phones.
-          </span>
-        </div>
-      )}
-
       {/* Explicit >25 MB Opt-In */}
       <label className="flex cursor-pointer items-start gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-2 text-[11px] text-slate-700 dark:text-slate-300">
         <input
@@ -441,8 +381,8 @@ export function EngineCacheSettingsSection() {
           className="mt-0.5 h-4 w-4 accent-blue-700 dark:accent-sky-400"
         />
         <span>
-          Allow large optional engine downloads (&gt;25 MB: Stockfish Full ~94 MB, Maia-3
-          23M/79M) to be cached locally in this browser.
+          Allow large optional engine downloads (&gt;25 MB, such as Stockfish Full at ~94 MB)
+          to be cached locally in this browser.
         </span>
       </label>
 
@@ -455,14 +395,6 @@ export function EngineCacheSettingsSection() {
               ? "Stockfish 19 Full (Multi-Threaded)"
               : "Stockfish 19 Full (Single-Threaded)"
             : "Stockfish 19 Lite (Fast)",
-        )}
-        {renderTierRow(
-          selectedMaiaTierId,
-          prefs.maiaTier === "79m"
-            ? "Maia-3 79M (Desktop Only)"
-            : prefs.maiaTier === "23m"
-              ? "Maia-3 23M (Accurate)"
-              : "Maia-3 5M (Fast)",
         )}
       </div>
 

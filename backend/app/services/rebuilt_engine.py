@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 
 logger = logging.getLogger(__name__)
-Tier = Literal["RULES_ONLY", "OBJECTIVE_ONLY", "FULL_DETERMINISTIC"]
+Tier = Literal["RULES_ONLY", "FULL_DETERMINISTIC"]
 Availability = Literal["AVAILABLE", "UNAVAILABLE"]
 RankingVerdict = Literal["UNRESOLVED", "UNAVAILABLE", "PRACTICALLY_CLOSE", "STABLE_SEARCH_PREFERENCE",
                          "PROVEN_OUTCOME_DIFFERENCE"]
@@ -95,16 +95,12 @@ def _position_request(pgn: str, ply: int) -> tuple[dict, str, str]:
     played = moves[-1]
     if not board.is_legal(played):
         raise ValueError("The selected move is illegal.")
-    mover, opponent = ("White", "Black") if board.turn == chess.WHITE else ("Black", "White")
-    ratings = []
-    for side in (mover, opponent):
-        elo = game.headers.get(f"{side}Elo", "")
-        value = int(elo) if 1 <= len(elo) <= 4 and elo.isascii() and elo.isdecimal() else 0
-        ratings.append(value if 100 <= value <= 3500 else None)
+    elo = game.headers.get("WhiteElo" if board.turn == chess.WHITE else "BlackElo", "")
+    rating = int(elo) if 1 <= len(elo) <= 4 and elo.isascii() and elo.isdecimal() else 0
     return {
         "fen": starting_fen, "moves_uci": [move.uci() for move in moves[:-1]], "played_move_uci": played.uci(),
-        "self_elo": ratings[0], "oppo_elo": ratings[1], "selector_provider": "deterministic",
-        "profile_name": "fast", "stockfish_enabled": True, "maia3_enabled": True,
+        "self_elo": rating if 100 <= rating <= 3500 else None, "selector_provider": "deterministic",
+        "profile_name": "fast", "stockfish_enabled": True,
     }, board.fen(), board.san(played)
 
 
@@ -157,8 +153,6 @@ class RebuiltEngine:
 
     async def analyze(self, pgn: str, game_id: str, ply: int) -> WebsiteEngineAnalysis:
         payload, expected_fen, played_san = await asyncio.to_thread(_position_request, pgn, ply)
-        if self._embedded:
-            payload["maia3_enabled"] = False
         now = int(time.time())
         grant = jwt.encode({
             "iss": "humblepawn", "aud": "chess-coach-engine", "scope": "engine:use",

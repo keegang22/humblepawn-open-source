@@ -14,7 +14,6 @@ frontend/dist
 backend/.venv
 .venv
 .venv-laptop/
-.venv-gpu/
 private/
 artifacts/local/
 artifacts/m8b_local/

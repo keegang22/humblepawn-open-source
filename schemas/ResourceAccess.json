@@ -84,8 +84,7 @@
         "FOR_ALL",
         "EXACTLY_ONE",
         "AT_LEAST_ONE",
-        "SOME_EXAMINED",
-        "POLICY_EXPECTATION"
+        "SOME_EXAMINED"
       ],
       "title": "Quantifier",
       "type": "string"
@@ -111,7 +110,6 @@
         "SPECIFIC_CONTINUATION",
         "EXAMINED_CONTINUATIONS",
         "ALL_LEGAL_RESPONSES",
-        "POLICY_WEIGHTED_CONTINUATIONS",
         "DECLARED_HORIZON",
         "SPECIFIC_PLAYER_HISTORY"
       ],
@@ -125,7 +123,6 @@
         "EXACT_TABLEBASE",
         "EXHAUSTIVE_PROOF",
         "STOCKFISH_SEARCH",
-        "HUMAN_POLICY_MODEL",
         "PLAYER_SELF_REPORT",
         "SYMBOLIC_DETECTOR",
         "EDUCATIONAL_RULE",
@@ -139,7 +136,6 @@
         "VERIFIED",
         "SEARCH_SUPPORTED",
         "SEARCH_STABLE",
-        "MODEL_PREDICTED",
         "CONDITIONAL",
         "HYPOTHESIZED",
         "REFUTED",

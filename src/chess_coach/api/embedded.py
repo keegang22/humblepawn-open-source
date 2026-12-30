@@ -40,7 +40,7 @@ def create_position_service(
 
     @service.post("/v1/analyze/position", response_model=PositionResponse)
     def position(req: AnalyzePositionRequest, request: Request):
-        if (req.maia3_enabled or not req.stockfish_enabled or req.profile_name != "fast"
+        if (not req.stockfish_enabled or req.profile_name != "fast"
                 or req.selector_provider != "deterministic" or len(req.moves_uci) > 512):
             raise HTTPException(422, "Unsupported website analysis request")
         # Hold the slot inside the worker even if the requesting browser disconnects.
@@ -59,7 +59,7 @@ def create_position_service(
                     with StockfishPool(pool_size=1, hash_mb=hash_mb) as pool, closing(AuditStore()) as audit:
                         state = SimpleNamespace(
                             settings=settings, stockfish_init_lock=threading.Lock(),
-                            stockfish_pool=pool, audit_store=audit, result_cache=result_cache,
+                            stockfish_pool=pool, stockfish_hash_limit_mb=hash_mb, audit_store=audit, result_cache=result_cache,
                         )
                         return _analyze_position_sync(
                             req, state, node_cap=900_000, request_id=request.state.request_id,

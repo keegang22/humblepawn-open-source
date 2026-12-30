@@ -13,6 +13,7 @@ import chess
 from ..contracts.chess_domain import PositionHistory
 from ..contracts.epistemic import EvalType
 from ..contracts.oracles import EvaluationScore, SearchResult
+from ..contracts.reasoning import TacticalEvidence
 from ..state import advance_history, board_from_history
 from ..stockfish import AdaptiveDecisionAnalysis
 from ..tactics import (
@@ -23,7 +24,9 @@ from ..tactics import (
     evaluate_tactically_sound_capture,
     find_mate_in_one_moves,
     opponent_threats,
+    extract_tactical_evidence,
     settle_line,
+    sound_capture_evidence,
 )
 
 _MATE_SCORES = frozenset({
@@ -162,4 +165,31 @@ def validated_tactics(
     return tuple(fact for fact in facts if fact.fact_kind in holding)
 
 
-__all__ = ["tactical_consequence", "validated_tactics"]
+def tactical_evidence(
+    history: PositionHistory, analysis: AdaptiveDecisionAnalysis | None, facts: tuple[TacticalBoardFact, ...],
+) -> tuple[TacticalEvidence, ...]:
+    """Every active tactical concept on the board, then the captures a confirmed branch validated.
+
+    The board part needs no engine. A validated capture may be the move itself or the reply to it,
+    so its evidence names the position the capture is made from.
+    """
+    evidence = list(extract_tactical_evidence(history))
+    for fact in facts:
+        if analysis is None or fact.fact_kind != "TACTICALLY_SOUND_CAPTURE":
+            continue
+        for result in reversed(analysis.search_results):
+            if result.phase not in (3, 5) or result.status != "COMPLETE" or len(result.lines) != 1:
+                continue
+            line = result.lines[0]
+            offset = next((
+                i for i in (0, 1) if line.moves_uci[i:i + len(fact.moves_uci)] == fact.moves_uci), None)
+            if offset is None:
+                continue
+            origin = advance_history(history, line.moves_uci[0]) if offset else history
+            evidence.extend(sound_capture_evidence(
+                origin, fact.moves_uci[0], validated_branch_id=line.branch_id))
+            break
+    return tuple({item.evidence_id: item for item in evidence}.values())
+
+
+__all__ = ["tactical_consequence", "tactical_evidence", "validated_tactics"]

@@ -43,20 +43,6 @@ def intervals(records, statistic, samples=400):
             for name, vals in values.items()}
 
 
-def calibration_intervals(records, series, confidence, n_bins, curve):
-    def estimate(indices):
-        bins = defaultdict(float)
-        for i in indices:
-            bins[min(n_bins - 1, int(confidence[i]*n_bins))] += series["top1_acc"][i] - confidence[i]
-        return {
-            **{name: sum(vals[i] for i in indices)/len(indices) for name, vals in series.items()},
-            "ece": sum(map(abs, bins.values()))/len(indices),
-            "aurc": curve([confidence[i] for i in indices],
-                          [1 - series["top1_acc"][i] for i in indices])["aurc"],
-        }
-    return intervals(records, estimate)
-
-
 def operational_summary(fixtures, rows):
     samples = {r.fixture: r for r in rows}
     records = [dict(game_id=f.game_id, player_id=f.player_id, sample=samples.get(f.fixture_id))
@@ -103,7 +89,7 @@ def operational_summary(fixtures, rows):
 
     def paired(indices):
         means = {}
-        for key, prior in zip("ABCDEFG", (None, *"ABCDEF"), strict=True):
+        for key, prior in zip("ABDEFG", (None, *"ABDEF"), strict=True):
             samples = [records[i]["sample"] for i in indices if records[i]["sample"]
                        and key in records[i]["sample"].stages]
             if not samples:

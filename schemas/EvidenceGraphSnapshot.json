@@ -1046,9 +1046,6 @@
               "$ref": "#/$defs/AdjudicationEvidence"
             },
             {
-              "$ref": "#/$defs/HumanPolicy"
-            },
-            {
               "$ref": "#/$defs/ReplyEvidence"
             },
             {
@@ -1125,7 +1122,6 @@
             "SEARCH_BUDGET",
             "STOCKFISH_SEARCH",
             "ADJUDICATION",
-            "HUMAN_POLICY_MODEL",
             "REPLY_COVERAGE",
             "DERIVED"
           ],
@@ -1652,182 +1648,6 @@
         "evidence_tag"
       ],
       "title": "FeatureDifference",
-      "type": "object"
-    },
-    "HumanPolicy": {
-      "additionalProperties": false,
-      "properties": {
-        "calibrated_legal_probs": {
-          "anyOf": [
-            {
-              "patternProperties": {
-                "^[a-h][1-8][a-h][1-8][qrbn]?$": {
-                  "maximum": 1,
-                  "minimum": 0,
-                  "type": "number"
-                }
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Calibrated Legal Probs"
-        },
-        "calibration_temperature": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Calibration Temperature"
-        },
-        "checkpoint_sha256": {
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "Checkpoint Sha256",
-          "type": "string"
-        },
-        "evidence_tag": {
-          "$ref": "#/$defs/EvidenceTag"
-        },
-        "history_frames_used": {
-          "maximum": 8,
-          "minimum": 0,
-          "title": "History Frames Used",
-          "type": "integer"
-        },
-        "history_id": {
-          "pattern": "^[0-9a-f]{64}$",
-          "title": "History Id",
-          "type": "string"
-        },
-        "is_hypothetical_elo": {
-          "title": "Is Hypothetical Elo",
-          "type": "boolean"
-        },
-        "model_variant": {
-          "enum": [
-            "maia3-5m",
-            "maia3-23m",
-            "maia3-79m"
-          ],
-          "title": "Model Variant",
-          "type": "string"
-        },
-        "oppo_elo": {
-          "title": "Oppo Elo",
-          "type": "integer"
-        },
-        "policy_id": {
-          "minLength": 1,
-          "pattern": "\\S",
-          "title": "Policy Id",
-          "type": "string"
-        },
-        "raw_legal_log_probs": {
-          "patternProperties": {
-            "^[a-h][1-8][a-h][1-8][qrbn]?$": {
-              "type": "number"
-            }
-          },
-          "title": "Raw Legal Log Probs",
-          "type": "object"
-        },
-        "raw_legal_probs": {
-          "patternProperties": {
-            "^[a-h][1-8][a-h][1-8][qrbn]?$": {
-              "maximum": 1,
-              "minimum": 0,
-              "type": "number"
-            }
-          },
-          "title": "Raw Legal Probs",
-          "type": "object"
-        },
-        "sampled_move_uci": {
-          "anyOf": [
-            {
-              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Sampled Move Uci"
-        },
-        "schema_version": {
-          "const": "1.0.0",
-          "default": "1.0.0",
-          "title": "Schema Version",
-          "type": "string"
-        },
-        "self_elo": {
-          "title": "Self Elo",
-          "type": "integer"
-        },
-        "status": {
-          "enum": [
-            "AVAILABLE",
-            "UNAVAILABLE"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "temperature_adjusted_probs": {
-          "anyOf": [
-            {
-              "patternProperties": {
-                "^[a-h][1-8][a-h][1-8][qrbn]?$": {
-                  "maximum": 1,
-                  "minimum": 0,
-                  "type": "number"
-                }
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Temperature Adjusted Probs"
-        },
-        "value_head_wdl": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/WDLDistribution"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "policy_id",
-        "history_id",
-        "model_variant",
-        "checkpoint_sha256",
-        "self_elo",
-        "oppo_elo",
-        "is_hypothetical_elo",
-        "history_frames_used",
-        "raw_legal_probs",
-        "raw_legal_log_probs",
-        "calibrated_legal_probs",
-        "calibration_temperature",
-        "temperature_adjusted_probs",
-        "sampled_move_uci",
-        "value_head_wdl",
-        "status",
-        "evidence_tag"
-      ],
-      "title": "HumanPolicy",
       "type": "object"
     },
     "MechanismStatus": {
@@ -2504,8 +2324,7 @@
         "FOR_ALL",
         "EXACTLY_ONE",
         "AT_LEAST_ONE",
-        "SOME_EXAMINED",
-        "POLICY_EXPECTATION"
+        "SOME_EXAMINED"
       ],
       "title": "Quantifier",
       "type": "string"
@@ -2722,7 +2541,6 @@
         "SPECIFIC_CONTINUATION",
         "EXAMINED_CONTINUATIONS",
         "ALL_LEGAL_RESPONSES",
-        "POLICY_WEIGHTED_CONTINUATIONS",
         "DECLARED_HORIZON",
         "SPECIFIC_PLAYER_HISTORY"
       ],
@@ -3042,7 +2860,6 @@
         "EXACT_TABLEBASE",
         "EXHAUSTIVE_PROOF",
         "STOCKFISH_SEARCH",
-        "HUMAN_POLICY_MODEL",
         "PLAYER_SELF_REPORT",
         "SYMBOLIC_DETECTOR",
         "EDUCATIONAL_RULE",
@@ -3056,7 +2873,6 @@
         "VERIFIED",
         "SEARCH_SUPPORTED",
         "SEARCH_STABLE",
-        "MODEL_PREDICTED",
         "CONDITIONAL",
         "HYPOTHESIZED",
         "REFUTED",

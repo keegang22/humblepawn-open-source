@@ -38,7 +38,7 @@ class EngineMoveRequest(BaseModel):
 def analysis_context(request: Request, user_id: str | None, user_elo: int) -> AnalysisContext:
     state = request.app.state
     return AnalysisContext(
-        state.db_path, state.stockfish_pool, state.maia_client,
+        state.db_path, state.stockfish_pool,
         state.fast_profile, state.focused_profile, user_id, user_elo,
         player_model_store=getattr(state, "player_model_store", None),
     )

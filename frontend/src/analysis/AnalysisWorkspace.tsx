@@ -19,7 +19,6 @@ import { EngineEvidenceDetails, useEngineEvidence } from "./engineEvidence";
 import { useBoardSize } from "./useBoardSize";
 import { useBoardKeys } from "./useBoardKeys";
 import { useEvaluation } from "./useEvaluation";
-import { useMaiaCalibration, type MaiaCalibrationProviders } from "./useMaiaCalibration";
 import { useReview } from "./useReview";
 
 const studyTabs = ["Coach", "Engines", "Moves"] as const;
@@ -73,12 +72,9 @@ export function AnalysisWorkspace({ game, controls, account }: {
     studyTabRefs.current[nextTab]?.focus();
   }
 
-  const maiaProvidersRef = useRef<MaiaCalibrationProviders | null>(null);
-  const review = useReview(game, account, controls, maiaProvidersRef);
+  const review = useReview(game, account, controls);
   useBoardKeys(review, controls);
-  const evaluation = useEvaluation(
-    review, activeGame, account.settings?.user_elo ?? 1500, controls.activeTab === "analysis",
-  );
+  const evaluation = useEvaluation(review, activeGame, controls.activeTab === "analysis");
   const {
     activeCriticalMoment, activeRecallMode, isRecallLocked, recallNote, setRecallNote,
     handleRevealRecall, activeRecallAttempt, recallViewState, setRecallViewState,
@@ -94,24 +90,10 @@ export function AnalysisWorkspace({ game, controls, account }: {
   const engine = useEngineEvidence(gameId, engineMove);
   const board = useBoardSize(isFullscreen);
   const {
-    evalBarWinPctWhite, evalBarSource, semanticArrows, analysisElo,
+    evalBarWinPctWhite, evalBarSource, semanticArrows,
     localStockfishEnabled, setLocalStockfishEnabled, browserStockfish,
-    localMaiaEnabled, setLocalMaiaEnabled, browserMaia3,
-    enginePrefs, updateEnginePrefs,
+    updateEnginePrefs,
   } = evaluation;
-  const maiaCalibration = useMaiaCalibration({
-    activeGame,
-    timeline: review.timeline,
-    userElo: analysisElo,
-    enabled: localMaiaEnabled && controls.activeTab === "analysis" && !isRecallLocked,
-    requiresOptIn: Boolean(browserMaia3.warning?.requiresOptIn),
-    prefs: enginePrefs,
-    tierId: browserMaia3.tierId,
-  });
-  useEffect(() => {
-    maiaProvidersRef.current = maiaCalibration.providers;
-  }, [maiaCalibration.providers]);
-  const enrichedActiveMoment = maiaCalibration.enrichMoment(activeCriticalMoment);
   const topPlayerName =
     orientation === "white"
       ? (activeGame?.black && activeGame.black !== "?" ? activeGame.black : "Black")
@@ -125,8 +107,7 @@ export function AnalysisWorkspace({ game, controls, account }: {
     <CoachSidebar
       game={activeGame}
       currentPly={clampedPly}
-      activeMoment={enrichedActiveMoment.moment}
-      onDeviceMaiaSource={enrichedActiveMoment.onDeviceSource}
+      activeMoment={activeCriticalMoment}
       activeRecallMode={activeRecallMode}
       isRecallLocked={isRecallLocked}
       recallNote={recallNote}
@@ -358,21 +339,12 @@ export function AnalysisWorkspace({ game, controls, account }: {
             hidden={isFullscreen || studyTab !== "Engines"} tabIndex={0}>
             <LocalEnginePanel
               fen={displayedPosition.fen}
-              userElo={analysisElo}
               isRecallLocked={isRecallLocked}
               stockfishEnabled={localStockfishEnabled}
               onToggleStockfish={() => setLocalStockfishEnabled((v) => !v)}
               stockfishState={browserStockfish.state}
               stockfishTierId={browserStockfish.tierId}
               stockfishWarning={browserStockfish.warning}
-              maiaEnabled={localMaiaEnabled}
-              onToggleMaia={() => setLocalMaiaEnabled((v) => !v)}
-              maiaState={browserMaia3.state}
-              maiaTierId={browserMaia3.tierId}
-              maiaWarning={browserMaia3.warning}
-              maiaCalibrationStatus={maiaCalibration.status}
-              maiaCalibrationProgress={maiaCalibration.progress}
-              maiaCalibrationError={maiaCalibration.error}
               onAllowHeavyDownloads={() =>
                 updateEnginePrefs({ allowHeavyDownloads: true })
               }

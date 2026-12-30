@@ -24,7 +24,7 @@ from typing import Literal
 
 import chess
 
-from chess_coach.candidates import discover_candidates, known_only_from_human_policy
+from chess_coach.candidates import discover_candidates
 from chess_coach import config
 from chess_coach.config import Profile, assets, load_settings, native_archive, verify_file
 from chess_coach.contracts.chess_domain import (
@@ -45,7 +45,6 @@ from chess_coach.contracts.oracles import (
     CandidateMove,
     EngineConfiguration,
     EvaluationScore,
-    HumanPolicy,
     PrincipalVariation,
     RegretBounds,
     SearchEvent,
@@ -302,6 +301,7 @@ class StockfishWorker:
         self.binary_sha256 = binary_sha256
         self.git_commit = git_commit
         self.hash_mb = hash_mb
+        self._active_hash_mb = hash_mb
         self.syzygy_path = syzygy_path
         self.syzygy_max_pieces = syzygy_max_pieces
         self.command_timeout_s = command_timeout_s
@@ -419,6 +419,7 @@ class StockfishWorker:
                     self._nnue_name = line.split(" default ", 1)[1].strip() or self._nnue_name
             self._send("setoption name Threads value 1")
             self._send(f"setoption name Hash value {self.hash_mb}")
+            self._active_hash_mb = self.hash_mb
             self._send("setoption name UCI_ShowWDL value true")
             if self.syzygy_path:
                 self._send(f"setoption name SyzygyPath value {self.syzygy_path}")
@@ -553,9 +554,11 @@ class StockfishWorker:
         phase: Literal[1, 2, 3, 4, 5] = 1,
         root_side: Side | None = None,
         cancel: threading.Event | None = None,
+        hash_mb: int | None = None,
     ) -> SearchResult:
         """Execute one coherent synchronous UCI search, reaping/respawning cleanly on crash.
 
+        hash_mb resizes the one shared hash table for this search, so memory never adds up.
         Setting cancel stops the engine and raises SearchCancelled. The partial result is dropped.
         """
         with self._lock:
@@ -568,9 +571,13 @@ class StockfishWorker:
                 if multipv != 1:
                     raise ValueError("Confirmation requires MultiPV=1")
                 clear_hash = True
+            size = self.hash_mb if hash_mb is None else hash_mb
+            if size < 1:
+                raise ValueError("Stockfish hash must be positive")
+            config = self.engine_config.model_copy(update={"hash_mb": size})
             search_id = identity_digest(
                 history.history_id, eff_root, restricted_root_move, node_budget, multipv,
-                clear_hash, phase, self.binary_sha256, self.hash_mb, self.syzygy_path,
+                clear_hash, phase, self.binary_sha256, size, self.syzygy_path,
             )
             num_legal = len(history.current_position.legal_moves_uci)
             if node_budget < 1 or multipv < 1:
@@ -583,7 +590,7 @@ class StockfishWorker:
                     root_history_id=history.history_id,
                     root_position_id=history.current_position.position_id,
                     restricted_root_move=restricted_root_move,
-                    engine_config=self.engine_config,
+                    engine_config=config,
                     node_budget=max(1, node_budget),
                     nodes_searched=0,
                     multipv_requested=max(1, multipv),
@@ -599,7 +606,7 @@ class StockfishWorker:
                 return SearchResult(
                     search_id=search_id, root_history_id=history.history_id,
                     root_position_id=history.current_position.position_id,
-                    restricted_root_move=restricted_root_move, engine_config=self.engine_config,
+                    restricted_root_move=restricted_root_move, engine_config=config,
                     node_budget=node_budget, nodes_searched=0, multipv_requested=eff_multipv,
                     phase=phase, lines=(), status="BUDGET_EXHAUSTED",
                     error_detail="BELOW_MINIMUM_UCI_NODE_BUDGET",
@@ -607,6 +614,9 @@ class StockfishWorker:
             try:
                 if self._proc is None or self._proc.poll() is not None:
                     self._start_process()
+                if size != self._active_hash_mb:
+                    self._send(f"setoption name Hash value {size}")
+                    self._active_hash_mb = size
                 if clear_hash:
                     self._send("setoption name Clear Hash")
                 self._send(f"setoption name MultiPV value {eff_multipv}")
@@ -625,7 +635,7 @@ class StockfishWorker:
                     root_history_id=history.history_id,
                     root_position_id=history.current_position.position_id,
                     restricted_root_move=restricted_root_move,
-                    engine_config=self.engine_config,
+                    engine_config=config,
                     node_budget=max(1, node_budget),
                     nodes_searched=_reported_nodes(raw_lines),
                     multipv_requested=eff_multipv,
@@ -673,7 +683,7 @@ class StockfishWorker:
                 root_history_id=history.history_id,
                 root_position_id=history.current_position.position_id,
                 restricted_root_move=restricted_root_move,
-                engine_config=self.engine_config,
+                engine_config=config,
                 node_budget=node_budget,
                 nodes_searched=max_nodes,
                 multipv_requested=eff_multipv,
@@ -757,6 +767,7 @@ class StockfishPool:
         phase: Literal[1, 2, 3, 4, 5] = 1,
         root_side: Side | None = None,
         cancel: threading.Event | None = None,
+        hash_mb: int | None = None,
     ) -> SearchResult:
         while True:
             if cancel is not None and cancel.is_set():
@@ -776,6 +787,7 @@ class StockfishPool:
                 phase=phase,
                 root_side=root_side,
                 cancel=cancel,
+                hash_mb=hash_mb,
             )
         finally:
             self._available.put(worker)
@@ -849,8 +861,15 @@ def _eval_rank_key(
             e_sf = e_val
         elif eval_score.expected_score is not None:
             e_sf = eval_score.expected_score
+        # Finite scores stay below 20,000. At equal expected scores, a searched mate or tablebase
+        # result ranks outside them, and a shorter win or a longer loss ranks higher.
         if eval_score.eval_type == EvalType.ENGINE_FINITE_EVALUATION and eval_score.cp is not None:
             cp_tie = eval_score.cp
+        elif eval_score.eval_type == EvalType.ENGINE_MATE_ESTIMATE and eval_score.mate_in_moves is not None:
+            distance = 100_000 - eval_score.mate_in_moves
+            cp_tie = distance if eval_score.mate_delivering else -distance
+        elif eval_score.eval_type == EvalType.ENGINE_TABLEBASE_ENCODING and eval_score.tb_wdl is not None:
+            cp_tie = 25_000 * eval_score.tb_wdl
     return (low, high, mate_tier, mate_pref, e_sf, cp_tie)
 
 
@@ -904,7 +923,6 @@ def run_adaptive_decision_analysis(
     rule_config: RuleConfiguration = DEFAULT_RULE_CONFIGURATION,
     profile: Profile | None = None,
     played_move_uci: str | None = None,
-    maia_policy: HumanPolicy | None = None,
     syzygy: SyzygyProber | None = None,
     player_proposed_uci: Sequence[str] = (),
     hypothesis_probes_uci: Sequence[str] = (),
@@ -964,7 +982,6 @@ def run_adaptive_decision_analysis(
         legal_actions=legal_actions,
         played_move_uci=played_move_uci,
         baseline_search=baseline,
-        maia_policy=maia_policy,
         player_proposed_uci=player_proposed_uci,
         hypothesis_probes_uci=hypothesis_probes_uci,
     )
@@ -1038,8 +1055,7 @@ def run_adaptive_decision_analysis(
     rank = {pv.moves_uci[0]: pv.multipv_rank for pv in baseline.lines if pv.moves_uci}
     plays = {a.action_id: a for a in legal_actions if a.kind == DecisionActionKind.PLAY_MOVE}
     ordered = sorted(
-        # Human-likely moves are listed, but a policy never decides what the engine confirms.
-        (c for c in candidates if c.action.action_id in plays and not known_only_from_human_policy(c)),
+        (c for c in candidates if c.action.action_id in plays),
         key=lambda c: (not c.is_played_move, rank.get(c.action.move_uci, len(rank) + 1),
                        c.action.action_id),
     )
@@ -1085,14 +1101,9 @@ def run_adaptive_decision_analysis(
     if challenger_id in plays:
         known = next((i for i, c in enumerate(candidates) if c.action.action_id == challenger_id), None)
         if known is None:
-            move = plays[challenger_id].move_uci
-            policy = maia_policy if maia_policy is not None and maia_policy.status == "AVAILABLE" else None
-            calibrated = policy.calibrated_legal_probs if policy is not None else None
             candidates.append(CandidateMove(
                 action=plays[challenger_id], discovery_sources=("unrestricted_challenger",),
                 baseline_eval=None, confirmed_eval=None, confirmed_search_id=None, pv=None,
-                human_prob_raw=policy.raw_legal_probs.get(move) if policy is not None else None,
-                human_prob_calibrated=calibrated.get(move) if calibrated is not None else None,
                 is_played_move=False,
             ))
         else:

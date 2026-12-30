@@ -1,4 +1,4 @@
-/** Grounded coaching sidebar: verification badge, clickable cited variations, Active Recall prompt, Maia-3 trap pills, and 4-part card. */
+/** Grounded coaching sidebar: verification badge, clickable cited variations, Active Recall prompt, and 4-part card. */
 import {
   AlertTriangle,
   Brain,
@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Compass,
   Eye,
-  Flame,
   HelpCircle,
   Loader2,
   Play,
@@ -16,7 +15,6 @@ import {
   Sparkles,
   Swords,
   Target,
-  UserCheck,
 } from "lucide-react";
 import type {
   BoardStateRef,
@@ -33,8 +31,6 @@ import {
   type ActiveRecallAttempt,
   type VariationPlaybackState,
 } from "../utils/chessHelpers";
-import { getMaia3TierLabel } from "../engines/browserEngineController";
-import type { Maia3TierId } from "../engines/manifest";
 import { getAnalyzedPly } from "../analysis/moveCoaching";
 import { EngineEvidenceDetails, type EngineEvidence } from "../analysis/engineEvidence";
 
@@ -210,7 +206,6 @@ interface CoachSidebarProps {
   game: GameDetailResponse | null;
   currentPly: number;
   activeMoment: CriticalMomentRecord | null;
-  onDeviceMaiaSource?: { tierId: Maia3TierId; provider: "webgpu" | "wasm" } | null;
   activeRecallMode: boolean;
   isRecallLocked: boolean;
   recallNote: string;
@@ -251,7 +246,6 @@ export function CoachSidebar({
   game,
   currentPly,
   activeMoment,
-  onDeviceMaiaSource = null,
   activeRecallMode,
   isRecallLocked,
   recallNote,
@@ -470,42 +464,6 @@ export function CoachSidebar({
   const labelMeta = MOVE_LABEL_META[activeMoment.label];
   const explanation = activeMoment.coaching;
   const sourceKey = `coaching-${game.game_id}-${activeMoment.ply}`;
-  const dossier = activeMoment.dossier;
-  const trapScore =
-    // Suppress practical-trap pills below a 5% Win% drop to avoid noisy warnings on minor inaccuracies.
-    dossier?.practical_trap_score !== null &&
-    dossier?.practical_trap_score !== undefined &&
-    activeMoment.win_pct_drop >= 5.0
-      ? dossier.practical_trap_score
-      : null;
-  const trapPct = trapScore !== null ? Math.round(trapScore * 100) : null;
-  const trapEloLabel = dossier?.user_elo ?? 1500;
-  const trapTier =
-    trapScore === null
-      ? null
-      : trapScore >= 0.5
-        ? {
-            label: "High Practical Danger",
-            className: "border-rose-400 bg-rose-100 text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300",
-          }
-        : trapScore >= 0.2
-          ? {
-              label: "Moderate Practical Danger",
-              className: "border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300",
-            }
-          : {
-              label: "Low Practical Danger",
-              className: "border-emerald-400 bg-emerald-100 text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-500/12 dark:text-emerald-300",
-            };
-  const showHumanBestMove = Boolean(
-    dossier?.human_best_move_san &&
-      dossier.human_best_move_san !== activeMoment.best_san,
-  );
-  const isUnnaturalEngineBest =
-    dossier?.best_move_human_prob !== null &&
-    dossier?.best_move_human_prob !== undefined &&
-    dossier.best_move_human_prob < 0.1;
-
   return (
     <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-panel)]">
       {keyNavBar}
@@ -619,60 +577,6 @@ export function CoachSidebar({
           </div>
         </div>
 
-        {/* Maia-3 Human Behavioral Calibration Pills */}
-        {(trapTier !== null || showHumanBestMove) && (
-          <div className="flex flex-col gap-1.5">
-            {onDeviceMaiaSource && (
-              <div className="text-[10px] font-medium text-slate-600 dark:text-slate-400">
-                Computed on this device · {getMaia3TierLabel(onDeviceMaiaSource.tierId)} (
-                {onDeviceMaiaSource.provider.toUpperCase()})
-              </div>
-            )}
-            {trapTier !== null && trapPct !== null && (
-              <div
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${trapTier.className}`}
-                title="Probability predicted by Maia-3 that a human opponent at this Elo finds Stockfish's refutation"
-              >
-                <Flame className="h-3.5 w-3.5 shrink-0" />
-                <span>
-                  {trapTier.label} — {trapPct}% of {trapEloLabel} players find this
-                </span>
-              </div>
-            )}
-            {showHumanBestMove && dossier?.human_best_move_san && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-400 bg-sky-100 px-2.5 py-1.5 text-[11px] dark:border-sky-500/30 dark:bg-sky-500/10">
-                <div className="flex items-center gap-1.5 font-semibold text-sky-900 dark:text-sky-300">
-                  <UserCheck className="h-3.5 w-3.5 shrink-0 text-sky-800 dark:text-sky-400" />
-                  <span>Human-Playable Best Move</span>
-                  {isUnnaturalEngineBest && (
-                    <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-800 dark:bg-slate-500/25 dark:text-slate-300">
-                      Preferred over engine #1
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 font-mono">
-                  <strong className="text-emerald-800 dark:text-emerald-300">
-                    {dossier.human_best_move_san}
-                  </strong>
-                  {dossier.human_best_move_prob !== null &&
-                    dossier.human_best_move_prob !== undefined && (
-                      <span className="font-sans text-[10px] text-slate-600 tabular-nums dark:text-slate-400">
-                        {Math.round(dossier.human_best_move_prob * 100)}% played
-                      </span>
-                    )}
-                  <span className="font-sans text-[10px] text-slate-600 tabular-nums dark:text-slate-400">
-                    vs {activeMoment.best_san}
-                    {dossier.best_move_human_prob !== null &&
-                    dossier.best_move_human_prob !== undefined
-                      ? ` (${Math.round(dossier.best_move_human_prob * 100)}%)`
-                      : ""}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Explain Button or Cached/Generated 4-Part Coaching Card */}
         {!explanation ? (
           <div className="space-y-2 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3 text-center">
@@ -710,21 +614,6 @@ export function CoachSidebar({
                   : undefined
               }
             />
-            {onDeviceMaiaSource && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  disabled={isExplaining}
-                  onClick={() => onExplainMove(activeMoment.ply, true)}
-                  className="inline-flex items-center gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-0.5 text-[10px] font-semibold text-sky-800 transition hover:bg-[var(--bg-hover)] disabled:opacity-50 dark:text-sky-300"
-                  title="Regenerates this explanation (uses AI tokens) using your on-device Maia-3 probabilities"
-                >
-                  <RefreshCw className={`h-2.5 w-2.5 ${isExplaining ? "animate-spin" : ""}`} />
-                  Re-explain with Maia-3
-                </button>
-              </div>
-            )}
-
             {explainError && (
               <p className="rounded-md border border-rose-400 bg-rose-100 px-2 py-1 text-[11px] text-rose-900 dark:border-rose-500/35 dark:bg-rose-500/10 dark:text-rose-300">
                 {explainError}

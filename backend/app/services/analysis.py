@@ -11,14 +11,12 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-import chess
-
 from backend.app.analysis.dossier import build_dossier_from_ply
 from backend.app.analysis.drill_answers import answer_snapshot, candidate_scores
 from backend.app.analysis.leaks import get_top_leak_descriptions
 from backend.app.analysis.openings import classify_game_phase, identify_opening
 from backend.app.analysis.repetition import new_card
-from backend.app.analysis.win_accuracy import _extract_mainline, analyze_game_two_pass
+from backend.app.analysis.win_accuracy import analyze_game_two_pass
 from backend.app.db import (
     get_connection,
     get_critical_moments,
@@ -28,8 +26,6 @@ from backend.app.db import (
     upsert_drill,
     upsert_game_analysis,
 )
-from backend.app.engines.maia_client import MaiaAnalysis, MaiaClient
-from backend.app.engines.maia_policy import HISTORY_FRAMES
 from backend.app.engines.stockfish_pool import AnalysisProfile, StockfishPool
 from backend.app.persistence.drills import bind_drill_answer, current_game_drills, lock_drill_game, retire_drill
 from backend.app.schemas import (
@@ -47,7 +43,6 @@ from backend.app.services.player_model import record_saved_game_opportunities
 class AnalysisContext:
     db_path: Path
     pool: StockfishPool
-    maia: MaiaClient | None
     fast_profile: AnalysisProfile | None
     focused_profile: AnalysisProfile | None
     user_id: str | None
@@ -55,19 +50,8 @@ class AnalysisContext:
     player_model_store: Any | None = None
 
 
-def _maia_histories(pgn: str) -> dict[str, chess.Board]:
-    """Match the scorer's six-field FEN to a snapshot within this game only."""
-    board, moves = _extract_mainline(pgn)
-    snapshots = {}
-    for move in moves:
-        snapshots[board.fen()] = board.copy(stack=HISTORY_FRAMES - 1)
-        board.push(move)
-    return snapshots
-
-
 def _build_records(
     game: ImportedGame, result: GameAnalysisResult, context: AnalysisContext, leaks: list[str],
-    predictions: dict[str, MaiaAnalysis], histories: dict[str, chess.Board],
 ) -> tuple[dict[str, Any], dict[int, dict[str, Any]]]:
     clock_by_ply = {move.ply: move.clock_seconds for move in game.moves}
     opening_entry = identify_opening(game.pgn)
@@ -96,8 +80,6 @@ def _build_records(
             game_phase=classify_game_phase(p.fen_before),
             expected_points_loss=p.expected_points_loss,
             engine_entropy_bits=p.engine_entropy_bits,
-            human_entropy_bits=p.human_entropy_bits,
-            policy_kl_bits=p.policy_kl_bits,
             symbol=p.symbol,
             is_critical=p.is_critical,
             clock_seconds=clock_by_ply.get(p.ply),
@@ -115,9 +97,6 @@ def _build_records(
             opening_entry=opening_entry,
             clock_seconds=clock_sec,
             user_elo=context.user_elo,
-            maia_client=context.maia,
-            maia_before=predictions.get(ply_eval.fen_before),
-            history_board=histories[ply_eval.fen_before] if context.maia is not None else None,
             recurring_leaks=leaks,
         )
         moments[cm.ply] = {
@@ -232,28 +211,16 @@ def run_analysis(
     progress: Callable[[str, int, int], None] | None = None,
 ) -> AnalyzeCompleteEvent:
     """Run on a worker thread. Build all dossiers before taking a write lock."""
-    predictions: dict[str, MaiaAnalysis] = {}
-    histories = _maia_histories(game.pgn) if context.maia is not None else {}
-
-    def policy(fen: str) -> dict[str, float] | None:
-        if context.maia is None:
-            return None
-        prediction = context.maia.analyze_position(histories[fen], self_elo=context.user_elo)
-        if prediction is None:
-            return None
-        predictions[fen] = prediction
-        return prediction.move_probabilities
-
     result = analyze_game_two_pass(
         game.pgn, context.pool, fast_profile=context.fast_profile,
         focused_profile=context.focused_profile, max_critical_moments=10,
-        progress_callback=progress, human_policy=policy,
+        progress_callback=progress,
     )
     leaks: list[str] = []
     if ephemeral_entry is None:
         with closing(get_connection(context.db_path)) as conn:
             leaks = get_top_leak_descriptions(conn, limit=3, user_id=context.user_id)
-    analysis, moments = _build_records(game, result, context, leaks, predictions, histories)
+    analysis, moments = _build_records(game, result, context, leaks)
     if ephemeral_entry is None:
         drills = _save_records(context, game, result, analysis, moments)
         record_saved_game_opportunities(

@@ -11,7 +11,6 @@ from chess_coach.contracts.epistemic import DecisionActionKind
 from chess_coach.contracts.oracles import (
     CandidateMove,
     EvaluationScore,
-    HumanPolicy,
     PrincipalVariation,
     SearchResult,
 )
@@ -22,7 +21,6 @@ from chess_coach.tactics import (
     static_exchange_evaluation,
 )
 
-HUMAN_POLICY_SOURCE = "maia3_top"
 CENTER_SQUARES = frozenset({chess.D4, chess.D5, chess.E4, chess.E5, chess.C4, chess.C5, chess.F4, chess.F5})
 
 
@@ -32,14 +30,12 @@ def discover_candidates(
     legal_actions: Sequence[DecisionAction] | None = None,
     played_move_uci: str | None = None,
     baseline_search: SearchResult | None = None,
-    maia_policy: HumanPolicy | None = None,
     player_proposed_uci: Sequence[str] = (),
     hypothesis_probes_uci: Sequence[str] = (),
     max_tactical: int = 8,
     max_quiet: int = 4,
-    max_maia: int = 5,
 ) -> list[CandidateMove]:
-    """Union played move, MultiPV, tactics, defenses, quiet moves, Maia-3, and probes deterministically."""
+    """Union played move, MultiPV, tactics, defenses, quiet moves, and probes deterministically."""
     actions = tuple(legal_actions) if legal_actions is not None else enumerate_decision_actions(history)
     board = board_from_history(history)
 
@@ -126,54 +122,28 @@ def discover_candidates(
     for _, uci in quiet_scored[:max_quiet]:
         register(play_actions_by_uci[uci], "quiet_positional")
 
-    # 6. Top Maia-3 human-likely moves (when available)
-    if maia_policy is not None and maia_policy.status == "AVAILABLE":
-        ranked_maia = sorted(
-            maia_policy.raw_legal_probs.items(),
-            key=lambda kv: (-kv[1], kv[0]),
-        )
-        for uci, _ in ranked_maia[:max_maia]:
-            if uci in play_actions_by_uci:
-                register(play_actions_by_uci[uci], HUMAN_POLICY_SOURCE)
-
-    # 7. Player-proposed alternatives
+    # 6. Player-proposed alternatives
     for uci in player_proposed_uci:
         if uci in play_actions_by_uci:
             register(play_actions_by_uci[uci], "player_proposed")
 
-    # 8. Hypothesis probe moves
+    # 7. Hypothesis probe moves
     for uci in hypothesis_probes_uci:
         if uci in play_actions_by_uci:
             register(play_actions_by_uci[uci], "hypothesis_probe")
 
-    # 9. Legal draw claims (always retained so R_decision never drops draw claims)
+    # 8. Legal draw claims (always retained so R_decision never drops draw claims)
     for claim_action in claim_actions:
         register(claim_action, "fide_draw_claim")
 
     # Fallback: if no board move was seeded (e.g. quiet endgame), include sorted legal moves up to max_quiet.
-    # Human-likely moves do not count, so the searched set is the same with or without a policy.
-    if not any(
-        a.kind == DecisionActionKind.PLAY_MOVE and sources_by_id[aid] != {HUMAN_POLICY_SOURCE}
-        for aid, a in action_by_id.items()
-    ):
+    if not any(a.kind == DecisionActionKind.PLAY_MOVE for a in action_by_id.values()):
         for uci in sorted(play_actions_by_uci)[: max(1, max_quiet)]:
             register(play_actions_by_uci[uci], "legal_fallback")
 
     candidates: list[CandidateMove] = []
     for aid in sorted(action_by_id):
         act = action_by_id[aid]
-        raw_prob: float | None = None
-        cal_prob: float | None = None
-        if (
-            maia_policy is not None
-            and maia_policy.status == "AVAILABLE"
-            and act.kind == DecisionActionKind.PLAY_MOVE
-            and act.move_uci is not None
-        ):
-            raw_prob = maia_policy.raw_legal_probs.get(act.move_uci)
-            if maia_policy.calibrated_legal_probs is not None:
-                cal_prob = maia_policy.calibrated_legal_probs.get(act.move_uci)
-
         candidates.append(
             CandidateMove(
                 action=act,
@@ -182,8 +152,6 @@ def discover_candidates(
                 confirmed_eval=None,
                 confirmed_search_id=None,
                 pv=baseline_pv_by_id.get(aid),
-                human_prob_raw=raw_prob,
-                human_prob_calibrated=cal_prob,
                 is_played_move=(
                     act.kind == DecisionActionKind.PLAY_MOVE
                     and played_move_uci is not None
@@ -195,9 +163,4 @@ def discover_candidates(
     return candidates
 
 
-def known_only_from_human_policy(candidate: CandidateMove) -> bool:
-    """True when nothing but the human policy suggested this move, so it must not steer the search."""
-    return candidate.discovery_sources == (HUMAN_POLICY_SOURCE,)
-
-
-__all__ = ["HUMAN_POLICY_SOURCE", "discover_candidates", "known_only_from_human_policy"]
+__all__ = ["discover_candidates"]

@@ -56,9 +56,7 @@ async def lifespan(app: FastAPI):
     app.state.engine_limits = EngineLimits(asyncio.get_running_loop())
     app.state.game_executor = ThreadPoolExecutor(MAX_RUNNING_GAMES, thread_name_prefix="game-analysis")
     app.state.stockfish_init_lock = threading.Lock()
-    app.state.maia_init_lock = threading.Lock()
     app.state.stockfish_pool = None
-    app.state.maia3_engine = None
     try:
         yield
     finally:

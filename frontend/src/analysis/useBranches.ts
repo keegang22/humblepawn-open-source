@@ -1,5 +1,5 @@
 /** Ephemeral variation playback, exploration snapshots, single-move coaching requests, and keyed What-If threads. */
-import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { explainMove, submitWhatIf } from "../api/client";
 import type { WhatIfThreadState } from "../components/WhatIfChat";
 import type {
@@ -16,7 +16,6 @@ import {
 import type { Account } from "../workspace/useAccount";
 import type { GameAnalysis } from "../workspace/useGameAnalysis";
 import type { WorkspaceControls } from "../workspace/useWorkspace";
-import type { MaiaCalibrationProviders } from "./useMaiaCalibration";
 import { continueExploration, type ScratchpadPly } from "./scratchpad";
 import { coachingStateAt, moveCoachingKey, type MoveCoachingState } from "./moveCoaching";
 
@@ -36,7 +35,6 @@ export function useBranches(
   game: GameAnalysis,
   account: Account,
   controls: WorkspaceControls,
-  maiaProvidersRef?: RefObject<MaiaCalibrationProviders | null>,
 ) {
   const { activeGame, currentPly, setActiveGame } = game;
   const { byokHeaders, recordUsageSpend, refreshSettings } = account;
@@ -143,15 +141,11 @@ export function useBranches(
         ...prev, [key]: { ...prev[key], pending: true, error: undefined },
       }));
       try {
-        const maiaCalibration = maiaProvidersRef?.current
-          ? await maiaProvidersRef.current.getExplainPayload(ply).catch(() => null)
-          : null;
         const res = await explainMove(
           targetGameId,
           ply,
           {
             force_refresh: forceRefresh,
-            ...(maiaCalibration ? { maia_calibration: maiaCalibration } : {}),
           },
           byokHeaders,
         );
@@ -187,7 +181,7 @@ export function useBranches(
         setCoachingStates((prev) => ({ ...prev, [key]: { ...prev[key], pending: false } }));
       }
     },
-    [activeGame, byokHeaders, maiaProvidersRef, recordUsageSpend, refreshSettings, setActiveGame],
+    [activeGame, byokHeaders, recordUsageSpend, refreshSettings, setActiveGame],
   );
 
   const handleSelectCoachingVariation = useCallback(
@@ -324,11 +318,6 @@ export function useBranches(
     });
 
     try {
-      const maiaCalibration = maiaProvidersRef?.current
-        ? await maiaProvidersRef.current
-            .getWhatIfPayload(activeWhatIfThread.fenBefore)
-            .catch(() => null)
-        : null;
       const res = await submitWhatIf(
         gameId,
         {
@@ -336,7 +325,6 @@ export function useBranches(
           candidate_move_uci: activeWhatIfThread.candidateMoveUci,
           user_question: question,
           chat_history: historySnapshot,
-          ...(maiaCalibration ? { maia_calibration: maiaCalibration } : {}),
         },
         byokHeaders,
       );
@@ -389,7 +377,6 @@ export function useBranches(
     activeGame,
     activeWhatIfThread,
     byokHeaders,
-    maiaProvidersRef,
     recordUsageSpend,
     refreshSettings,
   ]);

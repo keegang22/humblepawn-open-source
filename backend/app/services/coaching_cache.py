@@ -14,12 +14,11 @@ from typing import Any
 
 import chess
 
-from backend.app.analysis.dossier import apply_client_maia_calibration
 from backend.app.coach.prompts import TemplateExplanationProvider
 from backend.app.coach.router import _outbound_prompts, select_route
 from backend.app.coach.verifier import verify_coaching_explanation
 from backend.app.pricing import MODEL_PRICING, ProviderName
-from backend.app.schemas import ClientMaiaCalibrationPayload, CoachingExplanation, ExplainResponse, PositionDossier
+from backend.app.schemas import CoachingExplanation, ExplainResponse, PositionDossier
 
 # Bump for changes to template, repair or verifier semantics beyond the rendered prompts.
 COACHING_CONTRACT = "critical-moment-v1/template-v3/verifier-v2"
@@ -83,7 +82,6 @@ def prepare_coaching(
     row: dict[str, Any], analysis: dict[str, Any] | None, *,
     user_id: str | None, user_elo: int, leaks: list[str], ephemeral: bool,
     provider: ProviderName, model: str | None, engine_sha256: str,
-    calibration: ClientMaiaCalibrationPayload | None = None,
 ) -> CoachingCache:
     original = PositionDossier.model_validate_json(row["dossier_json"])
     if not ephemeral and (row.get("user_id") != user_id or row.get("is_ephemeral") or row.get("is_seed")):
@@ -102,8 +100,7 @@ def prepare_coaching(
     if board != chess.Board(original.fen_after):
         raise ValueError("Invalid coaching position")
 
-    base = original.model_copy(update={"user_elo": user_elo, "recurring_leaks": [] if ephemeral else leaks[:3]})
-    dossier, _ = apply_client_maia_calibration(base, calibration)
+    dossier = original.model_copy(update={"user_elo": user_elo, "recurring_leaks": [] if ephemeral else leaks[:3]})
     route = select_route(dossier, task_type="critical_moment", provider=provider, model_override=model)
     if (not analysis or not analysis.get("engine_version") or not analysis.get("analyzed_at")
             or analysis.get("game_id") != row["game_id"] or not re.fullmatch("[0-9a-f]{64}", engine_sha256)):
@@ -118,7 +115,6 @@ def prepare_coaching(
         "scope": [user_id, ephemeral, row["game_id"], row["ply"]],
         "engine": [analysis["engine_version"], engine_sha256, analysis["analyzed_at"]],
         "source": original.model_dump(mode="json"), "effective": dossier.model_dump(mode="json"),
-        "device": calibration.model_dump(mode="json") if calibration is not None else None,
     })
     return CoachingCache(dossier, provenance, route.model_name)
 

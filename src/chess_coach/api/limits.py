@@ -1,4 +1,4 @@
-"""Application-wide concurrency caps for Stockfish, Maia-3 and paid selectors (Section 2).
+"""Application-wide concurrency caps for Stockfish and paid selectors (Section 2).
 
 Orchestration runs in worker threads and reaches an engine many times per request. Each
 engine call takes its own slot, so a long game review shares the engine with other
@@ -15,9 +15,9 @@ from typing import Literal
 
 from ..stockfish import SearchCancelled
 
-EngineName = Literal["stockfish", "maia3", "llm"]
+EngineName = Literal["stockfish", "llm"]
 STOCKFISH_WORKERS = 1
-CAPACITIES: Mapping[EngineName, int] = {"stockfish": STOCKFISH_WORKERS, "maia3": 1, "llm": 4}
+CAPACITIES: Mapping[EngineName, int] = {"stockfish": STOCKFISH_WORKERS, "llm": 4}
 # Games beyond this wait as QUEUED without occupying a server thread.
 MAX_RUNNING_GAMES = 4
 _POLL_SECONDS = 0.05

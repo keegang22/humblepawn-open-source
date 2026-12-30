@@ -357,11 +357,6 @@
       "title": "Llm Tokens Reasoning",
       "type": "integer"
     },
-    "maia_batches": {
-      "minimum": 0,
-      "title": "Maia Batches",
-      "type": "integer"
-    },
     "nodes_spent": {
       "minimum": 0,
       "title": "Nodes Spent",
@@ -416,7 +411,6 @@
     "artifact_digests",
     "profile_name",
     "nodes_spent",
-    "maia_batches",
     "llm_tokens_in",
     "llm_tokens_cached",
     "llm_tokens_out",

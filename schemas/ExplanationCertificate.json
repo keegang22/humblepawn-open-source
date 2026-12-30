@@ -66,7 +66,6 @@
         "SPECIFIC_CONTINUATION",
         "EXAMINED_CONTINUATIONS",
         "ALL_LEGAL_RESPONSES",
-        "POLICY_WEIGHTED_CONTINUATIONS",
         "DECLARED_HORIZON",
         "SPECIFIC_PLAYER_HISTORY"
       ],
@@ -78,7 +77,6 @@
         "VERIFIED",
         "SEARCH_SUPPORTED",
         "SEARCH_STABLE",
-        "MODEL_PREDICTED",
         "CONDITIONAL",
         "HYPOTHESIZED",
         "REFUTED",

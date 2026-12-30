@@ -10,7 +10,7 @@ const pages = [
   { path: "/", title: HOME_TITLE, description: HOME_DESCRIPTION },
   {
     path: GUIDE_PATH, title: "How to Analyze a Game With an AI Chess Coach",
-    description: "Use Maia or Stockfish to find turning points in your chess games. Get move explanations, test alternatives on the board and practice decisions with Active Recall.",
+    description: "Use Stockfish to find turning points in your chess games. Get move explanations, test alternatives on the board and practice decisions with Active Recall.",
   },
   {
     path: PGN_PATH, title: "Stockfish Chess Analysis for PGN, Chess.com and Lichess",

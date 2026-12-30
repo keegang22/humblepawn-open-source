@@ -215,6 +215,24 @@ export async function cleanupOldEngineCaches(
   return deleted;
 }
 
+/** Free browser storage held by files that the active manifest no longer lists. */
+export async function removeUnlistedAssets(
+  manifest: EngineManifest,
+  cacheStorage?: CacheStorage,
+): Promise<number> {
+  const cs = cacheStorage ?? globalThis.caches;
+  if (!cs) return 0;
+  const cache = await cs.open(getEngineCacheName(manifest.manifestVersion));
+  const listed = new Set(
+    listManifestTiers(manifest).flatMap((tier) => tier.assets.map((asset) => new URL(asset.url).href)),
+  );
+  let removed = 0;
+  for (const request of await cache.keys()) {
+    if (!listed.has(request.url) && (await cache.delete(request))) removed += 1;
+  }
+  return removed;
+}
+
 export async function estimateStorageQuota(deps?: CacheManagerDeps): Promise<StorageQuotaInfo> {
   try {
     const estimator =
@@ -268,6 +286,7 @@ export async function loadActiveEngineManifest(options?: {
   cachedManifest = manifest;
   cachedManifestUrl = url;
   await cleanupOldEngineCaches(manifest.manifestVersion, options?.deps?.cacheStorage);
+  await removeUnlistedAssets(manifest, options?.deps?.cacheStorage);
   return manifest;
 }
 
